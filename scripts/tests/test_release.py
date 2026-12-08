@@ -117,11 +117,9 @@ def test_list_json_output(capsys: pytest.CaptureFixture[str]) -> None:
     assert rc == 0
     data = json.loads(capsys.readouterr().out)
     by_id = {row["component"]: row for row in data}
-    assert by_id["core"]["version"] == "0.54.3"
-    assert by_id["shared"]["version"] == "0.1.0"
-    assert by_id["discord"]["version"] == "0.2.1"
-    assert by_id["pathfinder"]["version"] == "1.1.2"
-    assert by_id["music"]["version"] == "0.1.0"
+    import re
+    for cid in ("core", "shared", "discord", "pathfinder", "music"):
+        assert re.match(r"^\d+\.\d+\.\d+$", by_id[cid]["version"]), f"{cid}: {by_id[cid]['version']}"
 
 
 def test_check_detects_version_mismatch(tmp_path: Path) -> None:

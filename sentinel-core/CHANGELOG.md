@@ -9,12 +9,17 @@ Tag format: `core-v<version>` (legacy tags `v<version>` prior to component-scope
 
 ## [Unreleased]
 
+## [0.55.0] - 2026-12-08
+
 ### Added
-- Active model seam and `complete(messages, profile)` provider contract (ADR-0007).
+- Active model seam (`ActiveModel` request-time seam) and `complete(messages, profile)` provider contract (ADR-0007).
+- Vault sweeper dry-run duplicate preview.
+- `MUS-03` `music/` default sweep protection (`sweep_skip_prefixes` and `protected_namespaces`).
 - Degenerate response anomaly detection and session summary anomaly-rate measurement.
 - Unfilled self-profile detection at startup and standalone inbox note absorption.
 
 ### Fixed
+- `SemanticRecall` cold-start monotonic fix.
 - Chat stop sequences on the message path and backend-reported model resolution.
 - Second-brain recall, sweeper chunked embedding rebuild, and pipeline legibility.
 

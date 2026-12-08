@@ -1,7 +1,7 @@
 # Obsidian vault reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.54.3`, Pathfinder module `v1.1.2`, Music module `v0.1.0`
+**Version audit:** Sentinel Core `v0.55.0`, Pathfinder module `v1.1.3`, Music module `v0.2.0`
 
 Sentinel uses an Obsidian vault as its system of record. The vault remains plain markdown owned by the operator. Sentinel Core and modules access it through the Obsidian Local REST API, and Pathfinder also mounts the vault at `/vault` for archive and Foundry import flows.
 
@@ -200,16 +200,19 @@ Per-player routes enforce path-prefix isolation so one player's writes do not la
 
 ## Music Module Vault Layout
 
-The Music module (Phase 48 scaffold) seeds a zero-orphan 4-note hub mesh under `music/` on startup:
+The Music module (`v0.2.0`) seeds a zero-orphan 4-note hub mesh under `music/` on startup and writes structured practice, lesson, and idea notes:
 
 | Path | Purpose |
 |---|---|
 | `music/index.md` | Top-level Music module hub linking to each subtree index |
 | `music/lessons/lessons-index.md` | Lesson notes hub |
+| `music/lessons/{YYYY-MM-DD}.md` | Lesson note (`POST /lesson/log`), with `-2`, `-3` collision suffix if needed |
 | `music/practice-log/practice-log-index.md` | Practice log entries hub |
+| `music/practice-log/{YYYY-MM-DD}-{instrument_slug}.md` | Practice session note (`POST /practice/log`), with deterministic piece slugging |
 | `music/ideas/ideas-index.md` | Song and technique ideas hub |
+| `music/ideas/{slug}.md` | Captured musical idea note (`POST /idea/capture`), with wikilink references |
 
-Each note includes a trailing `_schema` block with `listenbrainz_context: null` and `discogs_context: null` reserved for future integrations. When running the Music module, regenerate `SWEEP_SKIP_PREFIXES` and `PROTECTED_NAMESPACES` via `cd modules/music && .venv/bin/python scripts/gen_sweep_protection_env.py` so `music/` is protected from the vault sweeper.
+Each generated note uses YAML frontmatter, structured markdown sections, hub wikilinks (zero orphans), and a trailing `_schema` block with `listenbrainz_context: null` and `discogs_context: null` reserved for future integrations. Sentinel Core includes `music/` by default in both `sweep_skip_prefixes` and `protected_namespaces` (`MUS-03`) so the vault sweeper never classifies or moves Music module notes.
 
 ---
 
