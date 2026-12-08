@@ -13,7 +13,7 @@ dependencies = [
     "reportlab>=4.4.0",
     "beautifulsoup4>=4.15.0",
     "numpy>=2.5.5",
-    "pillow>=11.0.0",
+    "pillow>=13.0.0",
 ]
 
 [project.optional-dependencies]
