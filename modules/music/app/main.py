@@ -52,6 +52,9 @@ REGISTRATION_PAYLOAD = {
         {"path": "history/piece", "description": "get practice history and BPM progression for a piece"},
         {"path": "history/window", "description": "get practice history within a date window"},
         {"path": "history/summary", "description": "get overall practice summary and streak metrics"},
+        {"path": "routine/build", "description": "build a history-aware practice routine"},
+        {"path": "routine/list", "description": "list saved practice routines"},
+        {"path": "routine/feedback", "description": "record feedback and rating for a practice routine"},
     ],
 }
 

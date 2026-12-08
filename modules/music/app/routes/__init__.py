@@ -27,6 +27,8 @@ async def write_vault_note(client: ObsidianClient, path: str, content: str) -> N
 
 
 from app.routes.history import router as history_router  # noqa: E402
+from app.routes.routine import router as routine_router  # noqa: E402
 
 router = APIRouter()
 router.include_router(history_router)
+router.include_router(routine_router)
