@@ -9,6 +9,12 @@ Tag format: `discord-v<version>`.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
+### Added
+- `:music history <piece | days=N | YYYY-MM-DD..YYYY-MM-DD>`, `:music stats`, and `:music streak` commands (`music_contract.py`, `music_dispatch.py`).
+- `:music routine <instrument> [minutes=N] [level=...] [focus=...]`, `:music routines`, and `:music routine feedback <slug> <notes>` commands.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added

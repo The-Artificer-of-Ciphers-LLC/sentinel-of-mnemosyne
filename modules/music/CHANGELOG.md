@@ -9,6 +9,13 @@ Tag format: `music-v<version>`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
+### Added
+- `HIST-01..04` deterministic practice history & streak engine (`POST /history/piece`, `POST /history/window`, `GET /history/summary`).
+- Phase 52 Gate: `modules/music/AI-SPEC.md`, deterministic pedagogy allocator (`pedagogy.py`), and Pydantic routine models (`routine_models.py`).
+- `RTN-01..07` practice-routine builder (`POST /routine/build`, `GET /routine/list`, `POST /routine/feedback`) with structural-planning-only safety guardrails and optional Core completion enrichment.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
