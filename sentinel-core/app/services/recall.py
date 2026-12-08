@@ -513,7 +513,7 @@ class SemanticRecall:
         self._config = config
         # In-memory TTL cache for the index
         self._index: dict[str, dict] = {}
-        self._index_loaded_at: float = 0.0  # monotonic timestamp of last load
+        self._index_loaded_at: float | None = None  # monotonic timestamp of last load (None = never loaded)
         # Bounded dict cache for query vectors, keyed on (query_text, active_model)
         self._vec_cache: dict[tuple[str, str], list[float]] = {}
 
@@ -531,7 +531,10 @@ class SemanticRecall:
         list, string) as an absent/corrupt index and log a warning.
         """
         now = time.monotonic()
-        if now - self._index_loaded_at <= self._config.index_ttl_seconds:
+        if (
+            self._index_loaded_at is not None
+            and now - self._index_loaded_at <= self._config.index_ttl_seconds
+        ):
             return  # cache is fresh
 
         # CR-01: advance the TTL stamp first so a failed read doesn't trigger

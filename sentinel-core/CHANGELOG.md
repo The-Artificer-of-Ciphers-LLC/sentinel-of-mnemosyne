@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to **Sentinel Core** (`sentinel-core`) will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Tag format: `core-v<version>` (legacy tags `v<version>` prior to component-scoped releases).
+
+## [Unreleased]
+
+### Added
+- Active model seam and `complete(messages, profile)` provider contract (ADR-0007).
+- Degenerate response anomaly detection and session summary anomaly-rate measurement.
+- Unfilled self-profile detection at startup and standalone inbox note absorption.
+
+### Fixed
+- Chat stop sequences on the message path and backend-reported model resolution.
+- Second-brain recall, sweeper chunked embedding rebuild, and pipeline legibility.
+
+## [0.54.0] - 2026-08-01
+
+### Changed
+- Bumped `sentinel-core` to `0.54.0` following Phase 48 shared library extraction and pipeline hardening.
+
+## [0.53.4] - 2026-08-01
+
+### Fixed
+- Live sweeper moves on local LLM backends.
+
+## [0.52.0] - 2026-07-07
+
+### Added
+- Phase 41–44 recall, embedding sidecar, and pipeline improvements.
+
+## [0.51.1] - 2026-06-15
+
+### Changed
+- Coordinated release with Pathfinder `1.1.2` and Discord `0.2.1`.
+
+## [0.50.3] - 2026-05-30
+
+### Fixed
+- Stability and deployment fixes following `0.50.0`.
