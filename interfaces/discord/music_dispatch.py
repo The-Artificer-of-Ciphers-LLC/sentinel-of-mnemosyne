@@ -15,6 +15,9 @@ from music_contract import (
     idea_capture_call,
     lesson_log_call,
     practice_log_call,
+    routine_build_call,
+    routine_feedback_call,
+    routine_list_call,
 )
 
 logger = logging.getLogger(__name__)
@@ -31,7 +34,10 @@ MUSIC_HELP = """\
   Options: `key=`, `bpm=`, `time=`, `chords=`, `melody=`, `instrument=`, `pieces=`, `sessions=`, `notes=`
 `:music history [piece | days=N | YYYY-MM-DD..YYYY-MM-DD]` — view piece or window practice history (default: last 7 days)
 `:music stats` — view overall practice stats and streak
-`:music streak` — view current and longest practice streaks"""
+`:music streak` — view current and longest practice streaks
+`:music routine <instrument> [minutes=N] [level=...] [focus=...] [pieces=...] [track=...] [save=true|false]` — generate a practice routine
+`:music routines` — list saved practice routines
+`:music routine feedback <slug> <notes> [| rating=1..5 | completed=true|false]` — record routine feedback"""
 
 _PRACTICE_USAGE = (
     "Usage: `:music practice <instrument> | <minutes> "
@@ -49,6 +55,14 @@ _IDEA_USAGE = (
     "instrument=... | pieces=p1,p2 | sessions=s1,s2 | notes=...]`"
 )
 _HISTORY_USAGE = "Usage: `:music history [piece | days=N | YYYY-MM-DD..YYYY-MM-DD]`"
+_ROUTINE_USAGE = (
+    "Usage: `:music routine <instrument> [minutes=N] [level=...] [focus=a,b] "
+    "[pieces=p1,p2] [track=...] [save=true|false]`"
+)
+_ROUTINE_FEEDBACK_USAGE = (
+    "Usage: `:music routine feedback <slug> <notes> "
+    "[| rating=1..5 | completed=true|false]`"
+)
 
 
 def _split_csv(raw: str) -> list[str]:
@@ -286,6 +300,138 @@ def _build_history_call(rest: str) -> tuple[MusicModuleCall | None, str | None]:
     return history_piece_call(piece=rest), None
 
 
+def _parse_bool(raw: str, label: str) -> tuple[bool | None, str | None]:
+    lowered = raw.strip().lower()
+    if lowered in {"true", "yes", "1"}:
+        return True, None
+    if lowered in {"false", "no", "0"}:
+        return False, None
+    return None, f"{label} must be `true` or `false` (got `{raw}`)."
+
+
+def _build_routine_feedback_call(rest: str) -> tuple[MusicModuleCall | None, str | None]:
+    if not rest:
+        return None, _ROUTINE_FEEDBACK_USAGE
+
+    segments = [s.strip() for s in rest.split("|")]
+    main_part = segments[0]
+    if not main_part:
+        return None, _ROUTINE_FEEDBACK_USAGE
+
+    slug, _, notes = main_part.partition(" ")
+    slug = slug.strip()
+    notes = notes.strip()
+    if not slug or not notes:
+        return None, _ROUTINE_FEEDBACK_USAGE
+
+    opts, err = _parse_kv_segments(segments[1:])
+    if err or opts is None:
+        return None, f"{err}\n{_ROUTINE_FEEDBACK_USAGE}"
+
+    allowed = {"rating", "completed"}
+    unknown = sorted(set(opts) - allowed)
+    if unknown:
+        return None, f"Unknown routine feedback option(s): {', '.join(unknown)}.\n{_ROUTINE_FEEDBACK_USAGE}"
+
+    rating: int | None = None
+    if "rating" in opts:
+        rating, err = _parse_positive_int(opts["rating"], "Rating")
+        if err or rating is None or rating > 5:
+            return None, "Rating must be an integer between 1 and 5."
+
+    completed = True
+    if "completed" in opts:
+        parsed_bool, err = _parse_bool(opts["completed"], "Completed")
+        if err or parsed_bool is None:
+            return None, f"{err}\n{_ROUTINE_FEEDBACK_USAGE}"
+        completed = parsed_bool
+
+    return (
+        routine_feedback_call(
+            routine_slug=slug,
+            notes=notes,
+            rating=rating,
+            completed=completed,
+        ),
+        None,
+    )
+
+
+def _build_routine_call(rest: str) -> tuple[MusicModuleCall | None, str | None]:
+    if not rest:
+        return None, _ROUTINE_USAGE
+
+    head, _, tail = rest.partition(" ")
+    if head.lower() == "feedback":
+        return _build_routine_feedback_call(tail.strip())
+
+    if "|" in rest:
+        segments = [s.strip() for s in rest.split("|")]
+        instrument = segments[0]
+        if not instrument or "=" in instrument:
+            return None, _ROUTINE_USAGE
+        opts, err = _parse_kv_segments(segments[1:])
+        if err or opts is None:
+            return None, f"{err}\n{_ROUTINE_USAGE}"
+    else:
+        tokens = rest.split()
+        instrument_tokens: list[str] = []
+        kv_tokens: list[str] = []
+        for idx, tok in enumerate(tokens):
+            if "=" in tok:
+                kv_tokens = tokens[idx:]
+                break
+            instrument_tokens.append(tok)
+        instrument = " ".join(instrument_tokens).strip()
+        if not instrument:
+            return None, _ROUTINE_USAGE
+        opts, err = _parse_kv_segments(kv_tokens)
+        if err or opts is None:
+            return None, f"{err}\n{_ROUTINE_USAGE}"
+
+    allowed = {"minutes", "level", "focus", "pieces", "track", "save"}
+    unknown = sorted(set(opts) - allowed)
+    if unknown:
+        return None, f"Unknown routine option(s): {', '.join(unknown)}.\n{_ROUTINE_USAGE}"
+
+    duration_minutes = 30
+    if "minutes" in opts:
+        parsed_mins, err = _parse_positive_int(opts["minutes"], "Duration (minutes)")
+        if err or parsed_mins is None:
+            return None, f"{err}\n{_ROUTINE_USAGE}"
+        duration_minutes = parsed_mins
+
+    skill_level = "intermediate"
+    if "level" in opts:
+        if not opts["level"]:
+            return None, f"Level must not be empty.\n{_ROUTINE_USAGE}"
+        skill_level = opts["level"]
+
+    focus_areas = _split_csv(opts["focus"]) if "focus" in opts else []
+    piece_slugs = _split_csv(opts["pieces"]) if "pieces" in opts else []
+    production_track = opts.get("track") or None
+
+    save = True
+    if "save" in opts:
+        parsed_save, err = _parse_bool(opts["save"], "Save")
+        if err or parsed_save is None:
+            return None, f"{err}\n{_ROUTINE_USAGE}"
+        save = parsed_save
+
+    return (
+        routine_build_call(
+            instrument=instrument,
+            duration_minutes=duration_minutes,
+            skill_level=skill_level,
+            focus_areas=focus_areas,
+            piece_slugs=piece_slugs,
+            production_track=production_track,
+            save=save,
+        ),
+        None,
+    )
+
+
 def _format_breakdown(label: str, counts: object) -> str | None:
     if not isinstance(counts, dict) or not counts:
         return None
@@ -378,6 +524,59 @@ def _format_summary_history(data: dict, *, streak_focus: bool = False) -> str:
     return "\n".join(lines)
 
 
+def _format_routine_build(data: dict, payload: dict[str, object]) -> str:
+    routine = data.get("routine") if isinstance(data.get("routine"), dict) else {}
+    instrument = routine.get("instrument", payload.get("instrument", "?"))
+    duration = routine.get("duration_minutes", routine.get("total_minutes", payload.get("duration_minutes", "?")))
+    level = routine.get("skill_level", payload.get("skill_level", "?"))
+    title = routine.get("title") or routine.get("name") or routine.get("slug") or f"{instrument} ({duration}m)"
+    lines = [
+        f"**Practice Routine: {title}**",
+        f"Instrument: **{instrument}** | Duration: **{duration}m** | Level: `{level}`",
+    ]
+    blocks = routine.get("blocks") or routine.get("sections") or routine.get("steps") or []
+    if isinstance(blocks, list) and blocks:
+        lines.append("**Blocks:**")
+        for block in blocks:
+            if not isinstance(block, dict):
+                continue
+            b_name = block.get("title") or block.get("name") or block.get("focus") or "Block"
+            b_mins = block.get("duration_minutes", block.get("minutes"))
+            mins_str = f" ({b_mins}m)" if b_mins is not None else ""
+            b_desc = block.get("description") or block.get("notes") or ""
+            desc_str = f" — {b_desc}" if b_desc else ""
+            lines.append(f"- **{b_name}**{mins_str}{desc_str}")
+    slug = routine.get("slug")
+    if slug:
+        lines.append(f"Slug: `{slug}`")
+    saved_path = data.get("saved_path")
+    if saved_path:
+        lines.append(f"Saved → `{saved_path}`")
+    return "\n".join(lines)
+
+
+def _format_routine_list(data: dict) -> str:
+    routines = data.get("routines") if isinstance(data, dict) else None
+    if not isinstance(routines, list) or not routines:
+        return "No saved practice routines found."
+    lines = [f"**Saved Practice Routines ({len(routines)})**"]
+    shown = routines[:15]
+    for item in shown:
+        if not isinstance(item, dict):
+            continue
+        slug = item.get("slug") or item.get("id") or "?"
+        title = item.get("title") or item.get("name") or slug
+        instrument = item.get("instrument")
+        duration = item.get("duration_minutes", item.get("minutes"))
+        level = item.get("skill_level")
+        meta = [p for p in (instrument, f"{duration}m" if duration is not None else None, level) if p]
+        meta_str = f" ({', '.join(str(p) for p in meta)})" if meta else ""
+        lines.append(f"- `{slug}` — **{title}**{meta_str}")
+    if len(routines) > len(shown):
+        lines.append(f"... and {len(routines) - len(shown)} more")
+    return "\n".join(lines)
+
+
 def _extract_http_detail(exc: httpx.HTTPStatusError) -> str:
     try:
         data = exc.response.json()
@@ -452,6 +651,12 @@ async def dispatch_music(
             return err
     elif subcmd_l in {"stats", "streak"}:
         call = history_summary_call()
+    elif subcmd_l == "routines":
+        call = routine_list_call()
+    elif subcmd_l == "routine":
+        call, err = _build_routine_call(rest)
+        if err:
+            return err
     else:
         return f"Unknown music subcommand `{subcmd_l}`. Try `:music help`."
 
@@ -497,6 +702,16 @@ async def dispatch_music(
         return _format_window_history(data)
     if subcmd_l in {"stats", "streak"}:
         return _format_summary_history(data, streak_focus=(subcmd_l == "streak"))
+    if subcmd_l == "routines":
+        return _format_routine_list(data)
+    if subcmd_l == "routine":
+        if call.route.endswith("routine/feedback"):
+            slug = data.get("routine_slug", call.payload.get("routine_slug", "?"))
+            path = data.get("path", "?")
+            rating = call.payload.get("rating")
+            rating_str = f" (rating: {rating}/5)" if rating is not None else ""
+            return f"Recorded routine feedback for `{slug}`{rating_str} → `{path}`"
+        return _format_routine_build(data, call.payload)
     # idea
     path = data.get("path", "?")
     title = data.get("title", call.payload.get("title", "?"))

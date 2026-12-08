@@ -169,3 +169,53 @@ def history_summary_call() -> MusicModuleCall:
         payload={},
         method="GET",
     )
+
+
+def routine_build_call(
+    *,
+    instrument: str,
+    duration_minutes: int = 30,
+    skill_level: str = "intermediate",
+    focus_areas: list[str] | None = None,
+    piece_slugs: list[str] | None = None,
+    production_track: str | None = None,
+    save: bool = True,
+) -> MusicModuleCall:
+    """Build the POST routine/build call."""
+    payload: dict[str, object] = {
+        "instrument": instrument,
+        "duration_minutes": duration_minutes,
+        "skill_level": skill_level,
+        "focus_areas": list(focus_areas) if focus_areas is not None else [],
+        "piece_slugs": list(piece_slugs) if piece_slugs is not None else [],
+        "production_track": production_track,
+        "save": save,
+    }
+    return MusicModuleCall(route=_route("routine/build"), payload=payload)
+
+
+def routine_list_call() -> MusicModuleCall:
+    """Build the GET routine/list call."""
+    return MusicModuleCall(
+        route=_route("routine/list"),
+        payload={},
+        method="GET",
+    )
+
+
+def routine_feedback_call(
+    *,
+    routine_slug: str,
+    notes: str,
+    rating: int | None = None,
+    completed: bool = True,
+) -> MusicModuleCall:
+    """Build the POST routine/feedback call."""
+    payload: dict[str, object] = {
+        "routine_slug": routine_slug,
+        "notes": notes,
+        "completed": completed,
+    }
+    if rating is not None:
+        payload["rating"] = rating
+    return MusicModuleCall(route=_route("routine/feedback"), payload=payload)
