@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 import app.foundry as _foundry
 from app.config import settings
 from app.foundry_chat_import import import_nedb_chatlogs_from_inbox
+from app.foundry_search import search_foundry_chat, summarize_foundry_chat
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +75,63 @@ class FoundryImportRequest(BaseModel):
     # callers automatically get player-map + npc-history projection.
     project_player_maps: bool = True
     project_npc_history: bool = True
+
+
+class FoundrySearchRequest(BaseModel):
+    query: str = ""
+    date_from: Optional[str] = None
+    date_to: Optional[str] = None
+    limit: int = 10
+
+
+class FoundrySearchHit(BaseModel):
+    path: str
+    date: Optional[str] = None
+    score: float
+    match_count: int
+    snippet: str
+    matched_rows: list[dict[str, str]] = Field(default_factory=list)
+
+
+class FoundrySearchResponse(BaseModel):
+    query: str
+    date_from: Optional[str] = None
+    date_to: Optional[str] = None
+    total_matches: int
+    results: list[FoundrySearchHit] = Field(default_factory=list)
+
+
+class FoundrySummarizeRequest(BaseModel):
+    query: str = ""
+    date_from: Optional[str] = None
+    date_to: Optional[str] = None
+    limit: int = 20
+
+
+class FoundrySpeakerCount(BaseModel):
+    speaker: str
+    count: int
+
+
+class FoundrySummarizeHighlight(BaseModel):
+    date: Optional[str] = None
+    speaker: str
+    msg_class: str
+    content: str
+    path: str
+
+
+class FoundrySummarizeResponse(BaseModel):
+    query: str
+    date_from: Optional[str] = None
+    date_to: Optional[str] = None
+    notes_matched: int
+    total_rows: int
+    class_counts: dict[str, int]
+    speakers: list[FoundrySpeakerCount] = Field(default_factory=list)
+    highlights: list[FoundrySummarizeHighlight] = Field(default_factory=list)
+    sources: list[str] = Field(default_factory=list)
+    summary_text: str
 
 
 # ---------------------------------------------------------------------------
@@ -228,6 +286,60 @@ async def foundry_messages_import(
         raise HTTPException(status_code=500, detail=f"foundry messages import failed: {exc}")
 
     return JSONResponse(result)
+
+
+@router.post("/search", response_model=FoundrySearchResponse)
+async def foundry_search(
+    req: FoundrySearchRequest,
+    x_sentinel_key: str = Header(default=""),
+) -> JSONResponse:
+    """Search imported Foundry chat notes under mnemosyne/pf2e/sessions/foundry-chat/."""
+    api_key = os.environ.get("SENTINEL_API_KEY", _SENTINEL_API_KEY)
+    if x_sentinel_key != api_key:
+        raise HTTPException(status_code=401, detail={"error": "unauthorized"})
+
+    if obsidian is None:
+        raise HTTPException(status_code=503, detail={"error": "obsidian client not initialised"})
+
+    try:
+        result = await search_foundry_chat(
+            obsidian,
+            query=req.query,
+            date_from=req.date_from,
+            date_to=req.date_to,
+            limit=req.limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    return JSONResponse(FoundrySearchResponse(**result).model_dump())
+
+
+@router.post("/summarize", response_model=FoundrySummarizeResponse)
+async def foundry_summarize(
+    req: FoundrySummarizeRequest,
+    x_sentinel_key: str = Header(default=""),
+) -> JSONResponse:
+    """Summarize imported Foundry chat notes by query and/or date range."""
+    api_key = os.environ.get("SENTINEL_API_KEY", _SENTINEL_API_KEY)
+    if x_sentinel_key != api_key:
+        raise HTTPException(status_code=401, detail={"error": "unauthorized"})
+
+    if obsidian is None:
+        raise HTTPException(status_code=503, detail={"error": "obsidian client not initialised"})
+
+    try:
+        result = await summarize_foundry_chat(
+            obsidian,
+            query=req.query,
+            date_from=req.date_from,
+            date_to=req.date_to,
+            limit=req.limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    return JSONResponse(FoundrySummarizeResponse(**result).model_dump())
 
 
 def _handle_chat(event: FoundryChatEvent) -> JSONResponse:
