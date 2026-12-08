@@ -24,11 +24,11 @@ cd sentinel-of-mnemosyne
 cp .env.example .env
 ```
 
-Run tests:
+Run tests for any Python component with `uv`:
 
 ```bash
 cd sentinel-core
-pytest
+uv run pytest
 ```
 
 ## Branch + PR workflow
@@ -46,7 +46,7 @@ pytest
 - CODEOWNERS review required
 - 1 approval minimum
 - Latest push must be approved
-- Required checks must pass: `test`, `docker-build`
+- Required checks must pass: `CI Gate`, `CodeQL`
 - All review conversations resolved
 
 Only the maintainer can merge to `main`.
@@ -62,7 +62,11 @@ Questions/discussion: GitHub Discussions.
 
 ## Documentation expectations
 
-If behavior changes, update relevant docs (README + docs/*) in the same PR.
+Documentation follows the [Diataxis](https://diataxis.fr/) framework (see [docs/index.md](docs/index.md)). If behavior changes, update relevant docs (`README.md` and `docs/`) in the same PR.
+
+For module authoring and release procedures, see:
+- [How to build a Sentinel module](docs/how-to/build-a-module.md)
+- [How to release a Sentinel component or module](docs/how-to/release-a-module.md)
 
 ## Developer Certificate / sign-off
 

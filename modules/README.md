@@ -1,15 +1,16 @@
 # Sentinel Modules
 
-This directory is the future home for Sentinel extension modules (Pathfinder 2e, Music Lesson, Finance, Trading, Coder).
+Extension modules run as standalone FastAPI containers that register with Sentinel Core (`POST /modules/register`) and serve requests via the `/modules/{name}/{path}` proxy.
 
-## Module Contract
+## Shipped Modules
 
-Each module lives in its own subdirectory and provides:
-- `compose.yml` — Docker Compose service definition with `profiles: ["<module-name>"]`
-- `README.md` — Module-specific setup and usage
+| Module | Directory | Version | Compose profile | Docs |
+|---|---|---|---|---|
+| Pathfinder 2e DM | `modules/pathfinder/` | `1.1.2` | `pf2e` | [Pathfinder README](pathfinder/README.md) |
+| Music Lesson Tracker (Phase 48 scaffold) | `modules/music/` | `0.1.0` | `music` | [Music README](music/README.md) |
 
-See `docs/MODULE-SPEC.md` for the full module authoring specification.
+## Authoring & Releasing
 
-## Status
-
-Modules are scheduled for Phase 11+ development. The module contract is defined but no modules are implemented yet.
+- [How to build a Sentinel module](../docs/how-to/build-a-module.md) — step-by-step guide to creating a new Path B module
+- [API and contracts reference](../docs/reference/api-and-contracts.md) — module registration and proxy contract
+- [How to release a Sentinel component or module](../docs/how-to/release-a-module.md) — component-scoped versioning and release workflow

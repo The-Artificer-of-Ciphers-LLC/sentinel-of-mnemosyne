@@ -1,118 +1,92 @@
 # Sentinel of Mnemosyne — Roadmap
 
-Current status: **Pre-v0.1 — Architecture and documentation phase.**
+Current status: **Active Development — Core `v0.54.3`, Discord `v0.2.1`, Pathfinder `v1.1.2`, Shared `v0.1.0`, Music `v0.1.0` (Phase 48 complete; Phase 49 next).**
 
-The full milestone details, module specifications, and design decisions live in the [PRD](docs/PRD-Sentinel-of-Mnemosyne.md) and [Architecture Doc](docs/explanation/architecture.md). This file is the quick-reference version.
+For the full verified feature audit, gap-resolution plan, and detailed `v0.6.0`–`v1.0.0` execution plan, see the [Release Audit & Roadmap (2026)](docs/plans/RELEASE-AUDIT-AND-ROADMAP-2026.md), [Backlog Parallel Execution Plan](docs/plans/BACKLOG-PARALLEL-EXECUTION-PLAN.md), [Finalization Plan (Operator, Org & Downstream)](docs/plans/FINALIZATION-PLAN-OTHER-AREAS.md), [PRD](docs/PRD-Sentinel-of-Mnemosyne.md), and [Architecture Doc](docs/explanation/architecture.md).
 
 ---
 
-## Core Milestones
+## Shipped Core & Foundation Milestones
 
-### v0.1 — The Spark
-**Goal:** Prove the core loop works. Send a message via `curl`, get an AI response back.
+### v0.1 — The Spark ✅ Shipped
+**Goal:** Prove the core loop works end-to-end.
+- Sentinel Core FastAPI container + root `docker-compose.yml` `include` structure
+- Local LM Studio integration (Pi harness later retired from the chat path in favor of LiteLLM-direct)
 
-- Pi harness container running, connected to LM Studio on Mac Mini
-- Sentinel Core container routing messages to Pi
-- Basic `docker-compose.yml` structure in place
+### v0.2 — The Memory ✅ Shipped
+**Goal:** Obsidian vault integration.
+- `Vault` Protocol (`sentinel-core/app/vault.py`, ADR-0002) over Obsidian Local REST API
+- Vault-sourced persona (`sentinel/persona.md`, ADR-0001) and `ops/sessions/` summaries
 
-### v0.2 — The Memory
-**Goal:** Obsidian vault integration. The system reads context before responding and writes session notes after.
+### v0.3 — The Voice ✅ Shipped
+**Goal:** Real user interfaces without a terminal.
+- Discord bot container (`interfaces/discord`, `v0.2.1`) with `/sen` threads and second-brain verbs
+- Tier-2 macOS iMessage bridge (`interfaces/imessage`)
 
-- Obsidian Local REST API plugin connected
-- Core retrieves user context from vault before building Pi prompt
-- Session summaries written to vault after each conversation
-- Existing Obsidian data imported to `/inbox/imports/`
+### v0.4 — Functional Alpha / The Brain ✅ Shipped
+**Goal:** Swappable AI providers, security hardening, and pre-beta refactoring.
+- LiteLLM-direct provider routing with retries, timeouts, and context-budget guards
+- `InjectionFilter`, `OutputScanner`, OWASP LLM checklist, and scheduled `pentest-agent`
 
-### v0.3 — The Voice
-**Goal:** First real interface. Talk to the Sentinel without a terminal.
+### v0.4.1 — Restore the Second-Brain Core ✅ Shipped (Phases 44–47)
+**Goal:** Restore and harden the second-brain vault architecture.
+- Three-space vault (`self/`, `notes/`, `ops/`, `inbox/`, `templates/`) + PARA taxonomy
+- `_schema` footers, `links-index.json` sidecar, lazy MOC/hubs, and `/vault/graph|stats|check`
+- 6 Rs background pipeline (`Record → Reduce → Reflect → Reweave → Verify → Rethink`)
+- Live flat-7 → PARA migration cutover with `RollbackLedger` and `:migrate`
 
-- Discord bot container OR Apple Messages bridge operational
-- Standard message envelope format finalized
-- Docker Compose override pattern validated
+### v0.5.1 — The Second Brain ✅ Shipped (Phases 39–41)
+**Goal:** Deepen memory retrieval beyond the 3-turn hot window.
+- Extracted `Recall` module (`Recall.assemble`, `RecallConfig`, ADR-0003)
+- `SemanticRecall` + `ops/sweeps/embedding-index.json` + RRF hybrid merge (ADR-0004)
+- Typed `SessionSummary` and env-tunable `RetentionPolicy` (ADR-0005)
 
-### v0.4 — The Brain (AI Layer Polish)
-**Goal:** Robust, swappable AI provider configuration.
-
-- Provider config via environment variables only
-- At least two providers testable (LM Studio + one other)
-- Error handling, retries, timeouts
-- Pi harness API contract finalized — everything else builds on this
+### v0.5.2 — Provider Independence 🔜 Near-Complete (Phases 42–43 + ADR-0007)
+**Goal:** Unify model and embedding resolution across Core and modules.
+- First-class `exo` provider, bidirectional LM Studio ↔ exo fallback, `POST /provider/complete` (Phase 42)
+- Request-time `ActiveModel` seam (`sentinel-core/app/model.py`, ADR-0007)
+- `POST /embeddings` gateway (Phase 43 code complete; paused at live LM Studio operator cutover)
 
 ---
 
 ## Module Milestones
 
-### v0.5 — The Dungeon (Pathfinder 2e DM Assistant)
-First real module. Proves the pluggable module architecture works.
+### v0.5 — The Dungeon (Pathfinder 2e DM Assistant `v1.1.2`) ✅ Shipped (Phases 28–38)
+- Standalone `pf2e-module` container (`profiles: ["pf2e"]`) with 29 registered routes
+- NPC CRUD, Foundry JSON / Midjourney prompt / token image / stat block / PDF outputs, and multi-NPC dialogue
+- Monster harvesting (`:pf harvest`), Remaster rules RAG/cache (`:pf rule`), and session notes (`:pf session`)
+- Foundry VTT event bridge, `SentinelNpcImporter` (`sentinel-connector.js` `v1.1.0`), and chat memory projection
+- Isolated per-player memory (`players/{slug}/`) with multi-step Discord onboarding (`:pf player`)
+- *Remaining `v0.5.x` polish:* complete ADR-0006 noun contracts for 5 remaining adapters and close `38-VERIFICATION.md`
 
-- NPC roster management (create, update, query)
-- Session note capture and world state tracking
-- Dialogue generation on demand
-- Delivered as a Docker Compose override file
+### v0.6.0 — The Practice Room (Music Lesson Tracker) 🔜 In Progress (Phase 48/57)
+- **Shipped (Phase 48):** `sentinel_shared` (`ObsidianClientCore` + mixins + `graph_check`), `music-module` (`v0.1.0`, `profiles: ["music"]`), zero-orphan `_schema` hub-mesh seed
+- **Planned (Phases 49–57):**
+  - `music-v0.2.0` (Ph 49–50): Practice/lesson logging (`:music`), `music/` in `sweep_skip_prefixes`, idea capture
+  - `music-v0.3.0` (Ph 51–52): Deterministic practice-history engine, ambient Recall opt-in, routine builder (`AI-SPEC.md`)
+  - `music-v0.4.0` (Ph 53–54): ListenBrainz & Discogs stretch integrations
+  - `music-v0.5.0` (Ph 55–56): Audio tools (metronome, tuner, DSP, transcription) & DAW project integration
+  - `music-v0.6.0` (Ph 57): Gamification (achievements & practice goals)
 
-### v0.6 — The Practice Room (Music Lesson Tracker)
-Simpler second module. Validates that the module pattern is repeatable.
+### v0.7.0 — The Workshop (Coder Interface)
+- Isolated Pi-harness coding environment (`./sentinel.sh --pi`), separate from production Sentinel
+- Cloud-model routing (Claude API) for heavy code tasks and module scaffolding generator
 
-- Log practice sessions via Discord or Messages
-- Query practice history with natural language
-- Chord/melody idea capture
+### v0.8.0 — The Ledger (Personal Finance Module)
+- `modules/finance/` (`profiles: ["finance"]`) with `ofxtools` OFX parsing and deduplication
+- AI-assisted categorization, budget tracking, recurring charge detection, and monthly Obsidian reports
 
-### v0.7 — The Workshop (Coder Interface)
-AI-assisted development environment for building new Sentinel modules.
+### v0.9.0 — The Trader (Stock Trader — Paper Mode)
+- `modules/trader/` (`profiles: ["trader"]`) connected to Alpaca Paper Trading API (`alpaca-py`)
+- Plain-English rules (`trading/rules/my-rules.md`), watchlist research, hard risk limits + PDT counter, full Obsidian audit trail
 
-- Separate Pi harness instance tuned for code tasks
-- Routes heavy tasks to a more capable cloud model (e.g., Claude API)
-- Scaffolding generator for new modules
-- Isolated from production Sentinel
-
-### v0.8 — The Ledger (Personal Finance Module)
-OFX transaction import and spending intelligence.
-
-- OFX file parsing and deduplication
-- AI-assisted transaction categorization
-- Budget tracking and natural language spending queries
-- Recurring charge detection
-- Monthly summary reports in Obsidian
-
-### v0.9 — The Trader (Stock Trader — Paper Mode)
-AI trading agent in simulated mode, full audit trail.
-
-- Alpaca paper trading API connected
-- Personal trading rules file (plain English, you write it)
-- Watchlist research loop with thesis notes
-- Hard limits enforced: no margin, position size caps, daily trade cap, PDT tracking
-- Complete trade rationale written to Obsidian before every execution
-
-### v0.10 — The Trader Goes Live (Explicit Opt-In)
-Real money, only if paper trading results warrant it.
-
-- Live Alpaca API keys configurable separately from paper keys
-- Optional human approval step before each trade
-- Emergency stop command
-- Weekly P&L summary delivered via interface
+### v0.10.0 — The Trader Goes Live (Explicit Opt-In)
+- Separate live Alpaca API keys via Docker secrets, optional human-approval step, `STOP TRADING` kill-switch, weekly P&L summaries
 
 ---
 
-## v1.0 — Community Release
+## v1.0.0 — Community Release
 
-- Full documentation pass for external contributors
-- Module development guide (CONTRIBUTING.md) polished
-- GitHub repo structured for open contribution
-- Discogs / ListenBrainz integration (if music module has proven useful)
-- Foundry VTT integration investigation begins
-
----
-
-## Future / Ideas
-
-These aren't on the roadmap yet but are worth keeping in mind as the architecture evolves:
-
-- **Foundry VTT integration** — receive real-time combat events, push NPC reactions
-- **Media Discovery** — ListenBrainz listening history → Discogs wantlist automation
-- **Telegram / WhatsApp / Slack interfaces** — each as its own drop-in container
-- **Voice interface** — interesting long-term direction, not v1 scope
-- **Multi-device vault sync** — iCloud vault sync before considering Obsidian Sync
-
----
-
-*For full specs on any milestone, see the [PRD](docs/PRD-Sentinel-of-Mnemosyne.md).*
+- Frozen `docs/contracts/module-runtime-contract.md` + `sentinel_shared` SDK versioning
+- Pathfinder module extraction (`sentinel-module-pathfinder`) with independent GHCR releases and Core compatibility matrix (see [Extraction Plan](docs/plans/PF2E-Repo-Extraction-and-GitHub-Presentation-Plan.md))
+- Expanded jailbreak baseline, `CONTRIBUTING.md` module authoring guide, and GitHub ecosystem homepage

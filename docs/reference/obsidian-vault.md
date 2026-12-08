@@ -1,7 +1,7 @@
 # Obsidian vault reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.52.0`, Pathfinder module `v1.1.2`
+**Version audit:** Sentinel Core `v0.54.3`, Pathfinder module `v1.1.2`, Music module `v0.1.0`
 
 Sentinel uses an Obsidian vault as its system of record. The vault remains plain markdown owned by the operator. Sentinel Core and modules access it through the Obsidian Local REST API, and Pathfinder also mounts the vault at `/vault` for archive and Foundry import flows.
 
@@ -159,6 +159,7 @@ Protected namespaces that Core refuses to move or trash:
 sentinel/
 self/
 security/
+templates/
 ```
 
 Live sweeps also require runtime model readiness. Dry-runs do not mutate the vault.
@@ -194,6 +195,21 @@ Primary paths:
 | `mnemosyne/pf2e/players/{player_slug}/npcs/{npc_slug}.md` | Player-specific NPC knowledge |
 
 Per-player routes enforce path-prefix isolation so one player's writes do not land in another player's namespace or in the global NPC namespace.
+
+---
+
+## Music Module Vault Layout
+
+The Music module (Phase 48 scaffold) seeds a zero-orphan 4-note hub mesh under `music/` on startup:
+
+| Path | Purpose |
+|---|---|
+| `music/index.md` | Top-level Music module hub linking to each subtree index |
+| `music/lessons/lessons-index.md` | Lesson notes hub |
+| `music/practice-log/practice-log-index.md` | Practice log entries hub |
+| `music/ideas/ideas-index.md` | Song and technique ideas hub |
+
+Each note includes a trailing `_schema` block with `listenbrainz_context: null` and `discogs_context: null` reserved for future integrations. When running the Music module, regenerate `SWEEP_SKIP_PREFIXES` and `PROTECTED_NAMESPACES` via `cd modules/music && .venv/bin/python scripts/gen_sweep_protection_env.py` so `music/` is protected from the vault sweeper.
 
 ---
 

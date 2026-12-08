@@ -1,10 +1,10 @@
 # Sentinel API and contracts reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.52.0`, Discord interface `v0.2.1`, Pathfinder module `v1.1.2`
+**Version audit:** Sentinel Core `v0.54.3`, Discord interface `v0.2.1`, Pathfinder module `v1.1.2`, Music module `v0.1.0`, Shared `v0.1.0`
 **Scope:** HTTP APIs, message envelopes, module registration, container contracts, deployment files, and route inventory.
 
-For rationale, see [Architecture](../explanation/architecture.md). For vault paths, see [Obsidian Vault Layout](obsidian-vault.md). For feature coverage, see [Feature Reference](features.md).
+For rationale, see [Architecture](../explanation/architecture.md). For vault paths, see [Obsidian Vault Layout](obsidian-vault.md). For environment variables, see [Configuration](configuration.md). For feature coverage, see [Feature Reference](features.md).
 
 ---
 
@@ -78,6 +78,8 @@ Memtrace maps the HTTP endpoints across the repository, including Core and Pathf
 | `GET` | `/vault/pipeline/status` | yes | Report 6 Rs pipeline run status |
 | `POST` | `/vault/migrate/start` | yes | Admin-gated; start the one-shot flat-7 → PARA/ops migration |
 | `GET` | `/vault/migrate/status` | yes | Report migration status |
+| `GET` | `/self/profile/status` | yes | Report `self/` onboarding profile completeness and unfilled paths |
+| `POST` | `/self/profile` | yes | Admin-gated; write a canonical `self/` profile file |
 | `POST` | `/modules/register` | yes | Module startup registration |
 | `GET` | `/modules` | yes | List registered modules |
 | `GET` | `/modules/{name}/{path:path}` | yes | Proxy a GET request to a registered module |
@@ -252,6 +254,16 @@ The Discord command reference maps these routes to `:pf` commands.
 
 ---
 
+## Music Module Endpoints
+
+The `music-module` container (Phase 48 scaffold) registers as `music` and exposes:
+
+| Method | Module path | Proxied path | Purpose |
+|---|---|---|---|
+| `GET` | `/healthz` | `GET /modules/music/healthz` | Module health check |
+
+---
+
 ## Container Contracts
 
 ### Sentinel Core
@@ -299,6 +311,17 @@ Optional secret files:
 
 The vault mount is read-write for import flows that need filesystem locks, marker renames, or co-located dedupe state.
 
+### Music Module
+
+| Item | Value |
+|---|---|
+| Service | `music-module` |
+| Registry name | `music` |
+| Compose profile | `music` |
+| Internal port | `8000` |
+| Health | `GET /healthz` |
+| Obsidian access | Direct HTTP via `ObsidianClient` (`OBSIDIAN_BASE_URL`) |
+
 ---
 
 ## Environment Variables
@@ -342,6 +365,7 @@ Non-secret configuration belongs in `.env`; secrets belong in `secrets/`.
 | `sentinel-core/compose.yml` | Core service |
 | `interfaces/discord/compose.yml` | Discord interface service |
 | `modules/pathfinder/compose.yml` | Pathfinder service with `pf2e` profile |
+| `modules/music/compose.yml` | Music service with `music` profile |
 | `docs/deploy/docker-compose.ghcr.yml` | Pre-built image deployment sample |
 | `docs/deploy/.env.sample` | Pre-built deployment environment template |
 

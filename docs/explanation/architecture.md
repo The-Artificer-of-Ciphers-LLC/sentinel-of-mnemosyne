@@ -1,9 +1,8 @@
 # Sentinel of Mnemosyne — Architecture Explanation
 
 **Type:** Explanation (Diataxis)
-**Version audit:** Sentinel Core `v0.52.0`, Discord interface `v0.2.1`, Pathfinder module `v1.1.2`
-**Date:** 2026-06-16
-**Scope:** Core system (Path B) — interface layer, Sentinel Core container, AI provider layer, module API gateway, Obsidian vault, and current Pathfinder integration.
+**Version audit:** Sentinel Core `v0.54.3`, Discord interface `v0.2.1`, Pathfinder module `v1.1.2`, Music module `v0.1.0`
+**Scope:** Core system (Path B) — interface layer, Sentinel Core container, AI provider layer, module API gateway, Obsidian vault, and module integrations.
 
 For the full API specification, env vars, ports, schemas, and file formats, see [`../reference/api-and-contracts.md`](../reference/api-and-contracts.md).
 For the full vault folder and file-format specification, see [`../reference/obsidian-vault.md`](../reference/obsidian-vault.md).
@@ -47,12 +46,11 @@ The Sentinel of Mnemosyne is a self-hosted, containerised AI assistant platform.
               └──────────────────────────┘
 ```
 
-**v0.52.0 release snapshot:**
-- Core route seam uses `RouteContext` (`app.state.route_ctx`) with strict access.
-- Startup wiring/policy centralised in `initialize_startup()`.
-- Runtime probe, health formatting, message request mapping, module gateway/registry, and sweep orchestration are extracted as deep modules behind thin route adapters.
-- Pathfinder module integration is operational via module registry + proxy.
-- The second-brain memory subsystem — recall, note-quality schema + wikilink graph, the 6 Rs pipeline, and PARA taxonomy + migration cutover — is operational.
+**Current release snapshot:**
+- Core route seam uses `RouteContext` (`app.state.route_ctx`) with strict access, and startup wiring is centralized in `initialize_startup()`.
+- `ActiveModel` (`sentinel-core/app/model.py`) resolves model identity, context window, and stop sequences at request time behind a 60s TTL instead of pinning scalars at startup.
+- Pathfinder (`v1.1.2`) and Music (`v0.1.0`, Phase 48 scaffold) register via `POST /modules/register` and serve through the `/modules/{name}/{path}` proxy.
+- The second-brain memory subsystem — `Recall` + `SemanticRecall`, `_schema` + wikilink graph, the 6 Rs pipeline, and PARA taxonomy — is operational (see [About second-brain memory](second-brain-memory.md)).
 
 **Chat path:** `POST /message → APIKeyMiddleware → InjectionFilter → LiteLLMProvider → OutputScanner → response`
 
@@ -66,7 +64,9 @@ The Sentinel of Mnemosyne is a self-hosted, containerised AI assistant platform.
 
 ## 2. Technology Decisions
 
-### ADR-001: LiteLLM-Direct for Chat; Module API Gateway for Extensibility
+For the full decision records, see [ADR-0001](../adr/0001-sentinel-persona-source.md) through [ADR-0007](../adr/0007-active-model-seam.md).
+
+### LiteLLM-Direct for Chat and `ActiveModel` Resolution
 
 **Status:** Accepted (2026-04-20)
 **Decision:** Use LiteLLM-direct for all chat completions. Implement a module API gateway in sentinel-core.
@@ -191,13 +191,7 @@ docker compose up
 
 ## The Second-Brain Memory Subsystem
 
-Notes in `notes/` are required to be born-compliant — a claim-style H1 title, at least one `[[wikilink]]`, and a trailing `_schema` block — because a graph is only as navigable as its weakest node. A note with no claim and no link is a dead end: nothing points to it with intent, and it points nowhere. Enforcing the contract at write time, rather than trying to clean up an unstructured pile later, keeps the wikilink graph a genuinely traversable structure rather than a folder of prose that happens to live in Obsidian.
-
-The split between `ops/` and `notes/` follows from the same instinct. Operational and temporal content — journal entries, accomplishments, observations, tensions, sessions, sweeps — is valuable as a record of what happened, but it is not itself the durable claim graph the Sentinel reasons over, and its usefulness decays with time. Excluding it from warm recall keeps semantic search focused on the claims and connections meant to persist, while `ops/` still exists for anyone (or anything) that wants to look at the operational history directly.
-
-The 6 Rs pipeline — Record, Reduce, Reflect, Reweave, Verify, Rethink — is the background process that turns raw inbox capture into that durable graph: it reduces inbox content into born-compliant notes, reflects and reweaves links between them, verifies schema compliance, and periodically rethinks accumulated observations and tensions. It runs as a background orchestration cloned from the existing sweeper because the sweeper already solved the hard problem of running a long, potentially destructive vault-wide pass safely — admin-gating, dry-run-by-default, status polling, and rollback discipline. Reusing that shape for the pipeline avoided re-deriving the same safety guarantees from scratch.
-
-The flat-7 → PARA migration was designed as a one-shot cutover with atomic rollback rather than a gradual, dual-write migration because a vault's note graph is not easily reconciled between two schemas at once — a wikilink either points at the old flat layout or the new PARA layout, not both. Attempting incremental migration would have meant maintaining two valid vault shapes simultaneously and rewriting links twice. A single dry-run-previewed, admin-gated, all-or-nothing move (with embeddings preserved and wikilinks rewritten in the same pass) made the before/after state unambiguous and left the rollback path simple: fail atomically, or don't move at all.
+For a full explanation of Recall tiers, PARA taxonomy, born-compliant notes, the 6 Rs pipeline, and the flat-7 → PARA cutover, see [About second-brain memory](second-brain-memory.md).
 
 ---
 

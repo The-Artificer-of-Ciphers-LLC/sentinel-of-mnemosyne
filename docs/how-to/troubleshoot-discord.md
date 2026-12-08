@@ -65,5 +65,4 @@ They don't. Each `:pf player npc <name> <note>` writes to `players/{slug}/npcs/{
 ## See Also
 
 - [Discord Command Reference](../reference/discord-commands.md) — complete verb catalogue
-- [Foundry VTT First Setup](../tutorial/foundry-first-setup.md) — Foundry VTT module installation
-- `.planning/REQUIREMENTS.md` — full PVL-* / FCM-* requirement IDs
+- [Set up Sentinel Connector for the first time](../tutorial/foundry-first-setup.md) — Foundry VTT module installation

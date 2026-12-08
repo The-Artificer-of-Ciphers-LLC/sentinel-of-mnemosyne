@@ -1,6 +1,6 @@
 # Sentinel of Mnemosyne — Documentation
 
-This documentation follows the [Diataxis](https://diataxis.fr/) framework. Each document belongs to exactly one of four types: tutorials (learning by doing), how-to guides (working to a goal), reference (facts while working), or explanation (understanding why). Navigate by what you need right now.
+This documentation follows the [Diataxis](https://diataxis.fr/) framework. Each document belongs to one of four quadrants: tutorials (learning by doing), how-to guides (working to a goal), reference (facts while working), or explanation (understanding why). Navigate by what you need right now.
 
 ---
 
@@ -9,58 +9,71 @@ This documentation follows the [Diataxis](https://diataxis.fr/) framework. Each 
 Step-by-step lessons that build understanding through practice. Follow these when you are new to a topic and want to be guided through it end to end.
 
 | Doc | Purpose |
-|-----|---------|
-| [Foundry VTT First Setup](tutorial/foundry-first-setup.md) | Install and configure the Pathfinder 2e Foundry module from scratch |
+|---|---|
+| [Have your first conversation with Sentinel](tutorial/first-conversation.md) | Verify your stack, send your first `/sen` message, and inspect the saved session in Obsidian |
+| [Set up Sentinel Connector for the first time](tutorial/foundry-first-setup.md) | Install and configure the Pathfinder 2e Foundry VTT module from scratch |
 
 ---
 
 ## How-to guides (working to a goal)
 
-Practical recipes that assume you know the basics and need to accomplish a specific task. Dip in and out as needed.
+Goal-oriented recipes that assume you know the basics and need to accomplish a specific task.
 
 | Doc | Purpose |
-|-----|---------|
-| [Install Sentinel](how-to/install.md) | Deploy the full stack with Docker Compose |
-| [Onboard a Player](how-to/onboard-a-player.md) | Add a new player to the Pathfinder 2e module |
-| [Foundry + Forge + Tailscale](how-to/foundry-forge-tailscale.md) | Expose a local Foundry instance through Forge and Tailscale |
-| [Troubleshoot Discord](how-to/troubleshoot-discord.md) | Diagnose and fix common Discord bot issues |
-| [Troubleshoot Foundry](how-to/troubleshoot-foundry.md) | Diagnose and fix common Foundry VTT integration issues |
+|---|---|
+| [How to install and run Sentinel](how-to/install.md) | Deploy the stack with Docker Compose |
+| [How to configure AI providers and models](how-to/configure-ai-providers-and-models.md) | Switch between LM Studio, Claude, Ollama, and llama.cpp, and tune `ActiveModel` |
+| [How to run the second-brain pipeline](how-to/run-the-second-brain-pipeline.md) | Capture notes, triage `inbox/`, run the 6 Rs pipeline, and check graph health |
+| [How to onboard a Pathfinder player](how-to/onboard-a-player.md) | Add a new player to the Pathfinder 2e module |
+| [How to configure Tailscale HTTPS for Forge-hosted games](how-to/foundry-forge-tailscale.md) | Expose a local Sentinel instance over HTTPS for Forge VTT |
+| [How to troubleshoot the Discord interface](how-to/troubleshoot-discord.md) | Diagnose and fix common Discord bot issues |
+| [How to troubleshoot the Foundry module](how-to/troubleshoot-foundry.md) | Diagnose and fix common Foundry VTT integration issues |
+| [How to build a Sentinel module](how-to/build-a-module.md) | Scaffold, register, and test a new Path B module container |
+| [How to release a Sentinel component or module](how-to/release-a-module.md) | Bump versions, run a release dry-run, and publish component tags |
 
 ---
 
 ## Reference (facts while working)
 
-Accurate, up-to-date technical information. Use these when you need to look something up, not when you want to learn.
+Authoritative, neutral technical descriptions.
 
 | Doc | Purpose |
-|-----|---------|
-| [Feature Reference](reference/features.md) | Current shipped and planned capability list |
-| [Discord Commands](reference/discord-commands.md) | Every `/sen` command and subcommand with examples |
-| [API and Contracts](reference/api-and-contracts.md) | Sentinel Core HTTP API, message envelope schema, module protocol |
-| [Obsidian Vault Layout](reference/obsidian-vault.md) | Vault directory structure, frontmatter conventions, naming rules |
-| [Foundry Secrets and Ports](reference/foundry-secrets-and-ports.md) | Secret file names, port assignments, and environment variables for Foundry |
+|---|---|
+| [Feature reference](reference/features.md) | Shipped capabilities and component versions |
+| [Configuration reference](reference/configuration.md) | Environment variables, defaults, and secret files across all services |
+| [API and contracts reference](reference/api-and-contracts.md) | Sentinel Core HTTP API, message envelope schema, module protocol, and container contracts |
+| [Discord Command Reference](reference/discord-commands.md) | Every `/sen` command, second-brain verb, and `:pf` command with examples |
+| [Obsidian vault reference](reference/obsidian-vault.md) | Vault directory structure, frontmatter/schema conventions, and sweep protection |
+| [Foundry secrets and port reference](reference/foundry-secrets-and-ports.md) | Secret file names and port assignments for Foundry |
+| [Release components and CI/CD reference](reference/release-components.md) | `release-components.json` manifest, `scripts/release.py`, workflows, and security settings |
 
 ---
 
 ## Explanation (understanding why)
 
-Background reading that builds conceptual understanding. Not procedures — context and rationale.
+Background reading that builds conceptual understanding—context, trade-offs, and architecture.
 
 | Doc | Purpose |
-|-----|---------|
+|---|---|
 | [Architecture](explanation/architecture.md) | How the components fit together, design decisions, and request flow |
+| [About second-brain memory](explanation/second-brain-memory.md) | Recall tiers, `SemanticRecall` sidecar, PARA taxonomy, and the 6 Rs pipeline |
+| [About the multi-module release strategy](explanation/release-strategy.md) | Independent component versioning, `shared/` propagation, and 4-checkpoint releases |
 
 ---
 
-## Decision records
+## Decision records & Planning
 
-Architectural decision records (ADRs) capture the reasoning behind key design choices.
-
-| ADR | Title |
-|-----|-------|
-| [ADR-0001](adr/0001-sentinel-persona-source.md) | Sentinel persona source |
-| [ADR-0002](adr/0002-vault-seam-location.md) | Vault seam location |
-| [ADR-0003](adr/0003-recall-module.md) | Recall module |
-| [ADR-0004](adr/0004-semantic-recall.md) | Semantic recall |
-| [ADR-0005](adr/0005-typed-session-summary.md) | Typed session summary |
-| [ADR-0006](adr/0006-pathfinder-command-contracts.md) | Pathfinder command contracts |
+| Document | Purpose |
+|---|---|
+| [ADR-0001](adr/0001-sentinel-persona-source.md) | Sentinel persona sourced from Obsidian vault |
+| [ADR-0002](adr/0002-vault-seam-location.md) | Vault Protocol seam location (`app/vault.py`) |
+| [ADR-0003](adr/0003-recall-module.md) | Recall module above the Vault seam |
+| [ADR-0004](adr/0004-semantic-recall.md) | Semantic recall strategy and sidecar embedding index |
+| [ADR-0005](adr/0005-typed-session-summary.md) | Typed `SessionSummary` and `RetentionPolicy` |
+| [ADR-0006](adr/0006-pathfinder-command-contracts.md) | Noun-specific Pathfinder command contracts |
+| [ADR-0007](adr/0007-active-model-seam.md) | Request-time `ActiveModel` seam |
+| [Product Requirements Document](PRD-Sentinel-of-Mnemosyne.md) | Vision, module specs, and milestone definitions |
+| [Roadmap](../ROADMAP.md) | High-level milestone status and upcoming releases |
+| [Release Audit & Roadmap 2026](plans/RELEASE-AUDIT-AND-ROADMAP-2026.md) | Detailed feature audit, gap plan, and `v0.6.0`–`v1.0.0` roadmap |
+| [Backlog Parallel Execution Plan](plans/BACKLOG-PARALLEL-EXECUTION-PLAN.md) | Parallelized PR-first execution waves, dependency DAG, and file-ownership matrix |
+| [Finalization Plan (Operator, Org & Downstream)](plans/FINALIZATION-PLAN-OTHER-AREAS.md) | Live cutovers, GitHub org/ruleset setup, release cuts, and `v0.7.0`–`v1.0.0` gates |

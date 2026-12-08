@@ -5,9 +5,7 @@ NPC management, dialogue, monster harvesting, rules lookups, session
 notes, Foundry VTT event ingest, and per-player memory — all backed by
 your Obsidian vault.
 
-> **For Discord users:** see [`docs/reference/discord-commands.md`](../../docs/reference/discord-commands.md)
-> for end-user command reference. This README documents the module
-> internals: routes, persistence layout, deployment, and developer hooks.
+> **For Discord users:** see [`docs/reference/discord-commands.md`](../../docs/reference/discord-commands.md). For Foundry VTT setup, see [`docs/tutorial/foundry-first-setup.md`](../../docs/tutorial/foundry-first-setup.md). For full route and environment variable tables, see [`docs/reference/api-and-contracts.md`](../../docs/reference/api-and-contracts.md) and [`docs/reference/configuration.md`](../../docs/reference/configuration.md).
 
 ## Features
 
@@ -158,21 +156,7 @@ returns metrics (`player_updates`, `npc_updates`, `unmatched_speakers`,
 
 ## Configuration
 
-Environment variables consumed by the module (loaded from `.env` at
-repo root via `compose.yml`'s `env_file`):
-
-| Variable | Required | Default | Purpose |
-|----------|----------|---------|---------|
-| `OBSIDIAN_BASE_URL` | yes | — | Obsidian Local REST API base URL |
-| `OBSIDIAN_API_KEY` | yes | — | Obsidian REST bearer token |
-| `LITELLM_MODEL` | yes | — | Default model for dialogue/rules/etc |
-| `LITELLM_API_BASE` | yes | — | LM Studio (or other OpenAI-compatible) base URL |
-| `OPENAI_API_KEY` | yes | `lmstudio` | Required by LiteLLM; any non-empty string works for LM Studio |
-| `SESSION_AUTO_RECAP` | no | `false` | Auto-trigger session recap on `:pf session end` |
-| `SESSION_TZ` | no | `America/New_York` | Timezone for session note dates |
-| `SESSION_RECAP_MODEL` | no | falls back to `LITELLM_MODEL` | Override model for recap generation |
-| `FOUNDRY_NARRATION_MODEL` | no | falls back to `LITELLM_MODEL` | Override model for Foundry narration |
-| `DISCORD_BOT_INTERNAL_URL` | yes | `http://discord-bot:8001` | Internal notification endpoint |
+Environment variables consumed by the module are loaded from `.env` at the repo root via `compose.yml`'s `env_file` (see [Configuration reference](../../docs/reference/configuration.md) for the full list and defaults). Chat/completion calls route through Sentinel Core's `POST /provider/complete`; `LITELLM_API_BASE` and `RULES_EMBEDDING_MODEL` are used for the rules embedding index.
 
 The Obsidian vault is mounted into the container at `/vault` for
 filesystem-backed import flows (Foundry LevelDB chat extraction). The
