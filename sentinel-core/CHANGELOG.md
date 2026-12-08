@@ -9,6 +9,12 @@ Tag format: `core-v<version>` (legacy tags `v<version>` prior to component-scope
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-08
+
+### Added
+- First-class `mlx-serve` and `llama.cpp` (`llamacpp`) local inference provider support (`AI_PROVIDER`, `AI_FALLBACK_PROVIDER`, `MlxServeModelSource`, `LlamaCppModelSource`, and `/v1/models` embedding readiness fallback).
+- `RCL-01` opt-in `music/` ambient recall gate (`MUSIC_AMBIENT_RECALL_ENABLED`, default `false`).
+
 ## [0.55.0] - 2026-12-08
 
 ### Added

@@ -603,6 +603,11 @@ The `question_id` is operator-chosen — there is no auto-generated id from `:pf
 | `:music practice <instrument> \| <minutes> [\| key=value ...]` | required | Log a practice session (`POST /modules/music/practice/log`) |
 | `:music lesson <topics comma-separated> [\| key=value ...]` | required | Log a music lesson (`POST /modules/music/lesson/log`) |
 | `:music idea <title> [\| key=value ...]` | required | Capture a musical idea (`POST /modules/music/idea/capture`) |
+| `:music history <piece \| days=N \| YYYY-MM-DD..YYYY-MM-DD>` | required | Query piece BPM progression or practice window (`POST /modules/music/history/piece`, `/history/window`) |
+| `:music stats` / `:music streak` | — | Show cumulative practice totals and streaks (`GET /modules/music/history/summary`) |
+| `:music routine <instrument> [minutes=N] [level=...] [focus=...]` | required | Build and save a pedagogy-balanced practice routine (`POST /modules/music/routine/build`) |
+| `:music routines` | — | List saved practice routines (`GET /modules/music/routine/list`) |
+| `:music routine feedback <slug> <notes>` | required | Record routine completion feedback (`POST /modules/music/routine/feedback`) |
 
 Optional `key=value` fields:
 - `:music practice`: `pieces=Name@118/128,Other`, `focus=`, `mood=`, `energy=` (1–5), `goal=`, `reflection=`, `audio=`, `notes=`, `date=YYYY-MM-DD`
