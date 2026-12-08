@@ -76,3 +76,24 @@ def test_ai_fallback_provider_accepts_any_provider_name(
     s = Settings()
 
     assert s.ai_fallback_provider == "lmstudio"
+
+
+def test_mlx_serve_and_llamacpp_defaults_and_provider_selection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """mlx-serve and llamacpp expose Docker-reachable defaults and are valid
+    AI_PROVIDER / AI_FALLBACK_PROVIDER values."""
+    monkeypatch.delenv("MLX_SERVE_BASE_URL", raising=False)
+    monkeypatch.delenv("LLAMACPP_BASE_URL", raising=False)
+    monkeypatch.setenv("SENTINEL_API_KEY", "test-key")
+    monkeypatch.setenv("AI_PROVIDER", "mlx-serve")
+    monkeypatch.setenv("AI_FALLBACK_PROVIDER", "llamacpp")
+
+    s = Settings()
+
+    assert s.ai_provider == "mlx-serve"
+    assert s.ai_fallback_provider == "llamacpp"
+    assert s.mlx_serve_base_url == "http://host.docker.internal:11234/v1"
+    assert s.llamacpp_base_url == "http://host.docker.internal:8080/v1"
+    assert s.mlx_serve_model == "local-model"
+    assert s.llamacpp_model == "local-model"

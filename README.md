@@ -19,8 +19,10 @@ A self-hosted, containerized AI assistant platform built for personal use. The S
     v               v                   v
 [ AI Providers ]  [ Module Containers ] [ Obsidian Local REST API ]
   LM Studio         (v1.1.3: Pathfinder,  Mnemosyne vault
-  Claude API         v0.2.0: Music; Finance next)
-  Ollama (future)
+  mlx-serve          v0.2.0: Music; Finance next)
+  llama.cpp
+  Claude API
+  Ollama
 
 ```
 
@@ -259,7 +261,7 @@ Current baseline:
 - Automated tests: component suites pass in CI before release
 - Live smoke checks: `/health`, `/status`, `/modules`, `/note/classify`, `/message`
 
-Core architecture: LiteLLM-direct chat via ProviderRouter (LM Studio, Claude, Ollama, llama.cpp).
+Core architecture: LiteLLM-direct chat via ProviderRouter (LM Studio, mlx-serve, llama.cpp, Claude, Ollama).
 
 ---
 

@@ -101,6 +101,8 @@ async def probe_classifier_model_ready(
     model_name: str,
     model_preferred: str | None = None,
     active_model: "ActiveModel | None" = None,
+    provider: str = "lmstudio",
+    api_key: str = "",
 ) -> bool:
     """Return True iff the model the structured path would use CAN do structured work.
 
@@ -153,6 +155,8 @@ async def probe_classifier_model_ready(
                 CAPABILITY_TOOL_USE,
                 ActiveModel,
                 LMStudioModelSource,
+                LlamaCppModelSource,
+                MlxServeModelSource,
             )
 
             probe_settings = SimpleNamespace(
@@ -166,10 +170,17 @@ async def probe_classifier_model_ready(
                 model_context_cap=None,
                 model_ttl_seconds=None,
             )
-            active_model = ActiveModel(
-                [LMStudioModelSource(http_client, lmstudio_base_url)],
-                probe_settings,
-            )
+            if provider == "mlx-serve":
+                source = MlxServeModelSource(
+                    http_client, lmstudio_base_url, api_key=api_key
+                )
+            elif provider == "llamacpp":
+                source = LlamaCppModelSource(
+                    http_client, lmstudio_base_url, api_key=api_key
+                )
+            else:
+                source = LMStudioModelSource(http_client, lmstudio_base_url)
+            active_model = ActiveModel([source], probe_settings)
         else:
             from app.model import CAPABILITY_TOOL_USE  # noqa: PLC0415
 
@@ -192,6 +203,8 @@ async def probe_embedding_model_loaded(
     http_client: httpx.AsyncClient,
     lmstudio_base_url: str,
     configured_embedding_model: str,
+    *,
+    api_key: str = "",
 ) -> bool:
     """Return True iff the configured embedding model is loaded in LM Studio.
 
@@ -218,9 +231,25 @@ async def probe_embedding_model_loaded(
     # /v1 → /api/v0 — same strip pattern as the seam's own api-root derivation.
     api_base = lmstudio_base_url.rstrip("/").removesuffix("/v1")
     url = f"{api_base}/api/v0/models"
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
 
     try:
-        resp = await http_client.get(url, timeout=5.0)
+        resp = await http_client.get(url, headers=headers, timeout=5.0)
+        if resp.status_code == 404:
+            # Non-LM-Studio OpenAI-compatible servers (mlx-serve, llama-server)
+            # expose /v1/models rather than /api/v0/models.
+            v1_resp = await http_client.get(
+                f"{api_base}/v1/models", headers=headers, timeout=5.0
+            )
+            v1_resp.raise_for_status()
+            v1_data = v1_resp.json()
+            entries = v1_data.get("data", []) if isinstance(v1_data, dict) else []
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    continue
+                if entry.get("id") == bare_id and entry.get("state") != "not-loaded":
+                    return True
+            return False
         resp.raise_for_status()
         data = resp.json()
     except Exception as exc:

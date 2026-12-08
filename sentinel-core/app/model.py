@@ -509,6 +509,242 @@ class LMStudioModelSource:
         )
 
 
+def _normalize_openai_base_url(base_url: str) -> str:
+    """Return ``base_url`` normalized to end with ``/v1`` (no trailing slash)."""
+    cleaned = base_url.rstrip("/")
+    if not cleaned.endswith("/v1"):
+        cleaned = f"{cleaned}/v1"
+    return cleaned
+
+
+def _auth_headers(api_key: str) -> dict[str, str]:
+    """Return Bearer auth headers when an API key is configured."""
+    return {"Authorization": f"Bearer {api_key}"} if api_key else {}
+
+
+def _parse_entry_capabilities(raw: Any) -> tuple[frozenset[str], bool]:
+    """Extract ``(capabilities, capabilities_observed)`` from a model entry."""
+    if isinstance(raw, Mapping):
+        caps: set[str] = set()
+        if any(
+            raw.get(k)
+            for k in ("trained_for_tool_use", "tool_use", "tools", "function_calling")
+        ):
+            caps.add(CAPABILITY_TOOL_USE)
+        if raw.get("vision"):
+            caps.add(CAPABILITY_VISION)
+        return frozenset(caps), True
+    if isinstance(raw, list):
+        caps = set()
+        if CAPABILITY_TOOL_USE in raw:
+            caps.add(CAPABILITY_TOOL_USE)
+        if CAPABILITY_VISION in raw:
+            caps.add(CAPABILITY_VISION)
+        return frozenset(caps), True
+    return frozenset(), False
+
+
+class LlamaCppModelSource:
+    """Live model discovery adapter for ``llama.cpp`` (``llama-server``).
+
+    Fetches ``GET /v1/models`` for model ids and optional metadata, and makes
+    a best-effort ``GET /props`` call for ``default_generation_settings.n_ctx``
+    (silently degrading on 404 or error).
+    """
+
+    def __init__(
+        self,
+        http_client: "httpx.AsyncClient",
+        base_url: str,
+        *,
+        api_key: str = "",
+        provider_prefix: str = "openai/",
+        timeout: float = 5.0,
+    ) -> None:
+        self._client = http_client
+        self._api_base = _normalize_openai_base_url(base_url)
+        self._api_root = self._api_base.removesuffix("/v1")
+        self._api_key = api_key
+        self._provider_prefix = provider_prefix
+        self._timeout = timeout
+
+    async def _fetch_props(self) -> tuple[int | None, str | None]:
+        """Best-effort ``GET /props`` for ``n_ctx`` and fallback model alias."""
+        try:
+            resp = await self._client.get(
+                f"{self._api_root}/props",
+                headers=_auth_headers(self._api_key),
+                timeout=self._timeout,
+            )
+            if resp.status_code == 404:
+                return None, None
+            resp.raise_for_status()
+            payload = resp.json()
+        except Exception:
+            return None, None
+
+        if not isinstance(payload, Mapping):
+            return None, None
+        dgs = payload.get("default_generation_settings")
+        n_ctx = _positive_int(dgs.get("n_ctx")) if isinstance(dgs, Mapping) else None
+        fallback_id = payload.get("model_alias") or payload.get("model_path")
+        if not isinstance(fallback_id, str) or not fallback_id:
+            fallback_id = None
+        return n_ctx, fallback_id
+
+    async def candidates(self) -> ModelCandidates:
+        resp = await self._client.get(
+            f"{self._api_base}/models",
+            headers=_auth_headers(self._api_key),
+            timeout=self._timeout,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+
+        props_n_ctx, props_model_id = await self._fetch_props()
+
+        raw_entries = [e for e in _entries(payload) if isinstance(e, Mapping)]
+        if not raw_entries and props_model_id:
+            raw_entries = [{"id": props_model_id}]
+
+        parsed: list[ModelProfile] = []
+        for entry in raw_entries:
+            entry_type = str(entry.get("type") or "").lower()
+            if entry_type in EMBEDDING_TYPES:
+                continue
+            model_id = entry.get("id") or entry.get("key")
+            if not isinstance(model_id, str) or not model_id:
+                continue
+
+            meta = entry.get("meta")
+            max_window = (
+                (meta.get("n_ctx_train") if isinstance(meta, Mapping) else None)
+                or entry.get("max_context_length")
+                or entry.get("context_length")
+            )
+            window, source = _resolve_context_window(
+                props_n_ctx, max_window, model_id=model_id
+            )
+            caps, caps_observed = _parse_entry_capabilities(entry.get("capabilities"))
+            family = entry.get("architecture") or entry.get("arch") or ""
+            family_str = family if isinstance(family, str) else ""
+            parsed.append(
+                ModelProfile(
+                    model_id=model_id,
+                    litellm_model=_prefixed(model_id, self._provider_prefix),
+                    api_base=self._api_base,
+                    context_window=window,
+                    stop_sequences=await resolve_stop_sequences(family_str, model_id),
+                    capabilities=caps,
+                    reasoning=None,
+                    family=family_str,
+                    context_window_source=source,
+                    loaded=True,
+                    capabilities_observed=caps_observed,
+                )
+            )
+
+        deduped = _dedupe(parsed)
+        return ModelCandidates(loaded=deduped, reported=deduped)
+
+
+class MlxServeModelSource:
+    """Live model discovery adapter for ``mlx-serve`` (Apple Silicon MLX).
+
+    Queries ``GET /v1/models`` for loaded and downloaded models, context lengths,
+    and optional capabilities.
+    """
+
+    def __init__(
+        self,
+        http_client: "httpx.AsyncClient",
+        base_url: str,
+        *,
+        api_key: str = "",
+        provider_prefix: str = "openai/",
+        timeout: float = 5.0,
+    ) -> None:
+        self._client = http_client
+        self._api_base = _normalize_openai_base_url(base_url)
+        self._api_key = api_key
+        self._provider_prefix = provider_prefix
+        self._timeout = timeout
+
+    @staticmethod
+    def _is_embedding(entry: Mapping[str, Any]) -> bool:
+        if str(entry.get("type") or "").lower() in EMBEDDING_TYPES:
+            return True
+        if str(entry.get("object") or "").lower() == "embedding":
+            return True
+        if "embedding" in str(entry.get("pipeline") or "").lower():
+            return True
+        return False
+
+    @staticmethod
+    def _is_loaded(entry: Mapping[str, Any]) -> bool:
+        if isinstance(entry.get("loaded"), bool):
+            return entry["loaded"]
+        if "state" in entry:
+            return entry.get("state") == "loaded"
+        instances = entry.get("loaded_instances")
+        if isinstance(instances, list):
+            return len(instances) > 0
+        return True
+
+    async def candidates(self) -> ModelCandidates:
+        resp = await self._client.get(
+            f"{self._api_base}/models",
+            headers=_auth_headers(self._api_key),
+            timeout=self._timeout,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+
+        parsed: list[ModelProfile] = []
+        for entry in _entries(payload):
+            if not isinstance(entry, Mapping) or self._is_embedding(entry):
+                continue
+            model_id = entry.get("id") or entry.get("key")
+            if not isinstance(model_id, str) or not model_id:
+                continue
+
+            loaded = self._is_loaded(entry)
+            loaded_window = entry.get("loaded_context_length") or entry.get(
+                "context_length"
+            )
+            max_window = entry.get("max_context_length") or entry.get("max_model_len")
+            window, source = _resolve_context_window(
+                loaded_window, max_window, model_id=model_id
+            )
+            caps, caps_observed = _parse_entry_capabilities(entry.get("capabilities"))
+            family = (
+                entry.get("architecture")
+                or entry.get("arch")
+                or entry.get("family")
+                or ""
+            )
+            family_str = family if isinstance(family, str) else ""
+            parsed.append(
+                ModelProfile(
+                    model_id=model_id,
+                    litellm_model=_prefixed(model_id, self._provider_prefix),
+                    api_base=self._api_base,
+                    context_window=window,
+                    stop_sequences=await resolve_stop_sequences(family_str, model_id),
+                    capabilities=caps,
+                    reasoning=None,
+                    family=family_str,
+                    context_window_source=source,
+                    loaded=loaded,
+                    capabilities_observed=caps_observed,
+                )
+            )
+
+        deduped = _dedupe(parsed)
+        loaded_profiles = tuple(p for p in deduped if p.loaded)
+        return ModelCandidates(loaded=loaded_profiles, reported=deduped)
+
+
 class StaticModelSource:
     """Config-derived candidates — no I/O at all.
 
@@ -540,6 +776,7 @@ _PROVIDER_STATIC_SPEC: dict[str, tuple[str, str, str]] = {
     "claude": ("claude_model", "", ""),
     "ollama": ("ollama_model", "ollama/", "ollama_base_url"),
     "llamacpp": ("llamacpp_model", "openai/", "llamacpp_base_url"),
+    "mlx-serve": ("mlx_serve_model", "openai/", "mlx_serve_base_url"),
 }
 
 

@@ -60,8 +60,8 @@ class Settings(BaseSettings):
     # stale/typo'd AI_PROVIDER (e.g. the retired "exo") fails fast at startup
     # with a clear pydantic ValidationError instead of silently degrading to
     # LM Studio at the primary-provider selection call site.
-    ai_provider: Literal["lmstudio", "claude", "ollama", "llamacpp"] = "lmstudio"
-    ai_fallback_provider: Literal["lmstudio", "claude", "ollama", "llamacpp", "none"] = "none"  # (D-05)
+    ai_provider: Literal["lmstudio", "claude", "ollama", "llamacpp", "mlx-serve"] = "lmstudio"
+    ai_fallback_provider: Literal["lmstudio", "claude", "ollama", "llamacpp", "mlx-serve", "none"] = "none"  # (D-05)
 
     # Claude / Anthropic (PROV-02)
     anthropic_api_key: str = ""  # blank = Claude provider disabled
@@ -71,9 +71,15 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:14b"
 
-    # llama.cpp (stub — OpenAI-compatible server)
-    llamacpp_base_url: str = "http://localhost:8080"
+    # llama.cpp (OpenAI-compatible llama-server)
+    llamacpp_base_url: str = "http://host.docker.internal:8080/v1"
     llamacpp_model: str = "local-model"
+    llamacpp_api_key: str = ""
+
+    # mlx-serve (Apple Silicon native MLX OpenAI-compatible server, default port 11234)
+    mlx_serve_base_url: str = "http://host.docker.internal:11234/v1"
+    mlx_serve_model: str = "local-model"
+    mlx_serve_api_key: str = ""
 
     # LM Studio API key (optional — only if LM Studio auth is enabled)
     lmstudio_api_key: str = ""
@@ -115,6 +121,8 @@ class Settings(BaseSettings):
             "sentinel_api_key": "sentinel_api_key",
             "obsidian_api_key": "obsidian_api_key",
             "lmstudio_api_key": "lmstudio_api_key",
+            "llamacpp_api_key": "llamacpp_api_key",
+            "mlx_serve_api_key": "mlx_serve_api_key",
             "embedding_api_key": "embedding_api_key",
             "anthropic_api_key": "anthropic_api_key",
             "alpaca_paper_api_key": "alpaca_paper_api_key",

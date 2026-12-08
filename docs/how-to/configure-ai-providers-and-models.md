@@ -50,9 +50,48 @@ Use this guide to switch Sentinel Core's AI backend, enable a fallback provider,
 
 ---
 
-## Use Ollama or llama.cpp
+## Use mlx-serve (Apple Silicon MLX)
 
-1. In `.env`, set `AI_PROVIDER=ollama` (with `OLLAMA_BASE_URL` and `OLLAMA_MODEL`) or `AI_PROVIDER=llamacpp` (with `LLAMACPP_BASE_URL` and `LLAMACPP_MODEL`).
+1. Start `mlx-serve` on your Apple Silicon host (default port `11234`) and load or download your MLX model.
+2. In `.env`, set:
+
+   ```dotenv
+   AI_PROVIDER=mlx-serve
+   MLX_SERVE_BASE_URL=http://host.docker.internal:11234/v1
+   MLX_SERVE_MODEL=local-model
+   ```
+
+   With `MODEL_AUTO_DISCOVER=true` (default), `ActiveModel` discovers loaded models and context lengths live from `GET /v1/models` via `MlxServeModelSource` and falls back to `MLX_SERVE_MODEL` if the server is offline.
+3. If `mlx-serve` requires bearer authentication, write the token to `secrets/mlx_serve_api_key` (or set `MLX_SERVE_API_KEY`).
+4. Restart Sentinel Core with `./sentinel.sh up -d`.
+
+---
+
+## Use llama.cpp (`llama-server`)
+
+1. Start `llama-server` on your host (default port `8080`), for example:
+
+   ```bash
+   llama-server -m /path/to/model.gguf --host 0.0.0.0 --port 8080
+   ```
+
+2. In `.env`, set:
+
+   ```dotenv
+   AI_PROVIDER=llamacpp
+   LLAMACPP_BASE_URL=http://host.docker.internal:8080/v1
+   LLAMACPP_MODEL=local-model
+   ```
+
+   `LlamaCppModelSource` discovers models from `GET /v1/models` and reads `n_ctx` from `GET /props` when available.
+3. If `llama-server` is started with `--api-key`, write the token to `secrets/llamacpp_api_key` (or set `LLAMACPP_API_KEY`).
+4. Restart Sentinel Core with `./sentinel.sh up -d`.
+
+---
+
+## Use Ollama
+
+1. In `.env`, set `AI_PROVIDER=ollama` (with `OLLAMA_BASE_URL` and `OLLAMA_MODEL`).
 2. Restart Sentinel Core with `./sentinel.sh up -d`.
 
 ---
@@ -71,6 +110,6 @@ Sentinel Core resolves the active model at request time (`ActiveModel`, cached f
 
 Embeddings use `EMBEDDING_BASE_URL` and `EMBEDDING_MODEL` independently of `AI_PROVIDER`.
 
-1. Load an embedding model (default: `text-embedding-nomic-embed-text-v1.5`) in LM Studio or another OpenAI-compatible server.
+1. Load an embedding model (default: `text-embedding-nomic-embed-text-v1.5`) in LM Studio, `mlx-serve`, `llama-server`, or another OpenAI-compatible server.
 2. In `.env`, set `EMBEDDING_BASE_URL` and `EMBEDDING_MODEL` (and `secrets/embedding_api_key` if required).
 3. If running the Pathfinder module, set `LITELLM_API_BASE` and `RULES_EMBEDDING_MODEL` in `.env` to match.

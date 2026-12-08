@@ -17,6 +17,8 @@ For setup steps, see [How to install and run Sentinel](../how-to/install.md) and
 | `secrets/obsidian_api_key` | yes (if Obsidian auth enabled) | Core, Discord | Obsidian Local REST API bearer token |
 | `secrets/discord_bot_token` | yes (for Discord) | Discord | Discord bot login token |
 | `secrets/lmstudio_api_key` | no | Core | Optional LM Studio auth token |
+| `secrets/mlx_serve_api_key` | no | Core | Optional `mlx-serve` bearer token |
+| `secrets/llamacpp_api_key` | no | Core | Optional `llama.cpp` (`llama-server`) bearer token |
 | `secrets/anthropic_api_key` | no | Core | Anthropic API key (required when `AI_PROVIDER=claude` or `AI_FALLBACK_PROVIDER=claude`) |
 | `secrets/alpaca_paper_api_key` | no | Core (future Trader) | Alpaca paper trading API key |
 | `secrets/alpaca_paper_secret_key` | no | Core (future Trader) | Alpaca paper trading secret key |
@@ -33,15 +35,19 @@ Defined in `sentinel-core/app/config.py` (`Settings`).
 
 | Variable | Default | Notes |
 |---|---|---|
-| `AI_PROVIDER` | `lmstudio` | Allowed: `lmstudio`, `claude`, `ollama`, `llamacpp`. Invalid values fail startup |
-| `AI_FALLBACK_PROVIDER` | `none` | Allowed: `lmstudio`, `claude`, `ollama`, `llamacpp`, `none` |
+| `AI_PROVIDER` | `lmstudio` | Allowed: `lmstudio`, `claude`, `ollama`, `llamacpp`, `mlx-serve`. Invalid values fail startup |
+| `AI_FALLBACK_PROVIDER` | `none` | Allowed: `lmstudio`, `claude`, `ollama`, `llamacpp`, `mlx-serve`, `none` |
 | `LMSTUDIO_BASE_URL` | `http://host.docker.internal:1234/v1` | OpenAI-compatible LM Studio base URL |
 | `MODEL_NAME` | `google/gemma-4-31b` | Default chat model id (no `openai/` prefix) |
 | `CLAUDE_MODEL` | `claude-haiku-4-5` | Anthropic model id when using Claude |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama endpoint |
 | `OLLAMA_MODEL` | `qwen2.5:14b` | Ollama model id |
-| `LLAMACPP_BASE_URL` | `http://localhost:8080` | llama.cpp server endpoint |
-| `LLAMACPP_MODEL` | `local-model` | llama.cpp model id |
+| `LLAMACPP_BASE_URL` | `http://host.docker.internal:8080/v1` | llama.cpp (`llama-server`) OpenAI-compatible base URL |
+| `LLAMACPP_MODEL` | `local-model` | llama.cpp fallback model id |
+| `LLAMACPP_API_KEY` | `""` | Optional bearer token for `llama-server` (or `secrets/llamacpp_api_key`) |
+| `MLX_SERVE_BASE_URL` | `http://host.docker.internal:11234/v1` | `mlx-serve` OpenAI-compatible base URL |
+| `MLX_SERVE_MODEL` | `local-model` | `mlx-serve` fallback model id |
+| `MLX_SERVE_API_KEY` | `""` | Optional bearer token for `mlx-serve` (or `secrets/mlx_serve_api_key`) |
 | `MODEL_AUTO_DISCOVER` | `true` | Enable runtime model discovery |
 | `MODEL_PREFERRED` | unset | Preferred model id override |
 | `MODEL_TASK_CHAT` | unset | Task-specific override for `chat` |
