@@ -8,11 +8,48 @@ legacy one-array files are tolerated so existing inboxes keep importing.
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 STATE_FILE_NAME = ".foundry_chat_import_state.json"
+
+
+def _default_ledger_roots() -> tuple[str, ...]:
+    configured = os.environ.get("PATHFINDER_ALLOWED_INBOX_ROOTS", "")
+    if configured.strip():
+        return tuple(p.strip() for p in configured.split(os.pathsep) if p.strip())
+    return (
+        "/vault",
+        "/tmp",
+        tempfile.gettempdir(),
+    )
+
+
+def _resolve_ledger_path(
+    path: Path | str,
+    allowed_roots: tuple[str | Path, ...] | None = None,
+) -> Path:
+    raw = str(path)
+    if not raw or "\x00" in raw:
+        raise ValueError("ledger path must be non-empty without null bytes")
+    if ".." in Path(raw).parts:
+        raise ValueError(
+            f"ledger path must not contain '..' traversal segments: {path}"
+        )
+
+    resolved = os.path.realpath(raw)
+    roots = allowed_roots if allowed_roots is not None else _default_ledger_roots()
+    for candidate_root in roots:
+        base = os.path.realpath(str(candidate_root))
+        if resolved == base:
+            return Path(base)
+        if resolved.startswith(base + os.sep):
+            return Path(resolved)
+
+    raise ValueError(f"ledger path is outside allowed directories: {path}")
 
 
 @dataclass(frozen=True)
@@ -23,19 +60,21 @@ class FoundryImportState:
 
 
 def state_path_for_inbox(inbox: Path) -> Path:
-    return inbox / STATE_FILE_NAME
+    safe_inbox = _resolve_ledger_path(inbox)
+    return safe_inbox / STATE_FILE_NAME
 
 
 def load_foundry_import_state(path: Path) -> FoundryImportState:
+    safe_path = _resolve_ledger_path(path)
     out = FoundryImportState(
         imported_keys=set(),
         player_projection_keys=set(),
         npc_projection_keys=set(),
     )
-    if not path.exists():
+    if not safe_path.exists():
         return out
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(safe_path.read_text(encoding="utf-8"))
     except Exception:
         return out
     if not isinstance(data, dict):
@@ -111,8 +150,9 @@ def _write_state(
     npc_keys: set[str],
     include_projection_keys: bool,
 ) -> None:
+    safe_path = _resolve_ledger_path(path)
     payload: dict[str, Any] = {"imported_keys": sorted(imported_keys)}
     if include_projection_keys:
         payload["player_projection_keys"] = sorted(player_keys)
         payload["npc_projection_keys"] = sorted(npc_keys)
-    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    safe_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")

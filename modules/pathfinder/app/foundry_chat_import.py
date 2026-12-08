@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -255,6 +256,40 @@ def dedupe_foundry_import_note(markdown: str) -> tuple[str, int]:
     return "\n".join(out) + ("\n" if markdown.endswith("\n") else ""), removed
 
 
+def _default_inbox_roots() -> tuple[str, ...]:
+    configured = os.environ.get("PATHFINDER_ALLOWED_INBOX_ROOTS", "")
+    if configured.strip():
+        return tuple(p.strip() for p in configured.split(os.pathsep) if p.strip())
+    return (
+        "/vault",
+        "/tmp",
+        tempfile.gettempdir(),
+    )
+
+
+def _resolve_inbox_dir(
+    inbox_dir: str,
+    allowed_roots: tuple[str | Path, ...] | None = None,
+) -> Path:
+    if not inbox_dir or "\x00" in inbox_dir:
+        raise ValueError("inbox_dir must be a non-empty path without null bytes")
+    if ".." in Path(inbox_dir).parts:
+        raise ValueError(
+            f"inbox_dir must not contain '..' traversal segments: {inbox_dir}"
+        )
+
+    resolved = os.path.realpath(inbox_dir)
+    roots = allowed_roots if allowed_roots is not None else _default_inbox_roots()
+    for candidate_root in roots:
+        base = os.path.realpath(str(candidate_root))
+        if resolved == base:
+            return Path(base)
+        if resolved.startswith(base + os.sep):
+            return Path(resolved)
+
+    raise ValueError(f"inbox_dir is outside allowed directories: {inbox_dir}")
+
+
 async def import_nedb_chatlogs_from_inbox(
     *,
     inbox_dir: str,
@@ -265,6 +300,7 @@ async def import_nedb_chatlogs_from_inbox(
     project_npc_history: bool = True,
     identity_resolver: Callable[[dict], Any] | None = None,
     npc_matcher: Callable[[str], Any] | None = None,
+    allowed_roots: tuple[str | Path, ...] | None = None,
 ) -> dict:
     """Import Foundry NeDB chat logs copied into an Obsidian inbox folder.
 
@@ -272,7 +308,7 @@ async def import_nedb_chatlogs_from_inbox(
     picks the best match, classifies chat rows, and writes one markdown import
     note into PF2e session storage.
     """
-    inbox = Path(inbox_dir)
+    inbox = _resolve_inbox_dir(inbox_dir, allowed_roots=allowed_roots)
     if not inbox.exists() or not inbox.is_dir():
         raise FileNotFoundError(f"inbox dir does not exist: {inbox_dir}")
 
