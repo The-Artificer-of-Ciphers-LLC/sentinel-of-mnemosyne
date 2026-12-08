@@ -2,7 +2,7 @@
 
 In this tutorial, we will verify your running Sentinel stack, set up your persona and identity files in Obsidian, send your first `/sen` message in Discord, and confirm that Sentinel saved the session to your vault.
 
-**Before you begin:** Complete [How to install and run Sentinel](../how-to/install.md) so Sentinel Core, the Discord bot, LM Studio, and Obsidian are all running.
+**Before you begin:** Complete the [Full Installation Walkthrough](full-install-walkthrough.md) (or [How to install and run Sentinel](../how-to/install.md)) so Sentinel Core, the Discord bot, your AI backend, and Obsidian are all running.
 
 ---
 
@@ -22,7 +22,7 @@ You should see `"status": "ok"` from both commands. If `/status` reports `"degra
 
 ## Step 2 — Check your persona file
 
-Open your Obsidian vault and verify that `sentinel/persona.md` exists and contains a short system prompt (for example, the seed prompt from [How to install and run Sentinel](../how-to/install.md)). Sentinel reads this file on every message so you can adjust its tone without restarting containers.
+Open your Obsidian vault and verify that `sentinel/persona.md` exists and contains a short system prompt (for example, the seed prompt from the [Full Installation Walkthrough](full-install-walkthrough.md)). Sentinel reads this file on every message so you can adjust its tone without restarting containers.
 
 ---
 
