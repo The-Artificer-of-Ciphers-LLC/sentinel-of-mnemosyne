@@ -145,7 +145,7 @@ jobs:
       - name: Docker meta
         id: meta
         if: needs.preflight.outputs.has_docker == 'true'
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ needs.preflight.outputs.docker_image }}
           tags: |
