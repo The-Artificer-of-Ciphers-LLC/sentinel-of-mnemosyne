@@ -155,7 +155,7 @@ jobs:
 
       - name: Build${{ needs.preflight.outputs.dry_run != 'true' && ' and push' || '' }} container image
         if: needs.preflight.outputs.has_docker == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ${{ needs.preflight.outputs.docker_context }}
           file: ${{ needs.preflight.outputs.docker_dockerfile }}
