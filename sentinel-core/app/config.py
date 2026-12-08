@@ -155,6 +155,7 @@ class Settings(BaseSettings):
         # staging area; kept out of warm recall via RecallConfig.exclude_prefixes
         # instead. Do NOT re-add "for symmetry" with the module constant.
         ".obsidian/",
+        "music/",           # MUS-03: music module's curated vault subtree
     )
 
     # MEM-06 hot-window retention knobs (D-04).
@@ -184,6 +185,7 @@ class Settings(BaseSettings):
         "security/",   # operator-curated security namespace: never swept, never moved
         "templates/",  # VAULT-01 (Plan 44-02): note templates must never be moved/trashed —
                        # additive, segment-boundary-matched; cannot weaken the entries above.
+        "music/",      # MUS-03: music module's curated vault subtree: never swept, never moved
     )
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}

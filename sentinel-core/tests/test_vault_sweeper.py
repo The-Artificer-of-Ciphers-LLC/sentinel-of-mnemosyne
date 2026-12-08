@@ -2051,3 +2051,49 @@ async def test_dry_run_records_error_when_embedder_fails_during_duplicate_previe
         and "embedding service 503" in e
         for e in report.errors
     ), f"expected dry-run embedding diagnostic in report.errors; got {report.errors}"
+
+
+@pytest.mark.asyncio
+async def test_walk_vault_and_run_sweep_skip_music_by_default():
+    """MUS-03: walk_vault and run_sweep skip music/ notes by default without any env override."""
+    assert "music/" in SWEEP_SKIP_PREFIXES
+
+    fake = FakeObsidian()
+    fake.dirs[""] = ["music/", "inbox/"]
+    fake.dirs["music"] = ["theory/", "log.md"]
+    fake.dirs["music/theory"] = ["modes.md"]
+    fake.dirs["inbox"] = ["note.md"]
+    fake.store["music/log.md"] = "Music log note."
+    fake.store["music/theory/modes.md"] = "Modes theory note."
+    fake.store["inbox/note.md"] = "Inbox note."
+
+    walked: list[str] = []
+    async for p in walk_vault(fake):
+        walked.append(p)
+
+    assert walked == ["inbox/note.md"]
+    assert not any(p.startswith("music/") for p in walked)
+
+    classified_texts: list[str] = []
+
+    async def _classifier(text):
+        classified_texts.append(text)
+        return ClassificationResult(
+            topic="observation",
+            confidence=0.9,
+            title_slug="note",
+            reasoning="r",
+        )
+
+    async def _emb(texts):
+        return [[1.0, 0.0, 0.0]] * len(texts)
+
+    report = await run_sweep(
+        fake, _classifier, _emb, force_reclassify=True, dry_run=True
+    )
+
+    assert report.files_total == 1
+    assert report.files_processed == 1
+    assert classified_texts == ["Inbox note."]
+    assert "music/log.md" in fake.store
+    assert "music/theory/modes.md" in fake.store

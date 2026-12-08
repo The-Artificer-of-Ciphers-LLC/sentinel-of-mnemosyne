@@ -44,9 +44,12 @@ def derive_override(core_default: Iterable[str]) -> list[str]:
 
     Pure — no I/O, no ``Settings`` import, no hardcoded prefix list. Callers
     supply Core's live default (read via ``Settings.model_fields[...].default``);
-    this function only appends the one entry `music/` adds.
+    this function appends ``music/`` only if not already present (idempotent).
     """
-    return list(core_default) + [_MUSIC_NAMESPACE]
+    result = list(core_default)
+    if _MUSIC_NAMESPACE not in result:
+        result.append(_MUSIC_NAMESPACE)
+    return result
 
 
 def _load_core_settings_class():
