@@ -96,11 +96,8 @@ async def test_registration_payload_correct(monkeypatch):
 
 
 def test_registration_payload_routes_present_and_unique():
-    """Guards that REGISTRATION_PAYLOAD contains only the Phase-48 healthz route,
+    """Guards that REGISTRATION_PAYLOAD contains all Wave 2B routes,
     has no duplicates, and every route entry carries a non-empty description.
-
-    Phase-48 scope is deliberately minimal (healthz only) — real routes arrive
-    in Phases 49+, at which point this test's `required` set grows with them.
     """
     from app.main import REGISTRATION_PAYLOAD
 
@@ -112,9 +109,9 @@ def test_registration_payload_routes_present_and_unique():
         f"Duplicate route paths detected in REGISTRATION_PAYLOAD: {paths}"
     )
 
-    # Phase-48 minimal scope: healthz only.
-    assert paths == ["healthz"], (
-        f"Phase-48 REGISTRATION_PAYLOAD should register only healthz, got: {paths}"
+    expected = {"healthz", "practice/log", "lesson/log", "idea/capture"}
+    assert set(paths) == expected, (
+        f"REGISTRATION_PAYLOAD routes mismatch: expected {expected}, got {set(paths)}"
     )
 
     # Every route must carry a non-empty description.

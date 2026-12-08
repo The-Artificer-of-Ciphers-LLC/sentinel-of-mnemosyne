@@ -1,0 +1,26 @@
+"""Route package and shared vault-write helpers for the music module."""
+from __future__ import annotations
+
+import httpx
+from fastapi import HTTPException, Request
+
+from app.obsidian import ObsidianClient
+
+
+def get_obsidian_client(request: Request) -> ObsidianClient:
+    """Return the persistent ObsidianClient stored on ``app.state``."""
+    client = getattr(request.app.state, "obsidian_client", None)
+    if client is None:
+        raise HTTPException(status_code=503, detail="Obsidian client not initialized")
+    return client
+
+
+async def write_vault_note(client: ObsidianClient, path: str, content: str) -> None:
+    """Write ``content`` to ``path`` via ``ObsidianClient.put_note``."""
+    try:
+        await client.put_note(path, content)
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Failed to write vault note {path}: {exc}",
+        ) from exc
