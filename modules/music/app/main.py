@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.obsidian import ObsidianClient
+from app.routes import router as routes_router
 from app.routes.idea import router as idea_router
 from app.routes.lesson import router as lesson_router
 from app.routes.practice import router as practice_router
@@ -48,6 +49,9 @@ REGISTRATION_PAYLOAD = {
         {"path": "practice/log", "description": "log a music practice session"},
         {"path": "lesson/log", "description": "log a music lesson"},
         {"path": "idea/capture", "description": "capture a song or musical idea"},
+        {"path": "history/piece", "description": "get practice history and BPM progression for a piece"},
+        {"path": "history/window", "description": "get practice history within a date window"},
+        {"path": "history/summary", "description": "get overall practice summary and streak metrics"},
     ],
 }
 
@@ -144,6 +148,7 @@ app = FastAPI(
 app.include_router(practice_router)
 app.include_router(lesson_router)
 app.include_router(idea_router)
+app.include_router(routes_router)
 
 
 @app.get("/healthz")
