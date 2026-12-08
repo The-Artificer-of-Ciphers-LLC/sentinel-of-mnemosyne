@@ -11,6 +11,7 @@ The Discord interface uses one slash command and a colon-prefix dispatch inside 
 - `/sen <message>` — primary entry point. Creates a public thread per invocation; replies inside the thread continue the conversation.
 - `:<subcommand>` (inside a `/sen` thread) — second-brain capture/recall verbs documented in [/sen Subcommands](#sen-subcommands).
 - `:pf <noun> <verb> ...` (inside a `/sen` thread) — Pathfinder 2e module commands. Eight nouns are registered: `npc`, `harvest`, `rule`, `session`, `ingest`, `cartosia`, `foundry`, `player`. Documented in [Pathfinder 2e Commands](#pathfinder-2e-commands).
+- `:music <subcommand> ...` (inside a `/sen` thread) — Music module commands (`help`, `status`, `practice`, `lesson`, `idea`). Documented in [Music Module Commands](#music-module-commands).
 - Plain text (no `:` prefix) — routed straight to the AI for free-form conversation.
 
 ---
@@ -588,6 +589,25 @@ Operator-authorised verb that records a rule outcome in `players/{slug}/canoniza
 ```
 
 The `question_id` is operator-chosen — there is no auto-generated id from `:pf player ask`. Pick a short, unique slug that you will recognise when reviewing `canonization.md` later.
+
+---
+
+## Music Module Commands
+
+`:music <subcommand> ...` — type these inside a `/sen` thread. The `music` module must be running (`./sentinel.sh --discord --music up -d`).
+
+| Subcommand | Args | Purpose |
+|---|---|---|
+| `:music help` | — | Show Music module command usage guide |
+| `:music status` | — | Check Music module health (`GET /modules/music/healthz`) |
+| `:music practice <instrument> \| <minutes> [\| key=value ...]` | required | Log a practice session (`POST /modules/music/practice/log`) |
+| `:music lesson <topics comma-separated> [\| key=value ...]` | required | Log a music lesson (`POST /modules/music/lesson/log`) |
+| `:music idea <title> [\| key=value ...]` | required | Capture a musical idea (`POST /modules/music/idea/capture`) |
+
+Optional `key=value` fields:
+- `:music practice`: `pieces=Name@118/128,Other`, `focus=`, `mood=`, `energy=` (1–5), `goal=`, `reflection=`, `audio=`, `notes=`, `date=YYYY-MM-DD`
+- `:music lesson`: `instructor=`, `instrument=`, `assignments=a,b`, `pieces=p1,p2`, `notes=`, `date=YYYY-MM-DD`
+- `:music idea`: `key=`, `bpm=`, `time=4/4`, `chords=a,b`, `melody=`, `instrument=`, `pieces=p1,p2`, `sessions=s1,s2`, `notes=`
 
 ---
 

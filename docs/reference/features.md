@@ -1,13 +1,13 @@
 # Feature reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.54.3`, Discord interface `v0.2.1`, Pathfinder module `v1.1.2`, Music module `v0.1.0`, Shared `v0.1.0`
+**Version audit:** Sentinel Core `v0.55.0`, Discord interface `v0.3.0`, Pathfinder module `v1.1.3`, Music module `v0.2.0`, Shared `v0.1.0`
 
 This is a reference list of shipped capabilities. For setup steps, see [How to install and run Sentinel](../how-to/install.md). For command syntax, see [Discord Command Reference](discord-commands.md). For route-level details, see [API and contracts reference](api-and-contracts.md).
 
 ---
 
-## Sentinel Core (`v0.54.3`)
+## Sentinel Core (`v0.55.0`)
 
 | Area | Features |
 |---|---|
@@ -17,9 +17,9 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 | Model safety | Token budget allocation and context truncation before provider calls |
 | Persona | Reads `sentinel/persona.md` from Obsidian at startup and per message, with fallback only when the vault is unreachable |
 | Self profile | `GET /self/profile/status` and admin-gated `POST /self/profile` for `self/` onboarding |
-| Recall | `Recall` + `SemanticRecall` sidecar index (`ops/sweeps/embedding-index.json`), typed `SessionSummary`, and tunable `RetentionPolicy` |
+| Recall | `Recall` + `SemanticRecall` sidecar index (`ops/sweeps/embedding-index.json`) with cold-start monotonic fix, typed `SessionSummary`, and tunable `RetentionPolicy` |
 | Note filing & inbox | Best-effort chat note filing via note classifier; `GET /inbox`, `POST /inbox/classify`, `POST /inbox/discard`, `POST /note/classify` |
-| Vault sweep | Admin-gated dry-run/live sweep (`POST /vault/sweep/start`, `GET /vault/sweep/status`) with runtime model readiness checks and protected namespaces |
+| Vault sweep | Admin-gated dry-run/live sweep (`POST /vault/sweep/start`, `GET /vault/sweep/status`) with dry-run duplicate preview, runtime model readiness checks, and `music/` default protection in `sweep_skip_prefixes` and `protected_namespaces` |
 | Note-quality schema + graph | `_schema`/claim-title/wikilink checks, `links-index.json`, and `GET /vault/graph`, `/vault/stats`, `/vault/check` |
 | 6 Rs pipeline | Background Record → Reduce → Reflect → Reweave → Verify → Rethink orchestration via `POST /vault/pipeline/start` and `GET /vault/pipeline/status` |
 | Vault migration | Admin-gated one-shot flat-7 → PARA/ops cutover via `POST /vault/migrate/*` with atomic rollback |
@@ -30,7 +30,7 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 
 ---
 
-## Discord Interface (`v0.2.1`)
+## Discord Interface (`v0.3.0`)
 
 | Area | Features |
 |---|---|
@@ -40,12 +40,13 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 | Second-brain verbs | `:capture`, `:onboard`, `:seed`, `:next`, `:health`, `:goals`, `:reminders`, `:ralph`, `:pipeline`, `:reweave`, `:check`, `:rethink`, `:refactor`, `:tasks`, `:stats`, `:graph`, `:learn`, `:remember`, `:connect`, `:review`, `:revisit` |
 | Note intake & admin verbs | `:note`, `:inbox`, `:inbox classify`, `:inbox discard`, `:vault-sweep` (`dry-run`, `force`, `status`), `:migrate` (`dry-run`, `status`, `live`) gated by `SENTINEL_ADMIN_USER_IDS` |
 | Plugin verbs | `:plugin:help`, `:plugin:health`, `:plugin:ask`, `:plugin:architect`, `:plugin:setup`, `:plugin:tutorial`, `:plugin:upgrade`, `:plugin:reseed`, `:plugin:add-domain`, `:plugin:recommend` |
-| Pathfinder dispatch | Registry-backed `:pf <noun> <verb>` dispatch with typed text/embed/file outcomes and multi-step player onboarding dialog |
+| Pathfinder dispatch | Registry-backed `:pf <noun> <verb>` dispatch with full noun-specific command contracts (ADR-0006: `session`, `npc`, `harvest`, `foundry`, `ingest`), typed text/embed/file outcomes, and multi-step player onboarding dialog |
+| Music dispatch | `:music` command surface (`help`, `status`, `practice`, `lesson`, `idea`) backed by route-shaped contracts (`MUS-04`) |
 | Foundry notifications | Internal HTTP notification listener (`8001`) used by the Pathfinder Foundry event bridge |
 
 ---
 
-## Pathfinder 2e Module (`v1.1.2`)
+## Pathfinder 2e Module (`v1.1.3`)
 
 The Pathfinder module registers with Sentinel Core as `pathfinder` and runs under the Docker Compose profile `pf2e`.
 
@@ -57,21 +58,23 @@ The Pathfinder module registers with Sentinel Core as `pathfinder` and runs unde
 | Monster harvest | PF2e monster component reports with Medicine DCs, craftable outputs, Crafting DCs, and value estimates |
 | Rules lookup & cache | PF2e Remaster rule query, cached topic listing, cached ruling display, and recent history |
 | Session notes | Start, show, and end session notes under `mnemosyne/pf2e/sessions/` with recap support |
-| Archive ingest | Admin-only PF2e archive import (plus deprecated `:pf cartosia` alias) |
-| Foundry VTT integration | Static client assets (`/foundry/static`, `sentinel-connector` `v1.1.0`), `SentinelNpcImporter`, event bridge, and idempotent chat-log projection |
+| Archive ingest | Admin-only PF2e archive import (plus deprecated `:pf cartosia` alias) with path containment guards |
+| Foundry VTT integration | Static client assets (`/foundry/static`, `sentinel-connector` `v1.1.0`), `SentinelNpcImporter`, event bridge, and idempotent chat-log projection with path containment guards |
 | Per-player memory | Player onboarding, note, ask, NPC knowledge, recall, todo, style, canonize, and cancel flows isolated under `mnemosyne/pf2e/players/{slug}/` |
 
 ---
 
-## Music Module (`v0.1.0` — Phase 48 Scaffold)
+## Music Module (`v0.2.0`)
 
 The Music module registers with Sentinel Core as `music` and runs under the Docker Compose profile `music`.
 
 | Area | Features |
 |---|---|
-| Service scaffold | FastAPI service (`music-module`) with startup registration, 30s heartbeat, and `GET /healthz` |
-| Vault integration | Direct `ObsidianClient` (`sentinel-shared`) seeding a zero-orphan 4-note `_schema` hub mesh under `music/` |
-| Sweep protection | `scripts/gen_sweep_protection_env.py` generates `SWEEP_SKIP_PREFIXES` and `PROTECTED_NAMESPACES` including `music/` |
+| Service & health | FastAPI service (`music-module`) with startup registration, 30s heartbeat, and `GET /healthz` |
+| Practice & lesson logging | `POST /practice/log` and `POST /lesson/log` (`LOG-01..07`) writing structured notes with deterministic piece slugging and collision-safe paths |
+| Idea capture | `POST /idea/capture` (`IDEA-01..03`) writing structured idea notes with wikilinks |
+| Vault integration | Direct `ObsidianClient` (`sentinel-shared`) seeding a zero-orphan 4-note `_schema` hub mesh under `music/` and trailing `_schema` blocks on all generated notes |
+| Sweep protection | `music/` protected by default in Sentinel Core `sweep_skip_prefixes` and `protected_namespaces` (`MUS-03`) |
 
 ---
 

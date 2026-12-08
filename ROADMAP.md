@@ -1,6 +1,14 @@
 # Sentinel of Mnemosyne — Roadmap
 
-Current status: **Active Development — Core `v0.54.3`, Discord `v0.2.1`, Pathfinder `v1.1.2`, Shared `v0.1.0`, Music `v0.1.0` (Phase 48 complete; Phase 49 next).**
+Current status: **Active Development — Core `v0.55.0`, Discord `v0.3.0`, Pathfinder `v1.1.3`, Music `v0.2.0`, Shared `v0.1.0`.**
+
+| Component | Version |
+|---|---|
+| `core` (`sentinel-core`) | `0.55.0` |
+| `discord` (`interfaces/discord`) | `0.3.0` |
+| `pathfinder` (`modules/pathfinder`) | `1.1.3` |
+| `music` (`modules/music`) | `0.2.0` |
+| `shared` (`shared/`) | `0.1.0` |
 
 For the full verified feature audit, gap-resolution plan, and detailed `v0.6.0`–`v1.0.0` execution plan, see the [Release Audit & Roadmap (2026)](docs/plans/RELEASE-AUDIT-AND-ROADMAP-2026.md), [Backlog Parallel Execution Plan](docs/plans/BACKLOG-PARALLEL-EXECUTION-PLAN.md), [Finalization Plan (Operator, Org & Downstream)](docs/plans/FINALIZATION-PLAN-OTHER-AREAS.md), [PRD](docs/PRD-Sentinel-of-Mnemosyne.md), and [Architecture Doc](docs/explanation/architecture.md).
 
@@ -20,7 +28,7 @@ For the full verified feature audit, gap-resolution plan, and detailed `v0.6.0`�
 
 ### v0.3 — The Voice ✅ Shipped
 **Goal:** Real user interfaces without a terminal.
-- Discord bot container (`interfaces/discord`, `v0.2.1`) with `/sen` threads and second-brain verbs
+- Discord bot container (`interfaces/discord`, `v0.3.0`) with `/sen` threads, second-brain verbs, `:pf`, and `:music`
 - Tier-2 macOS iMessage bridge (`interfaces/imessage`)
 
 ### v0.4 — Functional Alpha / The Brain ✅ Shipped
@@ -51,7 +59,7 @@ For the full verified feature audit, gap-resolution plan, and detailed `v0.6.0`�
 
 ## Module Milestones
 
-### v0.5 — The Dungeon (Pathfinder 2e DM Assistant `v1.1.2`) ✅ Shipped (Phases 28–38)
+### v0.5 — The Dungeon (Pathfinder 2e DM Assistant `v1.1.3`) ✅ Shipped (Phases 28–38)
 - Standalone `pf2e-module` container (`profiles: ["pf2e"]`) with 29 registered routes
 - NPC CRUD, Foundry JSON / Midjourney prompt / token image / stat block / PDF outputs, and multi-NPC dialogue
 - Monster harvesting (`:pf harvest`), Remaster rules RAG/cache (`:pf rule`), and session notes (`:pf session`)
@@ -59,10 +67,9 @@ For the full verified feature audit, gap-resolution plan, and detailed `v0.6.0`�
 - Isolated per-player memory (`players/{slug}/`) with multi-step Discord onboarding (`:pf player`)
 - *Remaining `v0.5.x` polish:* complete ADR-0006 noun contracts for 5 remaining adapters and close `38-VERIFICATION.md`
 
-### v0.6.0 — The Practice Room (Music Lesson Tracker) 🔜 In Progress (Phase 48/57)
-- **Shipped (Phase 48):** `sentinel_shared` (`ObsidianClientCore` + mixins + `graph_check`), `music-module` (`v0.1.0`, `profiles: ["music"]`), zero-orphan `_schema` hub-mesh seed
-- **Planned (Phases 49–57):**
-  - `music-v0.2.0` (Ph 49–50): Practice/lesson logging (`:music`), `music/` in `sweep_skip_prefixes`, idea capture
+### v0.6.0 — The Practice Room (Music Lesson Tracker) 🔜 In Progress (Phase 50/57)
+- **Shipped (Phases 48–50):** `sentinel_shared` (`ObsidianClientCore` + mixins + `graph_check`), `music-module` (`v0.2.0`, `profiles: ["music"]`), zero-orphan `_schema` hub-mesh seed, practice/lesson logging (`POST /practice/log`, `POST /lesson/log`), idea capture (`POST /idea/capture`), `:music` Discord surface, and `music/` default sweep protection (`sweep_skip_prefixes` + `protected_namespaces`)
+- **Planned (Phases 51–57):**
   - `music-v0.3.0` (Ph 51–52): Deterministic practice-history engine, ambient Recall opt-in, routine builder (`AI-SPEC.md`)
   - `music-v0.4.0` (Ph 53–54): ListenBrainz & Discogs stretch integrations
   - `music-v0.5.0` (Ph 55–56): Audio tools (metronome, tuner, DSP, transcription) & DAW project integration

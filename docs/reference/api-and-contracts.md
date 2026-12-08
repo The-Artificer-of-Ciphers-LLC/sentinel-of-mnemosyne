@@ -1,7 +1,7 @@
 # Sentinel API and contracts reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.54.3`, Discord interface `v0.2.1`, Pathfinder module `v1.1.2`, Music module `v0.1.0`, Shared `v0.1.0`
+**Version audit:** Sentinel Core `v0.55.0`, Discord interface `v0.3.0`, Pathfinder module `v1.1.3`, Music module `v0.2.0`, Shared `v0.1.0`
 **Scope:** HTTP APIs, message envelopes, module registration, container contracts, deployment files, and route inventory.
 
 For rationale, see [Architecture](../explanation/architecture.md). For vault paths, see [Obsidian Vault Layout](obsidian-vault.md). For environment variables, see [Configuration](configuration.md). For feature coverage, see [Feature Reference](features.md).
@@ -256,11 +256,14 @@ The Discord command reference maps these routes to `:pf` commands.
 
 ## Music Module Endpoints
 
-The `music-module` container (Phase 48 scaffold) registers as `music` and exposes:
+The `music-module` container (`v0.2.0`) registers as `music` and exposes:
 
 | Method | Module path | Proxied path | Purpose |
 |---|---|---|---|
 | `GET` | `/healthz` | `GET /modules/music/healthz` | Module health check |
+| `POST` | `/practice/log` | `POST /modules/music/practice/log` | Log a practice session note under `music/practice-log/` |
+| `POST` | `/lesson/log` | `POST /modules/music/lesson/log` | Log a music lesson note under `music/lessons/` |
+| `POST` | `/idea/capture` | `POST /modules/music/idea/capture` | Capture a musical idea note under `music/ideas/` |
 
 ---
 

@@ -9,9 +9,14 @@ Tag format: `pathfinder-v<version>`.
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-08
+
 ### Changed
 - Removed duplicated model-resolution surface and migrated LLM calls to `core_client.complete()` / `SentinelCoreClient.embed()` (ADR-0007).
 - Retired `exo` backend defaults in favor of LM Studio and `ObsidianClient` shared composition.
+
+### Fixed
+- Added path containment guards in `pf_archive_import_plan.py`, `foundry_chat_import.py`, and `foundry_import_state_ledger.py` resolving all 9 CodeQL `py/path-injection` alerts.
 
 ## [1.1.2] - 2026-06-15
 

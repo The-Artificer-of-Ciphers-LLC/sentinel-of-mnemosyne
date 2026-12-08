@@ -18,8 +18,8 @@ A self-hosted, containerized AI assistant platform built for personal use. The S
     | LiteLLM       | httpx proxy       | REST API
     v               v                   v
 [ AI Providers ]  [ Module Containers ] [ Obsidian Local REST API ]
-  LM Studio         (v1.1.2: Pathfinder,  Mnemosyne vault
-  Claude API         Music/Finance next)
+  LM Studio         (v1.1.3: Pathfinder,  Mnemosyne vault
+  Claude API         v0.2.0: Music; Finance next)
   Ollama (future)
 
 ```
@@ -42,9 +42,9 @@ The design goal is maximum flexibility with a stable, narrow core API. You add a
 
 | Module | Purpose | Status |
 |---|---|---|
-| Core | Routing, context, Obsidian writes | Shipped (`Sentinel Core v0.54.3`) |
-| Pathfinder 2e DM | NPC management, dialogue, session notes, harvest, rules RAG, ingest, Foundry, per-player memory | Shipped (`Pathfinder module v1.1.2`) |
-| Music Lesson Tracker | Practice logs, chord ideas, progress | Scaffold (`v0.1.0`, Phase 48); full features planned `v0.6.0` |
+| Core | Routing, context, Obsidian writes | Shipped (`Sentinel Core v0.55.0`) |
+| Pathfinder 2e DM | NPC management, dialogue, session notes, harvest, rules RAG, ingest, Foundry, per-player memory | Shipped (`Pathfinder module v1.1.3`) |
+| Music Lesson Tracker | Practice logs, lesson logs, chord/song ideas | Active (`Music module v0.2.0`; full features planned `v0.6.0`) |
 | Coder Interface | AI-assisted module development | Planned `v0.7.0` |
 | Personal Finance | OFX import, spending analysis, budgets | Planned `v0.8.0` |
 | Stock Trader | Research + rule-constrained paper/live trading | Planned `v0.9.0` |
@@ -107,9 +107,9 @@ For the complete shipped capability list, see [docs/reference/features.md](docs/
 ./sentinel.sh [flags] <docker compose args>
 
 Flags:
-  --discord      Start Discord bot interface (`v0.2.1`)
-  --pf2e         Start Pathfinder 2e DM module (`v1.1.2`, shipped)
-  --music        Start Music Lesson Tracker module (`v0.1.0`, Phase 48 scaffold)
+  --discord      Start Discord bot interface (`v0.3.0`)
+  --pf2e         Start Pathfinder 2e DM module (`v1.1.3`, shipped)
+  --music        Start Music Lesson Tracker module (`v0.2.0`)
   --finance      Start Personal Finance module (`v0.8.0`, planned)
   --trader       Start Stock Trader module (`v0.9.0`, planned)
   --coder        Start Coder Interface module (`v0.7.0`, planned)
@@ -193,7 +193,7 @@ sentinel-of-mnemosyne/
 ├── interfaces/
 │   ├── discord/                # Discord bot (/sen command)
 │   └── imessage/               # Apple Messages bridge (Mac-native component)
-├── modules/                    # Module containers (pathfinder v1.1.2, music v0.1.0)
+├── modules/                    # Module containers (pathfinder v1.1.3, music v0.2.0)
 ├── skills/                     # Skill files for module dispatch
 ├── secrets/                    # Secret files (gitignored — one file per secret)
 ├── security/                   # Security tooling
@@ -235,7 +235,15 @@ Start here: [Documentation hub](docs/index.md)
 
 ## Status
 
-This repo currently ships **Sentinel Core `v0.54.3`**, **Discord interface `v0.2.1`**, **Pathfinder module `v1.1.2`**, **Music module `v0.1.0`** (Phase 48 scaffold), and **Sentinel Shared `v0.1.0`**.
+This repo currently ships **Sentinel Core `v0.55.0`**, **Discord interface `v0.3.0`**, **Pathfinder module `v1.1.3`**, **Music module `v0.2.0`**, and **Sentinel Shared `v0.1.0`**.
+
+| Component | Version |
+|---|---|
+| `core` (`sentinel-core`) | `0.55.0` |
+| `discord` (`interfaces/discord`) | `0.3.0` |
+| `pathfinder` (`modules/pathfinder`) | `1.1.3` |
+| `music` (`modules/music`) | `0.2.0` |
+| `shared` (`shared/`) | `0.1.0` |
 
 Module versions are independent from Sentinel Core versions.
 

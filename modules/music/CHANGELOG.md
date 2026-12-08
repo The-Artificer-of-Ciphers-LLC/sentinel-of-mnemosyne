@@ -9,6 +9,11 @@ Tag format: `music-v<version>`.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
 ### Added
+- `LOG-01..07` practice and lesson logging (`POST /practice/log`, `POST /lesson/log`).
+- `IDEA-01..03` idea capture (`POST /idea/capture`).
+- Deterministic piece slugging and zero-orphan `_schema` notes.
 - Initial Music Lesson Module FastAPI service (`modules/music`), Docker packaging, compose profile (`music`), and hub-mesh vault seed.
 - Health check (`/healthz`), core module registration, and unit test suite.

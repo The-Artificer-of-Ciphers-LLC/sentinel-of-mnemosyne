@@ -9,7 +9,11 @@ Tag format: `discord-v<version>`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
 ### Added
+- Full noun-specific Pathfinder command contracts (`session`, `npc`, `harvest`, `foundry`, `ingest`) (ADR-0006).
+- `MUS-04` `:music` command surface (`help`, `status`, `practice`, `lesson`, `idea`).
 - Startup self-profile onboarding prompt when user profile is unfilled.
 - `:migrate` dispatch and `core_gateway` HTTP wrappers.
 - Pipeline verb rewiring (`call_core_pipeline_start`, `call_core_pipeline_status`) and `:graph`/`:stats`/`:check` gateway wiring.
