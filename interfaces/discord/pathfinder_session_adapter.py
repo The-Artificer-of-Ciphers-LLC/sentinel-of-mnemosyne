@@ -7,11 +7,20 @@ Sub-verbs: start (with --force/--recap/--retry-recap flags), show, end.
 """
 from __future__ import annotations
 
+from pathfinder_session_contract import end_call, show_call, start_call
 from pathfinder_types import (
     PathfinderCommand,
+    PathfinderModuleCall,
     PathfinderRequest,
     PathfinderResponse,
 )
+
+
+async def _post_session_call(request: PathfinderRequest, call: PathfinderModuleCall):
+    """Post one route-shaped session module call through the injected client."""
+    return await request.sentinel_client.post_to_module(
+        call.route, call.payload, request.http_client
+    )
 
 
 class SessionStartCommand(PathfinderCommand):
@@ -27,19 +36,15 @@ class SessionStartCommand(PathfinderCommand):
         for flag_token in ("--force", "--recap", "--retry-recap"):
             event_text = event_text.replace(flag_token, "").strip()
 
-        payload = {
-            "verb": "start",
-            "args": event_text,
-            "flags": {
-                "force": force,
-                "recap": recap_flag,
-                "retry_recap": retry_recap,
-            },
-            "user_id": request.user_id,
-        }
-
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/session", payload, request.http_client
+        result = await _post_session_call(
+            request,
+            start_call(
+                args=event_text,
+                force=force,
+                recap=recap_flag,
+                retry_recap=retry_recap,
+                user_id=request.user_id,
+            ),
         )
 
         # Start with recap text → send view + embed (suppressed)
@@ -72,9 +77,7 @@ class SessionShowCommand(PathfinderCommand):
         if request.channel is not None:
             placeholder = await request.channel.send("⏳ Retrieving session…")
 
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/session", {"verb": "show"}, request.http_client
-        )
+        result = await _post_session_call(request, show_call())
 
         if placeholder is not None:
             builders = request.builders or {}
@@ -93,15 +96,13 @@ class SessionEndCommand(PathfinderCommand):
         force = "--force" in rest
         event_text = rest.replace("--force", "").strip()
 
-        payload = {
-            "verb": "end",
-            "args": event_text,
-            "flags": {"force": force},
-            "user_id": request.user_id,
-        }
-
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/session", payload, request.http_client
+        result = await _post_session_call(
+            request,
+            end_call(
+                args=event_text,
+                force=force,
+                user_id=request.user_id,
+            ),
         )
         return PathfinderResponse(
             kind="embed",

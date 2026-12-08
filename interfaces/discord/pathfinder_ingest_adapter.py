@@ -9,11 +9,20 @@ Nouns: ingest (subfolder), cartosia (deprecated, forwards to ingest).
 from __future__ import annotations
 
 from pathfinder_command_catalog import CARTOSIA_USAGE, INGEST_USAGE
+from pathfinder_ingest_contract import ingest_call
 from pathfinder_types import (
     PathfinderCommand,
+    PathfinderModuleCall,
     PathfinderRequest,
     PathfinderResponse,
 )
+
+
+async def _post_ingest_call(request: PathfinderRequest, call: PathfinderModuleCall):
+    """Post one route-shaped ingest module call through the injected client."""
+    return await request.sentinel_client.post_to_module(
+        call.route, call.payload, request.http_client
+    )
 
 
 class IngestCommand(PathfinderCommand):
@@ -78,17 +87,17 @@ class IngestCommand(PathfinderCommand):
                 content=INGEST_USAGE,
             )
 
-        payload = {
-            "archive_root": archive_path,
-            "subfolder": archive_path,
-            "dry_run": not live,
-            "limit": limit_val,
-            "force": force_flag,
-            "confirm_large": confirm_large,
-            "user_id": request.user_id,
-        }
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/ingest", payload, request.http_client
+        result = await _post_ingest_call(
+            request,
+            ingest_call(
+                archive_root=archive_path,
+                subfolder=archive_path,
+                dry_run=not live,
+                limit=limit_val,
+                force=force_flag,
+                confirm_large=confirm_large,
+                user_id=request.user_id,
+            ),
         )
         if not isinstance(result, dict):
             return PathfinderResponse(
@@ -178,17 +187,17 @@ class CartosiaCommand(PathfinderCommand):
                 content=CARTOSIA_USAGE,
             )
 
-        payload = {
-            "archive_root": archive_path,
-            "subfolder": "archive/cartosia",
-            "dry_run": not live,
-            "limit": limit_val,
-            "force": force_flag,
-            "confirm_large": confirm_large,
-            "user_id": request.user_id,
-        }
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/ingest", payload, request.http_client
+        result = await _post_ingest_call(
+            request,
+            ingest_call(
+                archive_root=archive_path,
+                subfolder="archive/cartosia",
+                dry_run=not live,
+                limit=limit_val,
+                force=force_flag,
+                confirm_large=confirm_large,
+                user_id=request.user_id,
+            ),
         )
         if not isinstance(result, dict):
             return PathfinderResponse(
