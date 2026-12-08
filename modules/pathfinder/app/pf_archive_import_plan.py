@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import re
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
@@ -10,6 +12,43 @@ from typing import Iterable
 from app.pf_archive_router import RouteDecision, route, slugify
 
 _LARGE_NPC_THRESHOLD = 20
+
+
+def _default_archive_roots() -> tuple[str, ...]:
+    configured = os.environ.get("PATHFINDER_ALLOWED_ARCHIVE_ROOTS", "")
+    if configured.strip():
+        return tuple(p.strip() for p in configured.split(os.pathsep) if p.strip())
+    module_root = Path(__file__).resolve().parent.parent
+    return (
+        "/vault",
+        "/data",
+        "/archives",
+        tempfile.gettempdir(),
+        str(module_root / "tests" / "fixtures"),
+    )
+
+
+def _resolve_archive_root(
+    archive_root: str,
+    allowed_roots: tuple[str | Path, ...] | None = None,
+) -> Path:
+    if not archive_root or "\x00" in archive_root:
+        raise ValueError("archive_root must be a non-empty path without null bytes")
+    if ".." in Path(archive_root).parts:
+        raise ValueError(
+            f"archive_root must not contain '..' traversal segments: {archive_root}"
+        )
+
+    resolved = os.path.realpath(archive_root)
+    roots = allowed_roots if allowed_roots is not None else _default_archive_roots()
+    for candidate_root in roots:
+        base = os.path.realpath(str(candidate_root))
+        if resolved == base:
+            return Path(base)
+        if resolved.startswith(base + os.sep):
+            return Path(resolved)
+
+    raise ValueError(f"archive_root is outside allowed directories: {archive_root}")
 
 
 class ImportCostGuardError(Exception):
@@ -44,9 +83,10 @@ def build_pf_archive_import_plan(
     limit: int | None,
     confirm_large: bool,
     subfolder: str = "archive/cartosia",
+    allowed_roots: tuple[str | Path, ...] | None = None,
 ) -> PFArchiveImportPlan:
     """Walk, route, cost-guard, limit, and dedupe an archive without Vault I/O."""
-    root = Path(archive_root).resolve()
+    root = _resolve_archive_root(archive_root, allowed_roots=allowed_roots)
     if not root.exists() or not root.is_dir():
         raise FileNotFoundError(
             f"archive_root does not exist or is not a directory: {root}"
