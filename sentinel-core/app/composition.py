@@ -526,7 +526,7 @@ async def build_application(
         # exact-string comparison in SemanticRecall matches the embedding_model
         # written by vault_sweeper.py.  Do NOT use embeddings._model — it has
         # the "openai/" prefix and would make every model-match fail.
-        _config = RecallConfig()
+        _config = RecallConfig.from_settings(settings)
         _policy = RetentionPolicy(
             hot_limit=settings.retention_hot_limit,
             hot_window_days=settings.retention_hot_window_days,

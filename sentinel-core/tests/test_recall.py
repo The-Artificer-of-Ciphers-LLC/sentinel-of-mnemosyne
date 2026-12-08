@@ -2212,3 +2212,144 @@ async def test_semantic_loads_index_on_low_monotonic_uptime(monkeypatch):
     )
     results = await semantic.search("cold start query", budget=5)
     assert [r.path for r in results] == ["notes/cold-start.md"]
+
+
+# ---------------------------------------------------------------------------
+# RCL-01: Music ambient recall opt-in gate (music-v0.3.0)
+# ---------------------------------------------------------------------------
+
+
+def test_music_ambient_recall_settings_default_and_env(monkeypatch):
+    """Settings.music_ambient_recall_enabled defaults to False and reads MUSIC_AMBIENT_RECALL_ENABLED."""
+    from app.config import Settings
+
+    monkeypatch.delenv("MUSIC_AMBIENT_RECALL_ENABLED", raising=False)
+    default_settings = Settings(sentinel_api_key="test-key")
+    assert default_settings.music_ambient_recall_enabled is False
+
+    monkeypatch.setenv("MUSIC_AMBIENT_RECALL_ENABLED", "true")
+    enabled_settings = Settings(sentinel_api_key="test-key")
+    assert enabled_settings.music_ambient_recall_enabled is True
+
+
+def test_recall_config_from_settings_music_gate():
+    """RecallConfig.from_settings includes 'music/' when False and omits it when True."""
+    from app.config import Settings
+
+    default_cfg = RecallConfig()
+    assert "music/" in default_cfg.exclude_prefixes
+
+    disabled_settings = Settings(sentinel_api_key="test-key", music_ambient_recall_enabled=False)
+    cfg_disabled = RecallConfig.from_settings(disabled_settings)
+    assert "music/" in cfg_disabled.exclude_prefixes
+    for prefix in ("ops/", "_trash/", "self/", "inbox/", "sentinel/"):
+        assert prefix in cfg_disabled.exclude_prefixes
+
+    enabled_settings = Settings(sentinel_api_key="test-key", music_ambient_recall_enabled=True)
+    cfg_enabled = RecallConfig.from_settings(enabled_settings)
+    assert "music/" not in cfg_enabled.exclude_prefixes
+    for prefix in ("ops/", "_trash/", "self/", "inbox/", "sentinel/"):
+        assert prefix in cfg_enabled.exclude_prefixes
+
+
+async def test_music_ambient_recall_disabled_excludes_music_notes():
+    """When music_ambient_recall_enabled=False (default), music/ notes are excluded from warm Recall."""
+    from app.config import Settings
+    from app.services.recall import SemanticRecall
+
+    music_path = "music/tracks/midnight-city.md"
+    notes = {
+        music_path: "midnight city synthwave m83 sax solo track notes",
+        "notes/synthwave.md": "midnight city synthwave genre overview",
+    }
+    model = "test-model-v1"
+    config = RecallConfig.from_settings(
+        Settings(sentinel_api_key="test-key", music_ambient_recall_enabled=False)
+    )
+    notes[config.index_path] = json.dumps(
+        make_fixture_index(
+            [music_path, "notes/synthwave.md"],
+            [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+            model=model,
+        )
+    )
+    vault = FakeVault(notes=notes)
+    semantic = SemanticRecall(
+        vault=vault, embed_fn=fake_embedder, active_model=model, config=config
+    )
+    recall = Recall(vault=vault, config=config, semantic_strategy=semantic)
+
+    result = await recall.assemble(
+        make_request(content="midnight city synthwave"),
+        budget=8192,
+    )
+    warm_paths = [r.path for r in result.warm]
+    assert music_path not in warm_paths
+    assert "notes/synthwave.md" in warm_paths
+
+
+async def test_music_ambient_recall_enabled_includes_music_notes():
+    """When music_ambient_recall_enabled=True, embedded music/ notes participate in warm Recall."""
+    from app.config import Settings
+    from app.services.recall import SemanticRecall
+
+    music_path = "music/tracks/midnight-city.md"
+    notes = {
+        music_path: "midnight city synthwave m83 sax solo track notes",
+    }
+    model = "test-model-v1"
+    config = RecallConfig.from_settings(
+        Settings(sentinel_api_key="test-key", music_ambient_recall_enabled=True)
+    )
+    notes[config.index_path] = json.dumps(
+        make_fixture_index(
+            [music_path],
+            [[1.0, 0.0, 0.0]],
+            model=model,
+        )
+    )
+    vault = FakeVault(notes=notes)
+    semantic = SemanticRecall(
+        vault=vault, embed_fn=fake_embedder, active_model=model, config=config
+    )
+    recall = Recall(vault=vault, config=config, semantic_strategy=semantic)
+
+    result = await recall.assemble(
+        make_request(content="midnight city synthwave"),
+        budget=8192,
+    )
+    warm_paths = [r.path for r in result.warm]
+    assert music_path in warm_paths
+
+
+async def test_build_application_wires_music_ambient_recall_gate():
+    """build_application wires Settings.music_ambient_recall_enabled into RecallConfig."""
+    import httpx
+
+    from app.composition import build_application
+    from app.config import Settings
+
+    async with httpx.AsyncClient() as http_client:
+        graph_disabled = await build_application(
+            Settings(
+                sentinel_api_key="test-key",
+                model_auto_discover=False,
+                music_ambient_recall_enabled=False,
+            ),
+            http_client,
+            vault=FakeVault(),
+            embedding_model_loaded=True,
+        )
+        assert "music/" in graph_disabled.recall._config.exclude_prefixes
+
+        graph_enabled = await build_application(
+            Settings(
+                sentinel_api_key="test-key",
+                model_auto_discover=False,
+                music_ambient_recall_enabled=True,
+            ),
+            http_client,
+            vault=FakeVault(),
+            embedding_model_loaded=True,
+        )
+        assert "music/" not in graph_enabled.recall._config.exclude_prefixes

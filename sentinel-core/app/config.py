@@ -196,6 +196,12 @@ class Settings(BaseSettings):
         "music/",      # MUS-03: music module's curated vault subtree: never swept, never moved
     )
 
+    # MUS-03 / RCL-01: Opt-in gate for ambient music recall (music-v0.3.0).
+    # False (default): "music/" is included in RecallConfig.exclude_prefixes so
+    # music notes do not surface in warm Recall. True: "music/" is omitted so
+    # embedded music/ notes participate in warm Recall.
+    music_ambient_recall_enabled: bool = False  # env: MUSIC_AMBIENT_RECALL_ENABLED
+
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
 
 
