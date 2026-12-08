@@ -12,8 +12,8 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 | Area | Features |
 |---|---|
 | Message API | Authenticated `POST /message` endpoint using the standard Sentinel message envelope |
-| AI provider path | LiteLLM-direct chat completions via `ProviderRouter` (LM Studio default, Claude primary/fallback, Ollama and llama.cpp support) |
-| Active model seam | Request-time `ActiveModel` resolution (`LMStudioModelSource` with 60s TTL and `StaticModelSource`), `MODEL_CONTEXT_CAP`, and stop-sequence enforcement |
+| AI provider path | LiteLLM-direct chat completions via `ProviderRouter` (LM Studio default, `mlx-serve`, `llama.cpp`, Claude primary/fallback, and Ollama support) |
+| Active model seam | Request-time `ActiveModel` resolution (`LMStudioModelSource`, `MlxServeModelSource`, `LlamaCppModelSource` with 60s TTL, and `StaticModelSource`), `MODEL_CONTEXT_CAP`, and stop-sequence enforcement |
 | Model safety | Token budget allocation and context truncation before provider calls |
 | Persona | Reads `sentinel/persona.md` from Obsidian at startup and per message, with fallback only when the vault is unreachable |
 | Self profile | `GET /self/profile/status` and admin-gated `POST /self/profile` for `self/` onboarding |

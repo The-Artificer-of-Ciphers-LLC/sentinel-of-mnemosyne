@@ -56,7 +56,7 @@ The Sentinel of Mnemosyne is a self-hosted, containerised AI assistant platform.
 
 **Module proxy path:** `POST /modules/{name}/{path} → APIKeyMiddleware → Module Registry lookup → httpx proxy → module container → response`
 
-**The AI layer:** LiteLLMProvider — calls LiteLLM → configured AI provider (LM Studio, Claude API, Ollama, LlamaCpp). No intermediate layer.
+**The AI layer:** LiteLLMProvider — calls LiteLLM → configured AI provider (LM Studio, mlx-serve, llama.cpp, Claude API, Ollama). No intermediate layer.
 **The memory:** Obsidian vault (Mnemosyne) — persists all knowledge as human-readable markdown.
 **The gateway:** Sentinel Core — routes messages, proxies module requests, orchestrates Obsidian writes.
 
@@ -126,7 +126,7 @@ For the full decision records, see [ADR-0001](../adr/0001-sentinel-persona-sourc
 # api_base: LMSTUDIO_BASE_URL
 ```
 
-**Provider swap path:** Because LiteLLM abstracts provider differences, switching to Claude, Ollama, or llama.cpp requires only changing environment variables. No code changes.
+**Provider swap path:** Because LiteLLM abstracts provider differences, switching to `mlx-serve`, `llama.cpp`, Claude, or Ollama requires only changing environment variables. No code changes.
 
 **Consequences:**
 - Mac Mini must be on the same local network as the Docker host
@@ -179,7 +179,7 @@ docker compose up
 **Decision:** Use [LiteLLM](https://github.com/BerriAI/litellm) as the unified interface for all AI provider calls in Sentinel Core.
 
 **What LiteLLM gives us:**
-- Single `acompletion()` call works across LM Studio, Claude, Ollama, llama.cpp
+- Single `acompletion()` call works across LM Studio, mlx-serve, llama.cpp, Claude, and Ollama
 - Consistent error types regardless of backend
 - Built-in timeout and retry support
 

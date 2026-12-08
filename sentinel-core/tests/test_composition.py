@@ -847,3 +847,57 @@ async def test_initialize_startup_runs_both_rebuilds_without_starving_links_inde
         "embedding-index rebuild (SweepInProgressError), the exact "
         "regression this test guards against"
     )
+
+
+async def test_build_provider_router_mlx_serve_and_llamacpp_live_discovery():
+    """mlx-serve and llamacpp primaries wire live ModelSource discovery,
+    populate model_registry, normalize /v1, and set non-empty api_key."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "mlx.test" and request.url.path == "/v1/models":
+            return httpx.Response(
+                200,
+                json={"data": [{"id": "mlx-community/Qwen3-30B", "context_length": 65536}]},
+            )
+        if request.url.host == "llama.test" and request.url.path == "/v1/models":
+            return httpx.Response(
+                200,
+                json={"data": [{"id": "gemma-3-27b.gguf"}]},
+            )
+        if request.url.host == "llama.test" and request.url.path == "/props":
+            return httpx.Response(
+                200, json={"default_generation_settings": {"n_ctx": 24576}}
+            )
+        return httpx.Response(404)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+    mlx_settings = _settings(
+        ai_provider="mlx-serve",
+        ai_fallback_provider="llamacpp",
+        model_auto_discover=True,
+        mlx_serve_base_url="http://mlx.test:11234",
+        mlx_serve_model="fallback-mlx",
+        llamacpp_base_url="http://llama.test:8080",
+    )
+    mlx_graph = await build_provider_router(mlx_settings, client)
+    assert mlx_graph.primary_model.cached_profile("chat").model_id == "mlx-community/Qwen3-30B"
+    assert mlx_graph.model_registry["mlx-community/Qwen3-30B"].context_window == 65536
+    assert mlx_graph.model_registry["mlx-community/Qwen3-30B"].provider == "mlx-serve"
+    assert mlx_graph.router._primary._api_base == "http://mlx.test:11234/v1"
+    assert mlx_graph.router._primary._api_key == "mlx-serve"
+    assert mlx_graph.router._fallback is not None
+    assert mlx_graph.router._fallback._api_base == "http://llama.test:8080/v1"
+
+    llama_settings = _settings(
+        ai_provider="llamacpp",
+        model_auto_discover=True,
+        llamacpp_base_url="http://llama.test:8080",
+        llamacpp_model="fallback-llama",
+    )
+    llama_graph = await build_provider_router(llama_settings, client)
+    assert llama_graph.primary_model.cached_profile("chat").model_id == "gemma-3-27b.gguf"
+    assert llama_graph.model_registry["gemma-3-27b.gguf"].context_window == 24576
+    assert llama_graph.model_registry["gemma-3-27b.gguf"].provider == "llamacpp"
+    assert llama_graph.router._primary._api_base == "http://llama.test:8080/v1"
+    assert llama_graph.router._primary._api_key == "llamacpp"

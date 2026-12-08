@@ -1,7 +1,7 @@
 """
 LiteLLMProvider — wraps litellm.acompletion() behind the AIProvider Protocol.
 
-Handles LM Studio, Claude, Ollama, and llama.cpp through LiteLLM's unified interface.
+Handles LM Studio, mlx-serve, Claude, Ollama, and llama.cpp through LiteLLM's unified interface.
 Tenacity retry: 3 attempts, exponential backoff 1s→2s→4s.
 Retryable: RateLimitError, ServiceUnavailableError, httpx.ConnectError, httpx.TimeoutException
 Fatal (no retry): AuthenticationError (401), BadRequestError (422), NotFoundError (404)
@@ -71,9 +71,10 @@ class LiteLLMProvider:
     AI backend client wrapping litellm.acompletion().
 
     LM Studio:  model_string="openai/<model_name>", api_base="http://host.docker.internal:1234/v1"
+    mlx-serve:  model_string="openai/<model_name>", api_base="http://host.docker.internal:11234/v1"
     Claude:     model_string="claude-haiku-4-5" (or sonnet), api_key=anthropic_api_key
     Ollama:     model_string="ollama/<model_name>", api_base="http://<host>:11434"
-    llama.cpp:  model_string="openai/<model_name>", api_base="http://<host>:8080/v1"
+    llama.cpp:  model_string="openai/<model_name>", api_base="http://host.docker.internal:8080/v1"
 
     ADR-0007 step 3: the constructor arguments survive, but their JOB narrowed.
     ``api_key`` is still construction-time state (it is a credential, not a model

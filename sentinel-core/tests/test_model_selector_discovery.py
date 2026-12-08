@@ -172,3 +172,84 @@ def test_ai_provider_rejects_unknown_value_at_settings_construction(monkeypatch)
 
     with pytest.raises(pydantic.ValidationError):
         Settings()
+
+
+async def test_probe_embedding_model_loaded_falls_back_to_v1_models_on_404() -> None:
+    """OpenAI-compatible servers without /api/v0/models (mlx-serve, llama-server)
+    are checked via GET /v1/models when /api/v0/models returns 404."""
+    from app.services.model_selector import probe_embedding_model_loaded
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v0/models":
+            return httpx.Response(404)
+        if request.url.path == "/v1/models":
+            return httpx.Response(
+                200,
+                json={"data": [{"id": "text-embedding-nomic-embed-text-v1.5"}]},
+            )
+        return httpx.Response(404)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        assert (
+            await probe_embedding_model_loaded(
+                client,
+                "http://mlx.test:11234/v1",
+                "text-embedding-nomic-embed-text-v1.5",
+                api_key="mlx-key",
+            )
+            is True
+        )
+        assert (
+            await probe_embedding_model_loaded(
+                client,
+                "http://mlx.test:11234/v1",
+                "missing-embed-model",
+            )
+            is False
+        )
+
+
+async def test_probe_classifier_model_ready_supports_mlx_serve_and_llamacpp() -> None:
+    """probe_classifier_model_ready routes to MlxServeModelSource / LlamaCppModelSource
+    and remains fail-closed when tool_use is absent."""
+    from app.services.model_selector import probe_classifier_model_ready
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "mlx.test" and request.url.path == "/v1/models":
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {
+                            "id": "mlx-tool-model",
+                            "capabilities": {"tool_use": True},
+                        }
+                    ]
+                },
+            )
+        if request.url.host == "llama.test" and request.url.path == "/v1/models":
+            return httpx.Response(
+                200,
+                json={"data": [{"id": "llama-no-tools"}]},
+            )
+        return httpx.Response(404)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        assert (
+            await probe_classifier_model_ready(
+                client,
+                "http://mlx.test:11234/v1",
+                model_name="mlx-tool-model",
+                provider="mlx-serve",
+            )
+            is True
+        )
+        assert (
+            await probe_classifier_model_ready(
+                client,
+                "http://llama.test:8080/v1",
+                model_name="llama-no-tools",
+                provider="llamacpp",
+            )
+            is False
+        )

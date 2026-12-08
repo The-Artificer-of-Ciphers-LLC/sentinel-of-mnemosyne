@@ -336,8 +336,10 @@ Non-secret configuration belongs in `.env`; secrets belong in `secrets/`.
 | `LMSTUDIO_BASE_URL` | Core | LM Studio `/v1` API base URL |
 | `MODEL_NAME` | Core | Core chat model without provider prefix |
 | `EMBEDDING_MODEL` | Core | Embedding model for recall/sweep |
-| `AI_PROVIDER` | Core | `lmstudio`, `claude`, `ollama`, or `llamacpp` |
-| `AI_FALLBACK_PROVIDER` | Core | `claude` or `none` |
+| `AI_PROVIDER` | Core | `lmstudio`, `claude`, `ollama`, `llamacpp`, or `mlx-serve` |
+| `AI_FALLBACK_PROVIDER` | Core | `lmstudio`, `claude`, `ollama`, `llamacpp`, `mlx-serve`, or `none` |
+| `MLX_SERVE_BASE_URL` | Core | `mlx-serve` `/v1` API base URL |
+| `LLAMACPP_BASE_URL` | Core | `llama.cpp` `/v1` API base URL |
 | `CLAUDE_MODEL` | Core | Claude model id |
 | `OBSIDIAN_API_URL` | Core | Obsidian Local REST API URL |
 | `OBSIDIAN_BASE_URL` | Pathfinder | Obsidian Local REST API URL |

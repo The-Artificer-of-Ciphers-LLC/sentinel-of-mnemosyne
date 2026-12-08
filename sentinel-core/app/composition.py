@@ -25,7 +25,10 @@ from app.model import (
     DECLARED_DEFAULT_CONTEXT_WINDOW,
     ActiveModel,
     LMStudioModelSource,
+    LlamaCppModelSource,
+    MlxServeModelSource,
     ModelProfile,
+    _normalize_openai_base_url,
     static_model_source,
 )
 from app.services.injection_filter import InjectionFilter
@@ -61,7 +64,7 @@ logger = logging.getLogger(__name__)
 
 #: Every provider composition can actually build an entry for. Kept beside the
 #: provider_map below so the two cannot drift apart silently.
-_KNOWN_PROVIDERS = frozenset({"lmstudio", "claude", "ollama", "llamacpp"})
+_KNOWN_PROVIDERS = frozenset({"lmstudio", "claude", "ollama", "llamacpp", "mlx-serve"})
 
 
 @dataclass(frozen=True)
@@ -218,23 +221,44 @@ def _warn_if_provider_unrecognised(settings: "Settings") -> None:
 async def _build_primary_model(
     settings: "Settings",
     active_model: ActiveModel,
-    model_registry: "dict[str, ModelInfo]",
+    model_registry: "dict[str, ModelInfo] | None",
+    http_client: "httpx.AsyncClient | None" = None,
 ) -> ActiveModel:
     """The seam describing the PRIMARY provider.
 
-    For LM Studio that is ``active_model`` itself. For any other primary it is a
-    separate seam over that provider's own config-derived profile — I/O-free,
-    because those backends are not discoverable — seeded from the model registry
-    so a live Anthropic fetch still supplies Claude's real window rather than
-    the seed's.
-
-    This is what replaced ``RouteContext.context_window`` and
-    ``lmstudio_stop_sequences``. Handing an ollama primary LM Studio's seam
-    would make the not-served retry re-resolve into a model that backend has
-    never heard of, so the two seams stay distinct (SC-3).
+    For LM Studio that is ``active_model`` itself. For ``llamacpp`` and
+    ``mlx-serve`` with ``MODEL_AUTO_DISCOVER=true``, it pairs their live
+    ``ModelSource`` adapter with ``StaticModelSource``. For any other primary it
+    is an I/O-free seam over that provider's config-derived profile seeded from
+    the model registry.
     """
     if settings.ai_provider == "lmstudio":
         return active_model
+    if settings.ai_provider in ("llamacpp", "mlx-serve"):
+        sources: list[Any] = []
+        if settings.model_auto_discover and http_client is not None:
+            if settings.ai_provider == "llamacpp":
+                sources.append(
+                    LlamaCppModelSource(
+                        http_client,
+                        settings.llamacpp_base_url,
+                        api_key=settings.llamacpp_api_key,
+                    )
+                )
+            else:
+                sources.append(
+                    MlxServeModelSource(
+                        http_client,
+                        settings.mlx_serve_base_url,
+                        api_key=settings.mlx_serve_api_key,
+                    )
+                )
+        sources.append(
+            await static_model_source(
+                settings, provider=settings.ai_provider, seed=model_registry
+            )
+        )
+        return ActiveModel(sources, settings)
     return ActiveModel(
         [
             await static_model_source(
@@ -243,6 +267,22 @@ async def _build_primary_model(
         ],
         settings,
     )
+
+
+async def _resolve_primary_profile(
+    primary_seam: ActiveModel, settings: "Settings"
+) -> ModelProfile | None:
+    """Resolve a discoverable non-LM-Studio primary provider's chat profile, never raising."""
+    try:
+        return await primary_seam.for_task("chat")
+    except Exception as exc:
+        logger.warning(
+            "Primary model resolution failed for %s (%s: %s) — falling back to configured model",
+            settings.ai_provider,
+            type(exc).__name__,
+            exc,
+        )
+        return None
 
 
 async def build_provider_router(
@@ -287,29 +327,55 @@ async def build_provider_router(
         list(lmstudio_profile.stop_sequences),
     )
 
+    primary_model: ActiveModel | None = None
+    primary_model_id: str | None = None
+    primary_context_window: int | None = None
+    llamacpp_model_str = ensure_litellm_prefix(settings.llamacpp_model)
+    mlx_serve_model_str = ensure_litellm_prefix(settings.mlx_serve_model)
+    if settings.ai_provider in ("llamacpp", "mlx-serve"):
+        primary_model = await _build_primary_model(
+            settings, active_model, None, http_client
+        )
+        primary_profile = await _resolve_primary_profile(primary_model, settings)
+        if primary_profile is not None:
+            primary_model_id = primary_profile.model_id
+            primary_context_window = primary_profile.context_window
+            if settings.ai_provider == "llamacpp":
+                llamacpp_model_str = primary_profile.litellm_model
+            else:
+                mlx_serve_model_str = primary_profile.litellm_model
+
     # Build model registry (seed + cloud fetch) — non-fatal if providers unavailable
     model_registry = await build_model_registry(
         settings,
         http_client,
         lmstudio_model=lmstudio_model_name,
         lmstudio_context_window=lmstudio_profile.context_window,
+        primary_model=primary_model_id,
+        primary_context_window=primary_context_window,
     )
 
     # All backends route through LiteLLMProvider (RD-02 — eliminate stub providers).
-    # lmstudio is an openai_compatible entry (D-01/D-02/D-03).
+    # lmstudio, llamacpp, and mlx-serve are openai-compatible entries.
     provider_map = {
         "lmstudio": LiteLLMProvider(
             model_string=lmstudio_model_str,  # discovered, not hardcoded
             api_base=settings.lmstudio_base_url,
-            api_key="lmstudio",
+            api_key=settings.lmstudio_api_key or "lmstudio",
         ),
         "ollama": LiteLLMProvider(
             model_string=f"ollama/{settings.ollama_model}",
             api_base=settings.ollama_base_url,
         ),
         "llamacpp": LiteLLMProvider(
-            model_string=f"openai/{settings.llamacpp_model}",
-            api_base=settings.llamacpp_base_url,
+            model_string=llamacpp_model_str,
+            api_base=_normalize_openai_base_url(settings.llamacpp_base_url),
+            api_key=settings.llamacpp_api_key or "llamacpp",
+        ),
+        "mlx-serve": LiteLLMProvider(
+            model_string=mlx_serve_model_str,
+            api_base=_normalize_openai_base_url(settings.mlx_serve_base_url),
+            api_key=settings.mlx_serve_api_key or "mlx-serve",
         ),
     }
     if settings.anthropic_api_key:
@@ -343,7 +409,10 @@ async def build_provider_router(
     # (SC-3: provider_map["lmstudio"] must name a model LM Studio serves whatever
     # AI_PROVIDER says), so a non-LM-Studio primary gets its OWN seam rather than
     # this one — see _build_primary_model.
-    primary_model = await _build_primary_model(settings, active_model, model_registry)
+    if primary_model is None:
+        primary_model = await _build_primary_model(
+            settings, active_model, model_registry, http_client
+        )
 
     # The fallback's OWN seam (ADR decision 8 / Flagged call 12). Config-derived
     # and I/O-free: `StaticModelSource` is the whole source list, so resolving it
@@ -536,7 +605,10 @@ async def initialize_startup(
     # rather than threaded through. Registering the SAME object the chat path uses
     # is what makes "at most one model-list fetch per TTL window" true across a
     # whole 6 Rs run instead of once per stage.
-    set_structured_active_model(getattr(graph, "active_model", None))
+    active_seam = getattr(graph, "primary_model", None) or getattr(
+        graph, "active_model", None
+    )
+    set_structured_active_model(active_seam)
 
     app.state.route_ctx = RouteContext(
         vault=graph.vault,
@@ -552,7 +624,7 @@ async def initialize_startup(
         # getattr, not attribute access: several test fakes are SimpleNamespace
         # graphs built before this field existed, and startup must not break on
         # one of them.
-        active_model=getattr(graph, "active_model", None),
+        active_model=active_seam,
     )
     app.state.settings = graph.settings
     app.state.vault = graph.vault

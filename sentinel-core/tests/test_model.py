@@ -1330,3 +1330,121 @@ async def test_cached_profile_exposes_the_resolved_model_without_refreshing():
     await model.for_task("chat")
     assert model.cached_profile("chat").model_id == QWEN_ID
     assert fake.count("/api/v0/models") == 1
+
+
+async def test_llamacpp_model_source_discovers_models_and_props_n_ctx():
+    """LlamaCppModelSource reads /v1/models and /props default_generation_settings.n_ctx."""
+    from app.model import LlamaCppModelSource
+
+    seen_auth: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_auth.append(request.headers.get("authorization"))
+        if request.url.path == "/v1/models":
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {"id": "qwen2.5-14b.gguf", "meta": {"n_ctx_train": 32768}},
+                        {"id": "nomic-embed", "type": "embedding"},
+                    ]
+                },
+            )
+        if request.url.path == "/props":
+            return httpx.Response(
+                200, json={"default_generation_settings": {"n_ctx": 16384}}
+            )
+        return httpx.Response(404)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    source = LlamaCppModelSource(client, "http://llamacpp.test:8080", api_key="llama-secret")
+    cands = await source.candidates()
+
+    assert len(cands.loaded) == 1
+    p = cands.loaded[0]
+    assert p.model_id == "qwen2.5-14b.gguf"
+    assert p.litellm_model == "openai/qwen2.5-14b.gguf"
+    assert p.api_base == "http://llamacpp.test:8080/v1"
+    assert p.context_window == 16384
+    assert p.capabilities_observed is False
+    assert all(h == "Bearer llama-secret" for h in seen_auth)
+
+
+async def test_llamacpp_model_source_degrades_gracefully_when_props_404():
+    from app.model import LlamaCppModelSource
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/models":
+            return httpx.Response(
+                200, json={"data": [{"id": "local.gguf", "context_length": 8192}]}
+            )
+        return httpx.Response(404)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    source = LlamaCppModelSource(client, "http://llamacpp.test:8080/v1")
+    cands = await source.candidates()
+
+    assert len(cands.loaded) == 1
+    assert cands.loaded[0].context_window == 8192
+
+
+async def test_mlx_serve_model_source_parses_loaded_capabilities_and_skips_embeddings():
+    from app.model import CAPABILITY_TOOL_USE, CAPABILITY_VISION, MlxServeModelSource
+
+    seen_auth: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_auth.append(request.headers.get("authorization"))
+        if request.url.path == "/v1/models":
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {
+                            "id": "mlx-community/Qwen3-30B-4bit",
+                            "loaded": True,
+                            "context_length": 65536,
+                            "architecture": "qwen3_5",
+                            "capabilities": {"tool_use": True, "vision": True},
+                        },
+                        {
+                            "id": "mlx-community/Downloaded-Only",
+                            "loaded": False,
+                            "max_context_length": 32768,
+                        },
+                        {
+                            "id": "mlx-community/EmbeddingGemma",
+                            "type": "embedding",
+                        },
+                    ]
+                },
+            )
+        return httpx.Response(404)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    source = MlxServeModelSource(client, "http://mlx.test:11234", api_key="mlx-key")
+    cands = await source.candidates()
+
+    assert [p.model_id for p in cands.loaded] == ["mlx-community/Qwen3-30B-4bit"]
+    assert len(cands.reported) == 2
+    loaded = cands.loaded[0]
+    assert loaded.litellm_model == "openai/mlx-community/Qwen3-30B-4bit"
+    assert loaded.api_base == "http://mlx.test:11234/v1"
+    assert loaded.context_window == 65536
+    assert CAPABILITY_TOOL_USE in loaded.capabilities
+    assert CAPABILITY_VISION in loaded.capabilities
+    assert loaded.capabilities_observed is True
+    assert cands.reported[1].capabilities_observed is False
+    assert seen_auth == ["Bearer mlx-key"]
+
+
+async def test_static_model_source_serves_declared_4096_for_mlx_serve():
+    profiles = await build_static_profiles(
+        settings(ai_provider="mlx-serve", mlx_serve_model="mlx-community/test-model"),
+        provider="mlx-serve",
+    )
+
+    assert len(profiles) == 1
+    assert profiles[0].model_id == "mlx-community/test-model"
+    assert profiles[0].litellm_model == "openai/mlx-community/test-model"
+    assert profiles[0].context_window == DECLARED_DEFAULT_CONTEXT_WINDOW

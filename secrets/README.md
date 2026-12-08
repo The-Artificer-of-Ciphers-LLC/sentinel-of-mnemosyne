@@ -32,6 +32,8 @@ Non-secret config (URLs, log levels, modes) stays in `.env` and is safe to docum
 |---|---|---|
 | `secrets/anthropic_api_key` | Anthropic API key | When `AI_PROVIDER=claude` or `AI_FALLBACK_PROVIDER=claude` in `.env` |
 | `secrets/lmstudio_api_key` | LM Studio API key | Only if LM Studio is configured to require auth (default: not required) |
+| `secrets/mlx_serve_api_key` | mlx-serve API key | Only if `mlx-serve` is configured to require auth (default: not required) |
+| `secrets/llamacpp_api_key` | llama.cpp API key | Only if `llama-server` is configured with `--api-key` (default: not required) |
 
 ### Optional — Trading module (v0.9)
 

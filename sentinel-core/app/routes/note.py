@@ -167,14 +167,30 @@ async def vault_sweep_start(req: SweepStartRequest, request: Request):
                 ctx.http_client,
                 ctx.settings.embedding_base_url,
                 ctx.settings.embedding_model,
+                api_key=getattr(ctx.settings, "embedding_api_key", ""),
             )
             if not embedding_ready:
                 return False
+            provider = getattr(ctx.settings, "ai_provider", "lmstudio")
+            if provider == "mlx-serve":
+                base_url = ctx.settings.mlx_serve_base_url
+                probe_model = getattr(ctx.settings, "mlx_serve_model", ctx.settings.model_name)
+                probe_api_key = getattr(ctx.settings, "mlx_serve_api_key", "")
+            elif provider == "llamacpp":
+                base_url = ctx.settings.llamacpp_base_url
+                probe_model = getattr(ctx.settings, "llamacpp_model", ctx.settings.model_name)
+                probe_api_key = getattr(ctx.settings, "llamacpp_api_key", "")
+            else:
+                base_url = ctx.settings.lmstudio_base_url
+                probe_model = ctx.settings.model_name
+                probe_api_key = getattr(ctx.settings, "lmstudio_api_key", "")
             classifier_ready = await probe_classifier_model_ready(
                 ctx.http_client,
-                ctx.settings.lmstudio_base_url,
-                model_name=ctx.settings.model_name,
+                base_url,
+                model_name=probe_model,
                 model_preferred=ctx.settings.model_preferred,
+                provider=provider,
+                api_key=probe_api_key,
             )
             return classifier_ready
 

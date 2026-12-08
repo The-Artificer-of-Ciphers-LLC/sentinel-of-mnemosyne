@@ -105,6 +105,8 @@ async def build_model_registry(
     *,
     lmstudio_model: str | None = None,
     lmstudio_context_window: int | None = None,
+    primary_model: str | None = None,
+    primary_context_window: int | None = None,
 ) -> dict[str, ModelInfo]:
     """
     Build the model registry at startup.
@@ -149,12 +151,21 @@ async def build_model_registry(
             "seed to cloud models, so ollama contributes no registry entry. Its "
             "profile is a declared 4096 from StaticModelSource"
         )
-    elif settings.ai_provider == "llamacpp":
-        logger.info(
-            "llama.cpp registry fetch: stub only — and ADR-0007 step 5 trimmed "
-            "the seed to cloud models, so llama.cpp contributes no registry "
-            "entry. Its profile is a declared 4096 from StaticModelSource"
-        )
+    elif settings.ai_provider in ("llamacpp", "mlx-serve"):
+        if primary_model and primary_context_window:
+            registry[primary_model] = ModelInfo(
+                id=primary_model,
+                provider=settings.ai_provider,
+                context_window=primary_context_window,
+                capabilities={"chat": True},
+                notes="Resolved by the Active model seam (ADR-0007)",
+            )
+        else:
+            logger.info(
+                "%s registry entry not supplied by the Active model seam — "
+                "using seed data / StaticModelSource fallback",
+                settings.ai_provider,
+            )
     else:
         logger.warning(
             f"Unknown AI_PROVIDER '{settings.ai_provider}' — using seed-only registry"
