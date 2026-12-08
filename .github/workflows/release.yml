@@ -1,0 +1,238 @@
+name: Release
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "false"
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+      - "core-v*.*.*"
+      - "discord-v*.*.*"
+      - "pathfinder-v*.*.*"
+      - "music-v*.*.*"
+      - "shared-v*.*.*"
+  workflow_dispatch:
+    inputs:
+      component:
+        description: "Component to release"
+        required: true
+        type: choice
+        options:
+          - core
+          - shared
+          - discord
+          - pathfinder
+          - music
+      version:
+        description: "Expected release version (e.g. 0.54.3)"
+        required: true
+        type: string
+      dry_run:
+        description: "Dry run (validate, test, build without pushing or creating GitHub release)"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Checkpoint 1 — Preflight
+    runs-on: ubuntu-latest
+    outputs:
+      component: ${{ steps.resolve.outputs.component }}
+      version: ${{ steps.resolve.outputs.version }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      display_name: ${{ steps.resolve.outputs.display_name }}
+      path: ${{ steps.resolve.outputs.path }}
+      changelog: ${{ steps.resolve.outputs.changelog }}
+      has_docker: ${{ steps.resolve.outputs.has_docker }}
+      docker_context: ${{ steps.resolve.outputs.docker_context }}
+      docker_dockerfile: ${{ steps.resolve.outputs.docker_dockerfile }}
+      docker_image: ${{ steps.resolve.outputs.docker_image }}
+      docker_build_contexts: ${{ steps.resolve.outputs.docker_build_contexts }}
+      release_assets: ${{ steps.resolve.outputs.release_assets }}
+      is_prerelease: ${{ steps.resolve.outputs.is_prerelease }}
+      dry_run: ${{ steps.resolve.outputs.dry_run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Resolve component and version
+        id: resolve
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${{ github.ref_name }}"
+            RESOLVED=$(python3 scripts/release.py resolve-tag "$TAG")
+            COMPONENT=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["component"])' "$RESOLVED")
+            VERSION=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["version"])' "$RESOLVED")
+            PRERELEASE=$(python3 -c 'import json,sys; print("true" if json.loads(sys.argv[1])["prerelease"] else "false")' "$RESOLVED")
+            DRY_RUN="false"
+          else
+            COMPONENT="${{ inputs.component }}"
+            VERSION="${{ inputs.version }}"
+            TAG=$(python3 -c 'import json,sys; m=json.load(open("release-components.json")); print(m["components"][sys.argv[1]]["tag_prefix"] + sys.argv[2])' "$COMPONENT" "$VERSION")
+            PRERELEASE=$(python3 -c 'import sys; print("true" if "-" in sys.argv[1] else "false")' "$VERSION")
+            DRY_RUN="${{ inputs.dry_run }}"
+          fi
+
+          python3 - "$COMPONENT" "$VERSION" "$TAG" "$PRERELEASE" "$DRY_RUN" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          comp, ver, tag, pre, dry = sys.argv[1:6]
+          cfg = json.load(open("release-components.json"))["components"][comp]
+          docker = cfg.get("docker") or {}
+          build_ctx = "\n".join(f"{k}={v}" for k, v in docker.get("build_contexts", {}).items())
+          assets = " ".join(cfg.get("release_assets", []))
+          print(f"component={comp}")
+          print(f"version={ver}")
+          print(f"tag={tag}")
+          print(f"display_name={cfg['display_name']}")
+          print(f"path={cfg['path']}")
+          print(f"changelog={cfg['changelog']}")
+          print(f"has_docker={'true' if docker else 'false'}")
+          print(f"docker_context={docker.get('context', '')}")
+          print(f"docker_dockerfile={docker.get('dockerfile', '')}")
+          print(f"docker_image={docker.get('image', '')}")
+          print(f"docker_build_contexts<<EOF\n{build_ctx}\nEOF")
+          print(f"release_assets={assets}")
+          print(f"is_prerelease={pre}")
+          print(f"dry_run={dry}")
+          PY
+
+      - name: Verify version alignment
+        run: |
+          python3 scripts/release.py check \
+            --component "${{ steps.resolve.outputs.component }}" \
+            --expected-version "${{ steps.resolve.outputs.version }}"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run component tests
+        working-directory: ${{ steps.resolve.outputs.path }}
+        run: |
+          uv sync --locked
+          uv run pytest tests/ --tb=short
+
+  build:
+    name: Checkpoint 2 — Build & Package
+    needs: preflight
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        if: needs.preflight.outputs.has_docker == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: needs.preflight.outputs.has_docker == 'true' && needs.preflight.outputs.dry_run != 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker meta
+        id: meta
+        if: needs.preflight.outputs.has_docker == 'true'
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ needs.preflight.outputs.docker_image }}
+          tags: |
+            type=raw,value=${{ needs.preflight.outputs.version }}
+            type=raw,value=latest,enable=${{ needs.preflight.outputs.is_prerelease != 'true' }}
+            type=sha,prefix=sha-
+
+      - name: Build${{ needs.preflight.outputs.dry_run != 'true' && ' and push' || '' }} container image
+        if: needs.preflight.outputs.has_docker == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ needs.preflight.outputs.docker_context }}
+          file: ${{ needs.preflight.outputs.docker_dockerfile }}
+          push: ${{ needs.preflight.outputs.dry_run != 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-contexts: ${{ needs.preflight.outputs.docker_build_contexts }}
+
+      - name: Prepare release manifest and assets
+        run: |
+          mkdir -p dist
+          cat > dist/release-manifest.txt <<EOF
+          Component: ${{ needs.preflight.outputs.component }} (${{ needs.preflight.outputs.display_name }})
+          Version: ${{ needs.preflight.outputs.version }}
+          Tag: ${{ needs.preflight.outputs.tag }}
+          Commit: ${{ github.sha }}
+          Dry Run: ${{ needs.preflight.outputs.dry_run }}
+          EOF
+          for asset in ${{ needs.preflight.outputs.release_assets }}; do
+            if [ -f "$asset" ]; then
+              cp "$asset" dist/
+            fi
+          done
+
+      - name: Upload release bundle
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-${{ needs.preflight.outputs.tag }}
+          path: dist/
+
+  stage-draft:
+    name: Checkpoint 3 — Stage Draft Release
+    needs: [preflight, build]
+    if: needs.preflight.outputs.dry_run != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download release bundle
+        uses: actions/download-artifact@v5
+        with:
+          name: release-${{ needs.preflight.outputs.tag }}
+          path: dist/
+
+      - name: Create draft GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ARGS=(
+            "${{ needs.preflight.outputs.tag }}"
+            --draft
+            --title "${{ needs.preflight.outputs.display_name }} ${{ needs.preflight.outputs.version }}"
+            --notes-file "${{ needs.preflight.outputs.changelog }}"
+          )
+          if [ "${{ needs.preflight.outputs.is_prerelease }}" = "true" ]; then
+            ARGS+=(--prerelease)
+          fi
+          for f in dist/*; do
+            if [ -f "$f" ] && [ "$(basename "$f")" != "release-manifest.txt" ]; then
+              ARGS+=("$f")
+            fi
+          done
+          gh release create "${ARGS[@]}"
+
+  publish:
+    name: Checkpoint 4 — Publish Release
+    needs: [preflight, build, stage-draft]
+    if: needs.preflight.outputs.dry_run != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release edit "${{ needs.preflight.outputs.tag }}" --draft=false

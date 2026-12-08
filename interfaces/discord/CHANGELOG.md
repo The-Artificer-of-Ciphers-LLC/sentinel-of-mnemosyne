@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to **Discord Interface** (`interfaces/discord`) will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Tag format: `discord-v<version>`.
+
+## [Unreleased]
+
+### Added
+- Startup self-profile onboarding prompt when user profile is unfilled.
+- `:migrate` dispatch and `core_gateway` HTTP wrappers.
+- Pipeline verb rewiring (`call_core_pipeline_start`, `call_core_pipeline_status`) and `:graph`/`:stats`/`:check` gateway wiring.
+
+### Fixed
+- Replaced deprecated `datetime.utcnow()` with timezone-aware `datetime.now(UTC)`.
+
+## [0.2.1] - 2026-06-15
+
+### Changed
+- Deepened Pathfinder command contracts and released alongside `v0.51.1`.
+
+## [0.2.0] - 2026-05-30
+
+### Added
+- Expanded Discord slash commands and subcommand routing.
+
+## [0.1.1] - 2026-05-08
+
+### Added
+- Initial tagged Discord interface release.

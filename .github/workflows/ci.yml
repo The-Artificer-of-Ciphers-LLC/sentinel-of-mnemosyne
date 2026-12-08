@@ -8,53 +8,154 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
+    branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
 jobs:
-  test:
+  changes:
+    name: Detect Affected Components
+    runs-on: ubuntu-latest
+    outputs:
+      test_matrix: ${{ steps.affected.outputs.test_matrix }}
+      docker_matrix: ${{ steps.affected.outputs.docker_matrix }}
+      has_tests: ${{ steps.affected.outputs.has_tests }}
+      has_docker: ${{ steps.affected.outputs.has_docker }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Compute affected components
+        id: affected
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            HEAD="${{ github.event.pull_request.head.sha }}"
+          elif [ "${{ github.event_name }}" = "merge_group" ]; then
+            BASE="${{ github.event.merge_group.base_sha }}"
+            HEAD="${{ github.event.merge_group.head_sha }}"
+          else
+            BASE="0000000000000000000000000000000000000000"
+            HEAD="${{ github.sha }}"
+          fi
+
+          PAYLOAD=$(python3 scripts/release.py affected --base "$BASE" --head "$HEAD")
+          echo "Affected payload: $PAYLOAD"
+
+          TEST_MATRIX=$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(json.dumps(d["test_matrix"]))' "$PAYLOAD")
+          DOCKER_MATRIX=$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(json.dumps(d["docker_matrix"]))' "$PAYLOAD")
+          HAS_TESTS=$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print("true" if d["test_matrix"] else "false")' "$PAYLOAD")
+          HAS_DOCKER=$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print("true" if d["docker_matrix"] else "false")' "$PAYLOAD")
+
+          echo "test_matrix=$TEST_MATRIX" >> "$GITHUB_OUTPUT"
+          echo "docker_matrix=$DOCKER_MATRIX" >> "$GITHUB_OUTPUT"
+          echo "has_tests=$HAS_TESTS" >> "$GITHUB_OUTPUT"
+          echo "has_docker=$HAS_DOCKER" >> "$GITHUB_OUTPUT"
+
+  release-tooling:
+    name: Release Tooling & Manifest
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Setup Python
-        uses: actions/setup-python@v6
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
         with:
-          python-version: '3.12'
+          python-version: "3.12"
+
+      - name: Verify release manifest and version alignment
+        run: python3 scripts/release.py check
+
+      - name: Run release script unit tests
+        run: uv run --with pytest pytest scripts/tests/ --tb=short
+
+  test:
+    name: Test (${{ matrix.component }})
+    needs: changes
+    if: needs.changes.outputs.has_tests == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.changes.outputs.test_matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install \
-            "fastapi>=0.135.0" \
-            "uvicorn[standard]>=0.44.0" \
-            "pydantic>=2.7.0" \
-            "pydantic-settings>=2.13.0" \
-            "httpx>=0.28.1" \
-            "tiktoken" \
-            "litellm>=1.83.0,<2.0" \
-            "tenacity>=8.2.0,<10.0" \
-            "anthropic>=0.93.0,<1.0" \
-            "numpy>=1.26,<3.0" \
-            "PyYAML>=6.0,<7.0" \
-            "pytest>=8.0" \
-            "pytest-asyncio>=0.23" \
-            "pytest-mock>=3.14.1" \
-            "pytest-cov>=7.0.0"
+        working-directory: ${{ matrix.path }}
+        run: uv sync --locked
+
       - name: Run tests
-        working-directory: sentinel-core
-        run: python -m pytest tests/ --tb=short
+        working-directory: ${{ matrix.path }}
+        run: uv run pytest tests/ --tb=short
 
   docker-build:
+    name: Docker Build (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.has_docker == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.changes.outputs.docker_matrix) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Build sentinel-core image
+      - name: Validate Docker Compose configuration
         run: |
-          docker build \
-            -f sentinel-core/Dockerfile \
-            --build-context shared=./shared \
-            -t sentinel-core:ci \
-            sentinel-core
+          cp -n .env.example .env || true
+          mkdir -p secrets
+          for s in obsidian_api_key sentinel_api_key discord_bot_token lmstudio_api_key anthropic_api_key alpaca_paper_api_key alpaca_paper_secret_key alpaca_live_api_key alpaca_live_secret_key; do
+            touch "secrets/$s"
+          done
+          docker compose config --quiet
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build ${{ matrix.name }} image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: false
+          build-contexts: ${{ matrix.build_contexts }}
+
+  ci-gate:
+    name: CI Gate
+    if: always()
+    needs: [changes, release-tooling, test, docker-build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check upstream job results
+        run: |
+          for result in \
+            "${{ needs.changes.result }}" \
+            "${{ needs.release-tooling.result }}" \
+            "${{ needs.test.result }}" \
+            "${{ needs.docker-build.result }}"; do
+            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+              echo "CI Gate failed: upstream job result was $result"
+              exit 1
+            fi
+          done
+          echo "CI Gate passed."

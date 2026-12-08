@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "components": {
+    "core": {
+      "display_name": "Sentinel Core",
+      "tag_prefix": "core-v",
+      "legacy_tag_prefixes": ["v"],
+      "path": "sentinel-core",
+      "version_files": [
+        {
+          "path": "sentinel-core/pyproject.toml",
+          "type": "pyproject"
+        },
+        {
+          "path": "sentinel-core/app/main.py",
+          "type": "fastapi_version"
+        }
+      ],
+      "changelog": "sentinel-core/CHANGELOG.md",
+      "depends_on": ["shared"],
+      "docker": {
+        "context": "./sentinel-core",
+        "dockerfile": "./sentinel-core/Dockerfile",
+        "image": "ghcr.io/the-artificer-of-ciphers-llc/sentinel-core",
+        "build_contexts": {
+          "shared": "./shared"
+        }
+      }
+    },
+    "shared": {
+      "display_name": "Sentinel Shared Library",
+      "tag_prefix": "shared-v",
+      "legacy_tag_prefixes": [],
+      "path": "shared",
+      "version_files": [
+        {
+          "path": "shared/pyproject.toml",
+          "type": "pyproject"
+        }
+      ],
+      "changelog": "shared/CHANGELOG.md",
+      "depends_on": [],
+      "docker": null
+    },
+    "discord": {
+      "display_name": "Discord Interface",
+      "tag_prefix": "discord-v",
+      "legacy_tag_prefixes": [],
+      "path": "interfaces/discord",
+      "version_files": [
+        {
+          "path": "interfaces/discord/pyproject.toml",
+          "type": "pyproject"
+        }
+      ],
+      "changelog": "interfaces/discord/CHANGELOG.md",
+      "depends_on": [],
+      "docker": {
+        "context": ".",
+        "dockerfile": "./interfaces/discord/Dockerfile",
+        "image": "ghcr.io/the-artificer-of-ciphers-llc/sentinel-discord",
+        "build_contexts": {}
+      }
+    },
+    "pathfinder": {
+      "display_name": "Pathfinder 2e Module",
+      "tag_prefix": "pathfinder-v",
+      "legacy_tag_prefixes": [],
+      "path": "modules/pathfinder",
+      "version_files": [
+        {
+          "path": "modules/pathfinder/pyproject.toml",
+          "type": "pyproject"
+        },
+        {
+          "path": "modules/pathfinder/app/main.py",
+          "type": "fastapi_version"
+        }
+      ],
+      "foundry_module_json": "modules/pathfinder/foundry-client/module.json",
+      "changelog": "modules/pathfinder/CHANGELOG.md",
+      "depends_on": ["shared"],
+      "docker": {
+        "context": "./modules/pathfinder",
+        "dockerfile": "./modules/pathfinder/Dockerfile",
+        "image": "ghcr.io/the-artificer-of-ciphers-llc/sentinel-pathfinder",
+        "build_contexts": {
+          "shared": "./shared"
+        }
+      },
+      "release_assets": [
+        "modules/pathfinder/foundry-client/sentinel-connector.zip"
+      ]
+    },
+    "music": {
+      "display_name": "Music Lesson Module",
+      "tag_prefix": "music-v",
+      "legacy_tag_prefixes": [],
+      "path": "modules/music",
+      "version_files": [
+        {
+          "path": "modules/music/pyproject.toml",
+          "type": "pyproject"
+        },
+        {
+          "path": "modules/music/app/main.py",
+          "type": "fastapi_version"
+        }
+      ],
+      "changelog": "modules/music/CHANGELOG.md",
+      "depends_on": ["shared"],
+      "docker": {
+        "context": "./modules/music",
+        "dockerfile": "./modules/music/Dockerfile",
+        "image": "ghcr.io/the-artificer-of-ciphers-llc/sentinel-music",
+        "build_contexts": {
+          "shared": "./shared"
+        }
+      }
+    }
+  }
+}

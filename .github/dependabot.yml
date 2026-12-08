@@ -1,0 +1,133 @@
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/sentinel-core"
+    schedule:
+      interval: "weekly"
+    groups:
+      core-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "uv"
+    directory: "/shared"
+    schedule:
+      interval: "weekly"
+    groups:
+      shared-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "uv"
+    directory: "/interfaces/discord"
+    schedule:
+      interval: "weekly"
+    groups:
+      discord-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "uv"
+    directory: "/modules/pathfinder"
+    schedule:
+      interval: "weekly"
+    groups:
+      pathfinder-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "uv"
+    directory: "/modules/music"
+    schedule:
+      interval: "weekly"
+    groups:
+      music-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "docker"
+    directory: "/sentinel-core"
+    schedule:
+      interval: "weekly"
+    groups:
+      docker-core-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "docker"
+    directory: "/interfaces/discord"
+    schedule:
+      interval: "weekly"
+    groups:
+      docker-discord-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "docker"
+    directory: "/modules/pathfinder"
+    schedule:
+      interval: "weekly"
+    groups:
+      docker-pathfinder-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "docker"
+    directory: "/modules/music"
+    schedule:
+      interval: "weekly"
+    groups:
+      docker-music-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "docker"
+    directory: "/security/pentest-agent"
+    schedule:
+      interval: "weekly"
+    groups:
+      docker-pentest-agent-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
