@@ -26,6 +26,9 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.obsidian import ObsidianClient
+from app.routes.idea import router as idea_router
+from app.routes.lesson import router as lesson_router
+from app.routes.practice import router as practice_router
 from app.seed import seed_music_hub
 
 logging.basicConfig(level=logging.INFO)
@@ -42,6 +45,9 @@ REGISTRATION_PAYLOAD = {
     "base_url": "http://music-module:8000",
     "routes": [
         {"path": "healthz", "description": "music module health check"},
+        {"path": "practice/log", "description": "log a music practice session"},
+        {"path": "lesson/log", "description": "log a music lesson"},
+        {"path": "idea/capture", "description": "capture a song or musical idea"},
     ],
 }
 
@@ -134,6 +140,10 @@ app = FastAPI(
     description="Music Lesson Tracker module for Sentinel of Mnemosyne",
     lifespan=lifespan,
 )
+
+app.include_router(practice_router)
+app.include_router(lesson_router)
+app.include_router(idea_router)
 
 
 @app.get("/healthz")
