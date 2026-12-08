@@ -123,6 +123,40 @@ def test_idea_capture_call_contract():
     }
 
 
+def test_history_piece_call_contract():
+    call = music_contract.history_piece_call(piece="Clair de Lune")
+    assert call.route == "modules/music/history/piece"
+    assert call.method == "POST"
+    assert call.payload == {"piece": "Clair de Lune"}
+
+
+def test_history_window_call_contract():
+    default_call = music_contract.history_window_call()
+    assert default_call.route == "modules/music/history/window"
+    assert default_call.method == "POST"
+    assert default_call.payload == {"days": 7}
+
+    days_call = music_contract.history_window_call(days=14)
+    assert days_call.payload == {"days": 14}
+
+    range_call = music_contract.history_window_call(
+        start_date="2026-12-01",
+        end_date="2026-12-08",
+    )
+    assert range_call.payload == {
+        "days": 7,
+        "start_date": "2026-12-01",
+        "end_date": "2026-12-08",
+    }
+
+
+def test_history_summary_call_contract():
+    call = music_contract.history_summary_call()
+    assert call.route == "modules/music/history/summary"
+    assert call.method == "GET"
+    assert call.payload == {}
+
+
 # ---------------------------------------------------------------------------
 # Helper fixtures
 # ---------------------------------------------------------------------------
@@ -420,6 +454,199 @@ async def test_dispatch_music_idea_validation_errors(args: str, expected_substr:
     )
     assert expected_substr in res
     sentinel_client.post_to_module.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# History / Stats / Streak dispatch & validation tests
+# ---------------------------------------------------------------------------
+
+
+async def test_dispatch_music_history_default_window():
+    sentinel_client = _make_sentinel_client(
+        {
+            "start_date": "2026-12-01",
+            "end_date": "2026-12-08",
+            "total_minutes": 75,
+            "session_count": 2,
+            "minutes_by_instrument": {"piano": 45, "guitar": 30},
+            "minutes_by_piece": {"clair-de-lune": 45},
+            "sessions": [
+                {"date": "2026-12-08", "instrument": "piano", "duration_minutes": 45, "focus_area": "dynamics"},
+                {"date": "2026-12-07", "instrument": "guitar", "duration_minutes": 30},
+            ],
+        }
+    )
+    http_client = _make_http_client()
+    res = await music_dispatch.dispatch_music(
+        args="history",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_client.post_to_module.assert_awaited_once_with(
+        "modules/music/history/window",
+        {"days": 7},
+        http_client,
+    )
+    assert "2026-12-01 .. 2026-12-08" in res
+    assert "**2**" in res
+    assert "**75m**" in res
+    assert "piano (45m)" in res
+    assert "clair-de-lune (45m)" in res
+    assert "[dynamics]" in res
+
+
+async def test_dispatch_music_history_days_and_date_range():
+    sentinel_client = _make_sentinel_client(
+        {
+            "start_date": "2026-11-24",
+            "end_date": "2026-12-08",
+            "total_minutes": 0,
+            "session_count": 0,
+            "minutes_by_instrument": {},
+            "minutes_by_piece": {},
+            "sessions": [],
+        }
+    )
+    http_client = _make_http_client()
+    res_days = await music_dispatch.dispatch_music(
+        args="history days=14",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_client.post_to_module.assert_awaited_with(
+        "modules/music/history/window",
+        {"days": 14},
+        http_client,
+    )
+    assert "No practice sessions in this window." in res_days
+
+    res_range = await music_dispatch.dispatch_music(
+        args="history 2026-12-01..2026-12-08",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_client.post_to_module.assert_awaited_with(
+        "modules/music/history/window",
+        {"days": 7, "start_date": "2026-12-01", "end_date": "2026-12-08"},
+        http_client,
+    )
+    assert "2026-11-24 .. 2026-12-08" in res_range
+
+
+async def test_dispatch_music_history_piece():
+    sentinel_client = _make_sentinel_client(
+        {
+            "piece_slug": "clair-de-lune",
+            "total_minutes": 120,
+            "session_count": 3,
+            "last_practiced": "2026-12-08",
+            "bpm_progression": [
+                {"date": "2026-12-05", "bpm": 80, "target_bpm": 110},
+                {"date": "2026-12-07", "bpm": 92, "target_bpm": None},
+                {"date": "2026-12-08", "bpm": None, "target_bpm": 110},
+            ],
+        }
+    )
+    http_client = _make_http_client()
+    res = await music_dispatch.dispatch_music(
+        args="history Clair de Lune",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_client.post_to_module.assert_awaited_once_with(
+        "modules/music/history/piece",
+        {"piece": "Clair de Lune"},
+        http_client,
+    )
+    assert "Piece History: clair-de-lune" in res
+    assert "**3**" in res
+    assert "**120m**" in res
+    assert "2026-12-08" in res
+    assert "80 / 110 BPM" in res
+    assert "92 BPM" in res
+    assert "target 110 BPM" in res
+
+
+@pytest.mark.parametrize(
+    "args,expected_substr",
+    [
+        ("history days=abc", "positive integer"),
+        ("history days=0", "greater than 0"),
+        ("history days=", "positive integer"),
+        ("history 2026-13-01..2026-12-08", "YYYY-MM-DD"),
+        ("history 2026-12-01..bad-date", "YYYY-MM-DD"),
+        ("history 2026-12-10..2026-12-01", "must not be after"),
+        ("history 2026-12-01..", "Usage:"),
+    ],
+)
+async def test_dispatch_music_history_validation_errors(args: str, expected_substr: str):
+    sentinel_client = _make_sentinel_client()
+    http_client = _make_http_client()
+    res = await music_dispatch.dispatch_music(
+        args=args,
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    assert expected_substr in res
+    sentinel_client.post_to_module.assert_not_called()
+    http_client.get.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "subcmd,expected_header",
+    [
+        ("stats", "Music Practice Stats"),
+        ("streak", "Music Practice Streak"),
+    ],
+)
+async def test_dispatch_music_stats_and_streak(subcmd: str, expected_header: str):
+    sentinel_client = _make_sentinel_client()
+    http_client = _make_http_client(
+        {
+            "current_streak_days": 5,
+            "longest_streak_days": 12,
+            "total_minutes": 480,
+            "total_sessions": 16,
+            "minutes_by_instrument": {"piano": 300, "guitar": 180},
+            "minutes_by_focus": {"dynamics": 200, "scales": 100},
+        }
+    )
+    res = await music_dispatch.dispatch_music(
+        args=subcmd,
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000/",
+        api_key="my-key",
+    )
+    http_client.get.assert_awaited_once_with(
+        "http://core:8000/modules/music/history/summary",
+        headers={"X-Sentinel-Key": "my-key"},
+        timeout=15.0,
+    )
+    sentinel_client.post_to_module.assert_not_called()
+    assert expected_header in res
+    assert "**5d**" in res
+    assert "**12d**" in res
+    assert "**16**" in res
+    assert "**480m**" in res
+    assert "piano (300m)" in res
+    assert "dynamics (200m)" in res
 
 
 # ---------------------------------------------------------------------------

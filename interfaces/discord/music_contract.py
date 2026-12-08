@@ -134,3 +134,38 @@ def idea_capture_call(
     if notes is not None:
         payload["notes"] = notes
     return MusicModuleCall(route=_route("idea/capture"), payload=payload)
+
+
+def history_piece_call(*, piece: str) -> MusicModuleCall:
+    """Build the POST history/piece call."""
+    return MusicModuleCall(
+        route=_route("history/piece"),
+        payload={"piece": piece},
+    )
+
+
+def history_window_call(
+    *,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    days: int = 7,
+) -> MusicModuleCall:
+    """Build the POST history/window call."""
+    payload: dict[str, object] = {"days": days}
+    if start_date is not None:
+        payload["start_date"] = start_date
+    if end_date is not None:
+        payload["end_date"] = end_date
+    return MusicModuleCall(
+        route=_route("history/window"),
+        payload=payload,
+    )
+
+
+def history_summary_call() -> MusicModuleCall:
+    """Build the GET history/summary call."""
+    return MusicModuleCall(
+        route=_route("history/summary"),
+        payload={},
+        method="GET",
+    )
