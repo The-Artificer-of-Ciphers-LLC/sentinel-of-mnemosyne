@@ -65,7 +65,18 @@ async def handle_subcommand(
     call_core_migrate_start=None,
     call_core_migrate_status=None,
     onboard_dispatch=None,
+    music_dispatch=None,
 ) -> "str | dict":
+    if subcmd == "music":
+        if music_dispatch is None:
+            return "Music module is not configured on this deployment."
+        return await music_dispatch(
+            args,
+            user_id,
+            channel=channel,
+            author_display_name=author_display_name,
+        )
+
     if subcmd == "onboard":
         if onboard_dispatch is None:
             return "Onboarding is not configured on this deployment."

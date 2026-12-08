@@ -57,6 +57,7 @@ import core_gateway
 import discord_internal_notify
 import discord_router_bridge
 import embed_builders
+import music_dispatch
 import pathfinder_bridge
 import pathfinder_cli
 import pathfinder_error_mapper
@@ -148,6 +149,7 @@ SUBCOMMAND_HELP = """\
 `:help` — show this command list
 `:capture <text>` — extract insights from source material; route to inbox/
 `:onboard` — answer a few short questions to fill in your self/ profile
+`:music` — music practice, lesson, and idea logging (`:music help`)
 `:seed <text>` — drop raw content into inbox/ with zero friction
 `:ralph` — batch process inbox/ queue (Reduce + Reflect)
 `:pipeline` — run full 6 Rs pipeline (Record → Reduce → Reflect → Reweave → Verify → Rethink)
@@ -496,6 +498,26 @@ def build_ruling_embed(data: dict) -> "discord.Embed":
     return embed_builders.build_ruling_embed(data)
 
 
+async def _music_dispatch(
+    args: str,
+    user_id: str,
+    channel=None,
+    author_display_name: str | None = None,
+) -> str:
+    """Route ``:music`` subcommands to music_dispatch."""
+    async with httpx.AsyncClient() as http_client:
+        return await music_dispatch.dispatch_music(
+            args=args,
+            user_id=user_id,
+            channel=channel,
+            author_display_name=author_display_name,
+            sentinel_client=_sentinel_client,
+            http_client=http_client,
+            core_url=SENTINEL_CORE_URL,
+            api_key=SENTINEL_API_KEY,
+        )
+
+
 async def _onboard_dispatch(
     args: str,
     user_id: str,
@@ -628,6 +650,7 @@ async def handle_sentask_subcommand(
             "call_core_migrate_start": _call_core_migrate_start,
             "call_core_migrate_status": _call_core_migrate_status,
             "onboard_dispatch": _onboard_dispatch,
+            "music_dispatch": _music_dispatch,
             "is_admin": _is_admin,
             "note_closed_vocab": _NOTE_CLOSED_VOCAB,
             "plugin_prompts": _PLUGIN_PROMPTS,
