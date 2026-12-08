@@ -221,7 +221,7 @@ jobs:
               ARGS+=("$f")
             fi
           done
-          gh release create "${ARGS[@]}"
+          gh release create --repo "${{ github.repository }}" "${ARGS[@]}"
 
   publish:
     name: Checkpoint 4 — Publish Release
@@ -235,4 +235,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release edit "${{ needs.preflight.outputs.tag }}" --draft=false
+          gh release edit "${{ needs.preflight.outputs.tag }}" --repo "${{ github.repository }}" --draft=false
