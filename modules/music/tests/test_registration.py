@@ -117,6 +117,9 @@ def test_registration_payload_routes_present_and_unique():
         "history/piece",
         "history/window",
         "history/summary",
+        "routine/build",
+        "routine/list",
+        "routine/feedback",
     }
     assert set(paths) == expected, (
         f"REGISTRATION_PAYLOAD routes mismatch: expected {expected}, got {set(paths)}"
