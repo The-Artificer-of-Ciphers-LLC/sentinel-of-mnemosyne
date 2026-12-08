@@ -70,7 +70,7 @@ From bare Docker Compose to a fully-operational personal AI assistant platform. 
 - [x] **Phase 45: Note-Quality Schema + Graph Analysis** — `_schema` footer blocks, claim titles, wikilinks, lazy MOC/hub notes; `:graph`/`:stats`/`:check` backed by a `links-index.json` sidecar (completed 2026-07-06)
 - [x] **Phase 46: 6 Rs Pipeline Orchestrator** — Real background orchestration (cloned from the sweeper's shape) for `:capture`/`:seed`/`:ralph`/`:pipeline`/`:reweave`/`:rethink`, with concurrency guard and explicit outcome reporting (completed 2026-07-06)
 - [x] **Phase 47: Migration Cutover + Hardening** — Backfill existing flat-7 notes into PARA/`_schema` with wikilinks intact; MEM-0x + command-surface regression ledger verified green; full 404+ suite stays green (completed 2026-07-07)
-- [ ] **Phase 48: Module Scaffold + Shared Vault Client** — Standalone `music-module` Docker service registers with Core; duplicated ObsidianClient consolidated into `sentinel_shared`
+- [x] **Phase 48: Module Scaffold + Shared Vault Client** — Standalone `music-module` Docker service registers with Core; duplicated ObsidianClient consolidated into `sentinel_shared` (completed 2026-08-01)
 - [ ] **Phase 49: Core Practice + Lesson Logging** — `:music log`/`:music lesson` write structured, sweeper-safe practice and lesson notes with deterministic piece slugs
 - [ ] **Phase 50: Idea Capture** — `:music idea` captures structured chord/melody ideas with reserved Discogs fields
 - [ ] **Phase 51: Deterministic Practice-History Query + Ambient Recall** — Exact aggregate history answers from a dedicated query engine, plus an optional feature-flagged ambient-Recall path
@@ -922,7 +922,7 @@ Full detail archived in `milestones/v0.4.1-ROADMAP.md`.
 
 ## Milestone v0.6.0 — Music Lesson Tracker
 
-### Phase 48: Module Scaffold + Shared Vault Client
+### Phase 48: Module Scaffold + Shared Vault Client (Complete — 2026-08-01)
 
 **Goal:** The Music module exists as a standalone, registered Docker service with its own vault-write foundation and note-schema contract, and the duplicated per-module Obsidian client is consolidated into a shared package before a second copy accumulates.
 **Depends on:** Phase 47

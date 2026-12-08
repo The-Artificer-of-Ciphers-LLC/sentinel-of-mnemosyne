@@ -2,7 +2,9 @@
 
 Prioritized follow-on plan based on completed Foundry import work and current Pathfinder direction.
 
-## Priority 1 — Player Interaction Vault
+## Priority 1 — Player Interaction Vault *(SHIPPED — Phases 37–38, `pathfinder-v1.1.0..1.1.2`)*
+
+> **Status:** SHIPPED. Per-player vault namespace, onboarding, capture, recall, canonization, and deterministic Foundry chat memory projection shipped in Phase 37 (`37-VERIFICATION.md`), followed by the multi-step Discord onboarding dialog and draft store in Phase 38 (`38-VERIFICATION.md`, `38-UAT.md` 10/10 pass).
 
 ### Why now
 Highest leverage for live play: players capture and recall without interrupting session flow.
@@ -234,25 +236,26 @@ Operational observability for long-running campaigns and repeated imports.
 
 ---
 
-## Recommended slice order
-1. Complete Priority 1 (Player Interaction Vault).
-2. Ship Priority 2 minimal search.
-3. Add Priority 3 attribution hardening.
-4. Build Priority 4 session fusion.
-5. Introduce Priority 5 boundaries.
-6. Add Priority 6 canonization loop.
-7. Add Priority 7 off-hours rules mining.
-8. Add Priority 8 actor/party inbox import.
-9. Add Priority 9 dashboard polish.
+## Recommended slice order & release triage
+
+Priority 1 is **SHIPPED** (`pathfinder-v1.1.0..1.1.2`, Phases 37–38). Priorities 2–9 are triaged into `pf2e-v1.2+` independent module releases, sequenced after the `v0.6.0` core music loop (`music-v0.2.0`):
+
+1. ~~Complete Priority 1 (Player Interaction Vault).~~ **SHIPPED** (`pathfinder-v1.1.0..1.1.2`)
+2. **`pf2e-v1.2.0`** — Priority 2 (Foundry Timeline Query Module) + Priority 3 (NPC Attribution Hardening).
+3. **`pf2e-v1.3.0`** — Priority 4 (Session Fusion Module).
+4. **`pf2e-v1.4.0`** — Priority 5 (Player Knowledge Boundaries) + Priority 6 (Traffic-Light Canonization Loop).
+5. **`pf2e-v1.5.0`** — Priority 7 (Off-Hours Ruleset Mining + Import).
+6. **`pf2e-v1.6.0+`** — Priority 8 (Foundry Actor/Party Inbox Import) + Priority 9 (Import Ops Dashboard Note).
 
 ## Suggested implementation cadence
-- **M1:** Priority 1
-- **M2:** Priority 2 + 3
-- **M3:** Priority 4
-- **M4:** Priority 5 + 6
-- **M5:** Priority 7
-- **M6:** Priority 8
-- **M7:** Priority 9
+- **Shipped (`pathfinder-v1.1.0..1.1.2`):** Priority 1 (Phases 37–38)
+- **Sequenced after `v0.6.0` core music loop (`music-v0.2.0`) as `pf2e-v1.2+`:**
+  - **`pf2e-v1.2.0`:** Priority 2 + 3
+  - **`pf2e-v1.3.0`:** Priority 4
+  - **`pf2e-v1.4.0`:** Priority 5 + 6
+  - **`pf2e-v1.5.0`:** Priority 7
+  - **`pf2e-v1.6.0`:** Priority 8
+  - **`pf2e-v1.7.0`:** Priority 9
 
 ## Notes for GSD import
 - This roadmap is intentionally milestone-shaped and can be decomposed into vertical slices directly.
