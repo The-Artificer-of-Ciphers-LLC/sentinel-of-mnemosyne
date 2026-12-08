@@ -75,6 +75,7 @@ SWEEP_SKIP_PREFIXES: tuple[str, ...] = (
     "pf2e/",
     "ops/sessions/",
     "ops/sweeps/",
+    "music/",
     # D-02 (VAULT-04): inbox/ intentionally REMOVED — it is now a
     # first-class embedded staging area (walked + embedded by the sweeper).
     # It stays out of warm recall via RecallConfig.exclude_prefixes instead
