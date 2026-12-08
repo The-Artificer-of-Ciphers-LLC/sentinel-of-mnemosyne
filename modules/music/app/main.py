@@ -55,6 +55,8 @@ REGISTRATION_PAYLOAD = {
         {"path": "routine/build", "description": "build a history-aware practice routine"},
         {"path": "routine/list", "description": "list saved practice routines"},
         {"path": "routine/feedback", "description": "record feedback and rating for a practice routine"},
+        {"path": "discovery/listenbrainz", "description": "get recent listens and recommendations from ListenBrainz"},
+        {"path": "discovery/discogs", "description": "get Discogs wantlist and similar release recommendations"},
     ],
 }
 

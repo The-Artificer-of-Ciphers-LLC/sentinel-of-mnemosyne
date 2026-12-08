@@ -120,6 +120,8 @@ def test_registration_payload_routes_present_and_unique():
         "routine/build",
         "routine/list",
         "routine/feedback",
+        "discovery/listenbrainz",
+        "discovery/discogs",
     }
     assert set(paths) == expected, (
         f"REGISTRATION_PAYLOAD routes mismatch: expected {expected}, got {set(paths)}"
