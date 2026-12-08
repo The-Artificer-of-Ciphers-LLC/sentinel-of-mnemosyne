@@ -117,7 +117,7 @@ jobs:
         working-directory: ${{ steps.resolve.outputs.path }}
         run: |
           uv sync --frozen
-          uv run pytest tests/ --tb=short
+          uv run --frozen pytest tests/ --tb=short
 
   build:
     name: Checkpoint 2 — Build & Package

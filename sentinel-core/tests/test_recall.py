@@ -2180,3 +2180,35 @@ def test_no_stale_warm_tier_exclude_prefixes_duplicate():
             "it must equal RecallConfig().exclude_prefixes (single source of truth) "
             "or be deleted entirely."
         )
+
+
+async def test_semantic_loads_index_on_low_monotonic_uptime(monkeypatch):
+    """Cold start with time.monotonic() < index_ttl_seconds must still load index."""
+    import app.services.recall as recall_module
+    from app.services.recall import SemanticRecall
+
+    monkeypatch.setattr(recall_module.time, "monotonic", lambda: 10.0)
+
+    model = "test-model-v1"
+    vec = [1.0, 0.0, 0.0]
+
+    async def fake_embedder(texts):
+        return [vec for _ in texts]
+
+    config = RecallConfig(semantic_cosine_floor=0.50, index_ttl_seconds=60.0)
+    vault = FakeVault()
+    vault.notes[config.index_path] = json.dumps(
+        {
+            "notes/cold-start.md": {
+                "embedding_b64": encode_embedding(vec),
+                "embedding_model": model,
+                "content_hash": "deadbeef00000000",
+            }
+        }
+    )
+
+    semantic = SemanticRecall(
+        vault=vault, embed_fn=fake_embedder, active_model=model, config=config
+    )
+    results = await semantic.search("cold start query", budget=5)
+    assert [r.path for r in results] == ["notes/cold-start.md"]

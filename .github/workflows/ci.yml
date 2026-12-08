@@ -105,7 +105,7 @@ jobs:
 
       - name: Run tests
         working-directory: ${{ matrix.path }}
-        run: uv run pytest tests/ --tb=short
+        run: uv run --frozen pytest tests/ --tb=short
 
   docker-build:
     name: Docker Build (${{ matrix.name }})
