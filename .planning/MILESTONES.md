@@ -1,5 +1,18 @@
 # Milestones
 
+## v0.6.0 Music Lesson Tracker (In Progress)
+
+**Phase 48 complete (2026-08-01):**
+
+- Consolidated duplicated per-module `ObsidianClient` into `shared/sentinel_shared/obsidian.py` (`ObsidianClientCore`, `ObsidianHeadingMixin`, `ObsidianBinaryMixin`) and vendored `sentinel_shared.graph_check` for zero-Core-import module self-checks (`XMOD-01`, `MUS-05`).
+- Cut over `modules/pathfinder/app/obsidian.py` to a 16-line pure composition subclass of `sentinel_shared` with zero behavioral regressions (405/405 pf2e tests).
+- Shipped standalone `music-module` Docker service (`modules/music/`, `profiles: [music]`, `0.1.0`) registering with Core via `POST /modules/register` with retry + heartbeat (`MUS-01`), core-only `ObsidianClient` (`MUS-02`), zero-orphan `music/` hub-mesh seed (`seed_music_hub`), and generated sweeper protection (`gen_sweep_protection_env.py` + Core drift guard).
+- Verified via `48-VERIFICATION.md` (4/4 ROADMAP success criteria PASS; 606/12 core, 405 pf2e, 49 shared, 10 music tests + live-Docker smoke).
+
+## v0.5 The Dungeon — Archived Phases Note
+
+- **Phases 30 (NPC Outputs), 34 (Session Notes), and 36 (Foundry NPC Pull Import):** Shipped and verified at the plan and source layer (`modules/pathfinder/`, `interfaces/discord/`); archived in the v0.5 milestone record alongside Phases 28–35 and Phases 37–38 (`pathfinder-v1.1.0..1.1.2`).
+
 ## v0.4.1 Restore the Second-Brain Core (Shipped: 2026-07-07)
 
 > **Version note (relabeled 2026-07-07):** originally tagged v0.6.0, but this milestone was a regression fix / hardening pass on the v0.4.0 refactor, not a feature milestone. Relabeled v0.4.1 to free v0.6.0 for the Music Lesson Tracker module.

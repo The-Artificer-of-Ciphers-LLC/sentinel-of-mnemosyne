@@ -19,7 +19,7 @@ Sentinel reads from the **Self namespace**.
 _Avoid_: system prompt (use only when describing the LLM mechanism), personality, character.
 
 **Active model**:
-The model currently answering for the Sentinel, and what that model can do. The code module lives at
+The model currently answering for the Sentinel, and what that model can do (ADR-0007). The code module lives at
 `sentinel-core/app/model.py` — a single seam returning a `ModelProfile` value (model id, api base,
 context window, stop sequences, capabilities) for a given task kind (`chat`, `structured`, `fast`).
 Resolved from the backend at request time behind a short TTL and never pinned at startup, so an
@@ -309,9 +309,12 @@ Adapters should do only translation/auth/delegation.
 - `/health` always returns 200 with degraded fields when needed.
 
 ### Validation baseline
-- Unit/integration tests: 281 passed, 12 skipped.
-- Live smoke validated: `/health`, `/status` (auth+unauth), `/modules`, `/note/classify`, `/message`, warm-tier full-body retrieval.
-- Release: v0.50.1 (bugfix — warm-tier WARM-001..004; tag pushed 2026-05-11).
+- Shipped component versions: `sentinel-core 0.54.3`, `sentinel-discord 0.2.1`, `pf2e-module 1.1.2`, `sentinel-shared 0.1.0`, `music-module 0.1.0`.
+- Architecture & milestone completions since `v0.50.1`:
+  - **ADR-0007 ActiveModel**: `sentinel-core/app/model.py` `ModelSource` seam (`LMStudioModelSource` / `StaticModelSource`), request-time resolution behind a short TTL.
+  - **Phases 44–47 (v0.4.1 Second-Brain Core restoration)**: PARA namespace & taxonomy reroute (`self/`, `notes/`, `ops/`, `inbox/`, `templates/`), trailing `_schema` + `links-index.json` graph analysis (`:graph`, `:stats`, `:check`), 6 Rs pipeline orchestrator (`:capture`, `:seed`, `:ralph`, `:pipeline`, `:reweave`, `:rethink`), and live migration cutover (`:migrate`).
+  - **Phase 48 (v0.6.0 Music Lesson Tracker foundation)**: consolidated duplicated `ObsidianClient` into `shared/sentinel_shared/obsidian.py` (+ vendored `graph_check.py`) consumed by both `pf2e` and `music`, and shipped standalone `music-module` service with zero-orphan `music/` hub mesh + generated sweeper protection.
+- Live smoke validated: `/health`, `/status` (auth+unauth), `/modules` (`['music', 'pathfinder']`), `/note/classify`, `/message`, warm-tier semantic + BM25 recall, and `:migrate` / `:vault-sweep`.
 
 ---
 
