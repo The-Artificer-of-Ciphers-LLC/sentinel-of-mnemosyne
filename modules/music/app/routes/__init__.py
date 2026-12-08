@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import httpx
-from fastapi import HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 
 from app.obsidian import ObsidianClient
 
@@ -24,3 +24,9 @@ async def write_vault_note(client: ObsidianClient, path: str, content: str) -> N
             status_code=502,
             detail=f"Failed to write vault note {path}: {exc}",
         ) from exc
+
+
+from app.routes.history import router as history_router  # noqa: E402
+
+router = APIRouter()
+router.include_router(history_router)
