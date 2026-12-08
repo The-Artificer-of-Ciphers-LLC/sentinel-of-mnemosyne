@@ -1,7 +1,7 @@
 # Configuration reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.54.3`, Discord interface `v0.2.1`, Pathfinder module `v1.1.2`, Music module `v0.1.0`
+**Version audit:** Sentinel Core `v0.56.0`, Discord interface `v0.4.0`, Pathfinder module `v1.1.3`, Music module `v0.3.0`, Shared `v0.1.0`
 
 Non-secret runtime settings are loaded from `.env` via `pydantic-settings` (and `os.environ` in the Discord interface). Secret values are read from Docker secret files under `/run/secrets/<name>` (mapped from `./secrets/<name>` in `docker-compose.yml`), falling back to environment variables for local development.
 
@@ -70,12 +70,13 @@ Embeddings are configured independently of `AI_PROVIDER`.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `OBSIDIAN_API_URL` | `http://host.docker.internal:27123` | Obsidian Local REST API URL (note: `.env.example` shows `27124` for HTTPS; `config.py` defaults to HTTP `27123`) |
+| `OBSIDIAN_API_URL` | `http://host.docker.internal:27123` | Obsidian Local REST API URL (HTTP mode on port `27123`) |
 | `OBSIDIAN_API_KEY` | `""` | Fallback if `secrets/obsidian_api_key` is absent |
 | `RETENTION_HOT_LIMIT` | `3` | Max recent sessions in hot recall window |
 | `RETENTION_HOT_WINDOW_DAYS` | `2` | Day window for hot session recall |
-| `SWEEP_SKIP_PREFIXES` | `["_trash/", "pf2e/", "mnemosyne/", "core/", "self/", "templates/", "archive/", "security/", "ops/sessions/", "ops/sweeps/", ".obsidian/"]` | JSON list; **replaces** Core's entire default tuple when set |
-| `PROTECTED_NAMESPACES` | `["sentinel/", "self/", "security/", "templates/"]` | JSON list; **replaces** Core's entire default tuple when set |
+| `MUSIC_AMBIENT_RECALL_ENABLED` | `false` | Opt-in gate for ambient `music/` note recall (`true` includes `music/` in warm Recall) |
+| `SWEEP_SKIP_PREFIXES` | `["_trash/", "pf2e/", "mnemosyne/", "core/", "self/", "templates/", "archive/", "security/", "ops/sessions/", "ops/sweeps/", ".obsidian/", "music/"]` | JSON list; **replaces** Core's entire default tuple when set |
+| `PROTECTED_NAMESPACES` | `["sentinel/", "self/", "security/", "templates/", "music/"]` | JSON list; **replaces** Core's entire default tuple when set |
 
 > [!WARNING]
 > Setting `SWEEP_SKIP_PREFIXES` or `PROTECTED_NAMESPACES` in `.env` **replaces** the entire default tuple rather than appending to it. When running the Music module, regenerate both lines with `cd modules/music && .venv/bin/python scripts/gen_sweep_protection_env.py` so `music/` is included without dropping Core defaults.
@@ -120,7 +121,7 @@ Defined in `modules/pathfinder/app/config.py` and `modules/pathfinder/compose.ym
 | `SENTINEL_API_KEY` | *(required)* | Fallback if `secrets/sentinel_api_key` is absent |
 | `OBSIDIAN_BASE_URL` | `http://host.docker.internal:27123` | Obsidian Local REST API URL |
 | `OBSIDIAN_API_KEY` | `""` | Obsidian REST API bearer token |
-| `OBSIDIAN_VAULT_PATH` | `/Users/trekkie/projects/2ndbrain` | Host vault path mounted read-write at `/vault` inside `pf2e-module` |
+| `OBSIDIAN_VAULT_PATH` | `./vault` (GHCR compose fallback) | Host vault path mounted read-write at `/vault` inside `pf2e-module`; set explicitly in `.env` |
 | `LITELLM_API_BASE` | `http://host.docker.internal:1234/v1` | Embeddings endpoint for rules index (`embed_texts`) |
 | `RULES_EMBEDDING_MODEL` | `text-embedding-nomic-embed-text-v1.5` | Bare embedding model id for PF2e rules corpus |
 | `SESSION_AUTO_RECAP` | `false` | Auto-generate recap on `:pf session end` |
@@ -131,7 +132,7 @@ Defined in `modules/pathfinder/app/config.py` and `modules/pathfinder/compose.ym
 
 ## Music module environment variables
 
-Defined in `modules/music/app/config.py`.
+Defined in `modules/music/app/config.py` and `modules/music/app/integrations/`.
 
 | Variable | Default | Notes |
 |---|---|---|
@@ -139,3 +140,7 @@ Defined in `modules/music/app/config.py`.
 | `SENTINEL_API_KEY` | *(required)* | Fallback if `secrets/sentinel_api_key` is absent |
 | `OBSIDIAN_BASE_URL` | `http://host.docker.internal:27123` | Obsidian Local REST API URL |
 | `OBSIDIAN_API_KEY` | `""` | Obsidian REST API bearer token |
+| `LISTENBRAINZ_USER` | `""` | Optional ListenBrainz username for discovery (`:music` / `/discovery/listenbrainz`) |
+| `LISTENBRAINZ_TOKEN` | `""` | Optional ListenBrainz user token (or `/run/secrets/listenbrainz_token` / `LISTENBRAINZ_TOKEN_FILE`) |
+| `DISCOGS_USERNAME` | `""` | Optional Discogs username for wantlist discovery (`/discovery/discogs`) |
+| `DISCOGS_TOKEN` | `""` | Optional Discogs personal access token (or `/run/secrets/discogs_token` / `DISCOGS_TOKEN_FILE`) |

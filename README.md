@@ -44,9 +44,9 @@ The design goal is maximum flexibility with a stable, narrow core API. You add a
 
 | Module | Purpose | Status |
 |---|---|---|
-| Core | Routing, context, Obsidian writes | Shipped (`Sentinel Core v0.55.0`) |
-| Pathfinder 2e DM | NPC management, dialogue, session notes, harvest, rules RAG, ingest, Foundry, per-player memory | Shipped (`Pathfinder module v1.1.3`) |
-| Music Lesson Tracker | Practice logs, lesson logs, chord/song ideas | Active (`Music module v0.2.0`; full features planned `v0.6.0`) |
+| Core | Routing, context, Obsidian writes | Shipped (`Sentinel Core v0.56.0`) |
+| Pathfinder 2e DM | NPC management, dialogue, session notes, harvest, rules RAG, ingest, Foundry search/attribution, per-player memory | Shipped (`Pathfinder module v1.1.3`) |
+| Music Lesson Tracker | Practice logs, lesson logs, chord/song ideas, history/streak, routines, ListenBrainz/Discogs discovery | Shipped (`Music module v0.3.0`) |
 | Coder Interface | AI-assisted module development | Planned `v0.7.0` |
 | Personal Finance | OFX import, spending analysis, budgets | Planned `v0.8.0` |
 | Stock Trader | Research + rule-constrained paper/live trading | Planned `v0.9.0` |
@@ -97,7 +97,8 @@ Edit the file in Obsidian to change voice; `sentinel-core` picks up the change o
 
 ## Quick Start
 
-The stack runs entirely in Docker Compose — pull the sample files, populate your secrets, and `docker compose up -d`. For the full walkthrough including environment variables, secret file setup, and validation steps, see [docs/how-to/install.md](docs/how-to/install.md).
+- **New to Sentinel?** Follow the step-by-step [Full Installation Walkthrough](docs/tutorial/full-install-walkthrough.md) to go from an empty folder to a verified stack (Core, Discord, Pathfinder 2e, and Music) with expected outputs at every checkpoint.
+- **Experienced operator?** Jump straight to [How to install and run Sentinel](docs/how-to/install.md) for concise GHCR (`docker-compose.ghcr.yml`) and source-checkout (`./sentinel.sh`) recipes.
 
 For the complete shipped capability list, see [docs/reference/features.md](docs/reference/features.md).
 
@@ -109,18 +110,18 @@ For the complete shipped capability list, see [docs/reference/features.md](docs/
 ./sentinel.sh [flags] <docker compose args>
 
 Flags:
-  --discord      Start Discord bot interface (`v0.3.0`)
-  --pf2e         Start Pathfinder 2e DM module (`v1.1.3`, shipped)
-  --music        Start Music Lesson Tracker module (`v0.2.0`)
+  --pf2e         Start Pathfinder 2e DM module (`v1.1.3`)
+  --music        Start Music Lesson Tracker module (`v0.3.0`)
+  --discord      Optional profile flag (`interfaces/discord/compose.yml` has no `profiles:` key, so `discord` starts by default)
   --finance      Start Personal Finance module (`v0.8.0`, planned)
   --trader       Start Stock Trader module (`v0.9.0`, planned)
   --coder        Start Coder Interface module (`v0.7.0`, planned)
 
 Examples:
-  ./sentinel.sh up -d                          # Core only
-  ./sentinel.sh --discord up -d                # Core + Discord
-  ./sentinel.sh --discord --pf2e up -d   # Core + Discord + Pathfinder
-  ./sentinel.sh down                           # Stop all services
+  ./sentinel.sh up -d                          # Core + Discord (default unprofiled services)
+  ./sentinel.sh --pf2e up -d                   # Add Pathfinder 2e
+  ./sentinel.sh --pf2e --music up -d           # Add Pathfinder 2e + Music
+  ./sentinel.sh down                           # Stop all services (including profiled)
 ```
 
 ---

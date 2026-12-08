@@ -37,6 +37,21 @@ services:
       sentinel-core:
         condition: service_healthy
 
+  music-module:
+    image: ghcr.io/the-artificer-of-ciphers-llc/sentinel-music:latest
+    container_name: sentinel-music
+    profiles: ["music"]
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - SENTINEL_CORE_URL=http://sentinel-core:8000
+    secrets:
+      - sentinel_api_key
+    depends_on:
+      sentinel-core:
+        condition: service_healthy
+
   pf2e-module:
     image: ghcr.io/the-artificer-of-ciphers-llc/sentinel-pathfinder:latest
     container_name: sentinel-pf2e
@@ -50,7 +65,22 @@ services:
       - SESSION_TZ=America/New_York
       - DISCORD_BOT_INTERNAL_URL=http://discord-bot:8001
     volumes:
-      - ${OBSIDIAN_VAULT_PATH:-/Users/trekkie/projects/2ndbrain}:/vault:rw
+      - ${OBSIDIAN_VAULT_PATH:-./vault}:/vault:rw
+    secrets:
+      - sentinel_api_key
+    depends_on:
+      sentinel-core:
+        condition: service_healthy
+
+  music-module:
+    image: ghcr.io/the-artificer-of-ciphers-llc/sentinel-music:latest
+    container_name: sentinel-music
+    profiles: ["music"]
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - SENTINEL_CORE_URL=http://sentinel-core:8000
     secrets:
       - sentinel_api_key
     depends_on:

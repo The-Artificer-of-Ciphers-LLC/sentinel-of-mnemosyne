@@ -10,6 +10,7 @@ Step-by-step lessons that build understanding through practice. Follow these whe
 
 | Doc | Purpose |
 |---|---|
+| [Full Installation Walkthrough](tutorial/full-install-walkthrough.md) | Step-by-step setup from scratch for Core, Discord, Pathfinder 2e, and Music with expected outputs |
 | [Have your first conversation with Sentinel](tutorial/first-conversation.md) | Verify your stack, send your first `/sen` message, and inspect the saved session in Obsidian |
 | [Set up Sentinel Connector for the first time](tutorial/foundry-first-setup.md) | Install and configure the Pathfinder 2e Foundry VTT module from scratch |
 
