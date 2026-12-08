@@ -109,7 +109,15 @@ def test_registration_payload_routes_present_and_unique():
         f"Duplicate route paths detected in REGISTRATION_PAYLOAD: {paths}"
     )
 
-    expected = {"healthz", "practice/log", "lesson/log", "idea/capture"}
+    expected = {
+        "healthz",
+        "practice/log",
+        "lesson/log",
+        "idea/capture",
+        "history/piece",
+        "history/window",
+        "history/summary",
+    }
     assert set(paths) == expected, (
         f"REGISTRATION_PAYLOAD routes mismatch: expected {expected}, got {set(paths)}"
     )
