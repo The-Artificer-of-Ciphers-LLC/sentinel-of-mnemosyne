@@ -2,7 +2,7 @@
 
 Mac-native process that bridges Apple Messages to the Sentinel AI. Polls `~/Library/Messages/chat.db` for new messages and replies via AppleScript.
 
-**This is a tier-2 interface.** It is disabled by default (`IMESSAGE_ENABLED=false`). Discord is the primary interface.
+**This is a tier-2 interface.** It is disabled by default (`IMESSAGE_ENABLED=false`). Discord is the primary interface. For full platform documentation, see [docs/index.md](../../docs/index.md) and [API and contracts reference](../../docs/reference/api-and-contracts.md).
 
 ## Requirements
 

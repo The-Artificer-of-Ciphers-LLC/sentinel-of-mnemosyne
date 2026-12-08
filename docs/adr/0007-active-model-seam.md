@@ -1,6 +1,6 @@
 # ADR-0007 — The Active model is a seam resolved at request time, not three scalars pinned at startup
 
-**Status:** accepted (design converged in architecture review; implementation staged — see Sequencing)
+**Status:** accepted — implemented in `sentinel-core/app/model.py` (`ActiveModel`, `LMStudioModelSource`, `StaticModelSource`); `modules/pathfinder/app/model_selector.py` migration remains separate
 **Date:** 2026-09-07
 **Related:** ADR-0001 (Sentinel persona source), ADR-0002 (Vault seam location), ADR-0004 (Semantic recall)
 

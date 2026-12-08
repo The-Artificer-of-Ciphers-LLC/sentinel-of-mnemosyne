@@ -1,12 +1,10 @@
 # How to configure Tailscale HTTPS for Forge-hosted games
 
-**Prerequisites:** the base stack from the [first-setup tutorial](../tutorial/foundry-first-setup.md) must already be running.
-
-The problem Tailscale solves: when Foundry runs on Forge's servers, your players' browsers try to reach your Mac Mini directly. Browsers block unencrypted requests from HTTPS pages to HTTP addresses (called "mixed content"). Tailscale gives your Mac Mini a stable HTTPS address that browsers trust.
+**Prerequisites:** the base stack from [Set up Sentinel Connector for the first time](../tutorial/foundry-first-setup.md) must already be running.
 
 ---
 
-## 5.1 Sign up for Tailscale
+## Sign up for Tailscale
 
 1. Go to [tailscale.com](https://tailscale.com) and click **Get started**.
 2. Sign in with your Google, Microsoft, or GitHub account — no password needed.
@@ -14,7 +12,7 @@ The problem Tailscale solves: when Foundry runs on Forge's servers, your players
 
 ---
 
-## 5.2 Install Tailscale on your Mac Mini
+## Install Tailscale on your Mac Mini
 
 1. Go to [tailscale.com/download](https://tailscale.com/download) and download the Mac version.
 2. Install and open Tailscale. Sign in with the same account you used on the website.
@@ -22,7 +20,7 @@ The problem Tailscale solves: when Foundry runs on Forge's servers, your players
 
 ---
 
-## 5.3 Enable HTTPS for your Mac
+## Enable HTTPS for your Mac
 
 Tailscale can issue a real, browser-trusted HTTPS certificate for your machine. In Terminal:
 
@@ -47,7 +45,7 @@ mv mac-mini.YOUR-TAILNET.ts.net.key ~/sentinel/certs/
 
 ---
 
-## 5.4 Install Tailscale on your players' devices (optional but recommended)
+## Invite players to your tailnet (optional)
 
 For the full experience, your players can also install Tailscale and join your tailnet. This isn't strictly required for the webhook-only mode — the Discord webhook works from any network. It's only needed if your players want the full LLM narration experience from Forge.
 
@@ -58,7 +56,7 @@ Each player:
 
 ---
 
-## 5.5 Configure Sentinel to use HTTPS
+## Configure Sentinel to use HTTPS
 
 Open `~/sentinel/.env` and add (or update) the following:
 
@@ -87,7 +85,7 @@ docker compose --profile pf2e up -d
 
 ---
 
-## 5.6 Update the Foundry module settings for Tailscale
+## Update Foundry module settings
 
 In Foundry **Settings → Module Settings → Sentinel Connector**, change the **Sentinel Base URL** to:
 

@@ -1,6 +1,6 @@
 # ADR-0005 — Typed SessionSummary and a RetentionPolicy: stop forgetting after three
 
-**Status:** proposed (design converged in architecture review; no production code yet)
+**Status:** accepted — implemented in `sentinel-core/app/services/recall.py` (`SessionSummary`, `RetentionPolicy`; Phase 41)
 **Date:** 2026-06-11
 **Related:** ADR-0003 (Recall module), ADR-0004 (Semantic recall), ADR-0002 (Vault seam location)
 

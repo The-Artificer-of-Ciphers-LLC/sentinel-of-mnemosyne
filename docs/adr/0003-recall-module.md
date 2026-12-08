@@ -1,6 +1,6 @@
 # ADR-0003 — Recall is a module above the Vault seam, not behavior inside the message processor
 
-**Status:** proposed (design converged; no production code yet)
+**Status:** accepted — implemented in `sentinel-core/app/services/recall.py` (Phase 39)
 **Date:** 2026-06-11
 **Related:** ADR-0002 (Vault seam location), ADR-0001 (Sentinel persona source)
 

@@ -1,9 +1,9 @@
 # Product Requirements Document
 ## Sentinel of Mnemosyne
-**Version audit:** Sentinel Core `v0.51.1`, Discord interface `v0.2.1`, Pathfinder module `v1.1.2`
+**Version audit:** Sentinel Core `v0.54.3`, Discord interface `v0.2.1`, Pathfinder module `v1.1.2`, Music module `v0.1.0`, Shared `v0.1.0`
 **Author:** Tom Boucher
-**Date:** 2026-06-16
-**Status:** Active Reference — current shipped baseline
+**Date:** 2026-12-08
+**Status:** Active Reference — current shipped baseline (`v0.5.x` + Phase 48 `music` scaffold)
 
 ---
 
@@ -107,7 +107,7 @@ All interface containers must produce and consume this envelope format. This is 
 
 Responses return `content` and the model id used for generation. Additional metadata fields are reserved for future expansion.
 
-### 3.4 Core API (Minimal, Stable)
+### 3.4 Core API (Minimal, Stable) ✓ `v0.54.3`
 
 The Core exposes a small gateway API plus operational endpoints.
 
@@ -117,12 +117,23 @@ The Core exposes a small gateway API plus operational endpoints.
 | `/health` | GET | Unauthenticated container health |
 | `/status` | GET | Authenticated runtime status |
 | `/context/{user_id}` | GET | Retrieve recent context for a user |
+| `/embeddings` | POST | Embeddings passthrough gateway |
+| `/provider/complete` | POST | Chat-completion gateway for modules |
+| `/self/profile/status` | GET | Report `self/` onboarding profile completeness |
+| `/self/profile` | POST | Admin-gated `self/` profile write |
 | `/note/classify` | POST | Classify and file note content |
 | `/inbox` | GET | List pending inbox items |
 | `/inbox/classify` | POST | Classify an inbox item |
 | `/inbox/discard` | POST | Discard an inbox item |
 | `/vault/sweep/start` | POST | Admin-gated vault sweep |
 | `/vault/sweep/status` | GET | Vault sweep status |
+| `/vault/graph` | GET | Wikilink-graph report |
+| `/vault/stats` | GET | Vault metrics |
+| `/vault/check` | GET | Per-note `_schema` compliance report |
+| `/vault/pipeline/start` | POST | Admin-gated 6 Rs pipeline run |
+| `/vault/pipeline/status` | GET | 6 Rs pipeline run status |
+| `/vault/migrate/start` | POST | Admin-gated flat-7 → PARA/ops migration |
+| `/vault/migrate/status` | GET | Migration status |
 | `/modules/register` | POST | Register a module |
 | `/modules` | GET | List registered modules |
 | `/modules/{name}/{path}` | GET/POST | Proxy to a registered module |
@@ -158,32 +169,28 @@ The vault is the long-term memory of the system. Folder structure by module keep
 
 ```
 /mnemosyne/
-  /core/
-    /users/           ← per-user preference and context files
-    /sessions/        ← session summaries
   /sentinel/
-    persona.md
+    persona.md        ✓ v0.50+ (runtime persona prompt)
+  /self/              ✓ v0.52+ (identity.md, methodology.md, goals.md, relationships.md)
+  /inbox/             ✓ v0.52+ (raw captures awaiting classification)
+  /notes/             ✓ v0.52+ (born-compliant claim notes + lazy hubs with _schema)
+  /ops/               ✓ v0.52+ (sessions/, sweeps/, observations/, journal/, accomplishments/, tensions/, reminders.md)
+  /templates/         ✓ v0.52+ (protected note templates)
+  /core/
+    /users/           ← legacy compatibility per-user context path
   /mnemosyne/
-    /pf2e/
-      /npcs/
-      /sessions/
-      /rulings/
-      /players/
-  /music/
-    /lessons/
-    /practice-log/
-    /pieces/
-    /ideas/
-  /coder/
+    /pf2e/            ✓ v1.1.2 (npcs/, tokens/, rulings/, sessions/, ingest-reports/, players/)
+  /music/             ✓ v0.1.0 Phase 48 hub-mesh seed (index.md, lessons/, practice-log/, ideas/)
+  /coder/             ← planned v0.7.0
     /projects/
     /snippets/
-  /media/             ← music/vinyl/cd tracking (Discogs integration later)
-  /finance/
+  /media/             ← future (ListenBrainz / Discogs)
+  /finance/           ← planned v0.8.0
     /transactions/    ← parsed OFX imports by month
     /budgets/         ← budget definitions and monthly summaries
     /accounts/        ← account metadata (no credentials ever stored here)
     /reports/         ← AI-generated spending analysis
-  /trading/
+  /trading/           ← planned v0.9.0
     /watchlist/       ← researched stocks and thesis notes
     /positions/       ← current and historical positions
     /trades/          ← full trade log with AI rationale
@@ -195,7 +202,7 @@ The vault is the long-term memory of the system. Folder structure by module keep
 
 ## 6. Module Specifications
 
-### 6.1 Module: Pathfinder 2e DM Assistant
+### 6.1 Module: Pathfinder 2e DM Assistant ✓ `pf2e-module v1.1.2`
 
 **Purpose:** Act as a GM co-pilot during Pathfinder 2e sessions. Manages NPCs, offers dialogue cues, tracks what was said in prior sessions, and can react to in-game events.
 
@@ -212,7 +219,7 @@ The vault is the long-term memory of the system. Folder structure by module keep
 
 **Interface note:** This module is a good candidate for a dedicated Discord server or channel — GMs often already run Discord alongside their VTT.
 
-### 6.2 Module: Music Lesson Tracker
+### 6.2 Module: Music Lesson Tracker (Scaffold ✓ `music-module v0.1.0`, Phase 48; full features planned `v0.6.0`)
 
 **Purpose:** Track practice sessions, lessons, pieces worked on, chord ideas, and progress over time.
 
@@ -404,7 +411,7 @@ acceptable as a base position," this is a low-risk starting point.
 
 ## 7. Interface Specifications
 
-### 7.1 Interface: Discord Bot
+### 7.1 Interface: Discord Bot ✓ `sentinel-discord v0.2.1`
 
 The first production interface. A Discord bot listens in designated channels (or via DM), translates messages to the standard envelope, and posts responses. The bot container handles all Discord API complexity — the Core sees only envelopes.
 
@@ -429,7 +436,7 @@ Slack, WhatsApp (via Business API or unofficial bridge), Telegram, SMS (via Twil
 
 ## 8. Release Milestones
 
-### v0.1 — The Spark
+### v0.1 — The Spark ✓ Shipped (`v0.1.0`, refactored to LiteLLM-direct in `v0.50.2`)
 **Goal:** Prove the core loop works end-to-end.
 
 - Pi harness running in Docker, accepting prompts via HTTP
@@ -440,7 +447,7 @@ Slack, WhatsApp (via Business API or unofficial bridge), Telegram, SMS (via Twil
 
 **Success criteria:** Send a message, get an AI response. That's it. Everything else is built on this.
 
-### v0.2 — The Memory
+### v0.2 — The Memory ✓ Shipped (`v0.2.0` → PARA/6 Rs in `v0.52.0`)
 **Goal:** Obsidian vault integration.
 
 - Core can read relevant context from the vault before sending to Pi
@@ -450,7 +457,7 @@ Slack, WhatsApp (via Business API or unofficial bridge), Telegram, SMS (via Twil
 
 **Success criteria:** The system remembers something across two separate conversations.
 
-### v0.3 — The Voice
+### v0.3 — The Voice ✓ Shipped (`sentinel-discord v0.2.1`)
 **Goal:** Real interface — Discord bot or Apple Messages bridge (whichever proves easier).
 
 - Interface container operational and passing envelopes to Core
@@ -460,7 +467,7 @@ Slack, WhatsApp (via Business API or unofficial bridge), Telegram, SMS (via Twil
 
 **Success criteria:** Have a conversation with the Sentinel from a phone or desktop without touching a terminal.
 
-### v0.4 — The Brain (AI Layer Polish)
+### v0.4 — The Brain (AI Layer Polish) ✓ Shipped (`v0.4.0` → `ActiveModel` in `v0.54.3`)
 **Goal:** Make the AI integration robust and configurable.
 
 - Provider configuration via environment variables (not hardcoded)
@@ -470,7 +477,7 @@ Slack, WhatsApp (via Business API or unofficial bridge), Telegram, SMS (via Twil
 
 **Success criteria:** Switch AI providers without touching anything except an env file.
 
-### v0.50 — The Dungeon (Pathfinder 2e Module)
+### v0.50 — The Dungeon (Pathfinder 2e Module) ✓ Shipped (`pf2e-module v1.1.2`)
 **Goal:** First real module demonstrating the pluggable architecture.
 
 - NPC management — create, update, query NPCs via the interface

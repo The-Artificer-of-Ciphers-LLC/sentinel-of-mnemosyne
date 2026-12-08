@@ -36,23 +36,7 @@ cp .env.example .env
 
 ## Configure `.env`
 
-Edit `.env` for your machine.
-
-Required values:
-
-| Variable | Example | Notes |
-|---|---|---|
-| `LMSTUDIO_BASE_URL` | `http://host.docker.internal:1234/v1` | LM Studio OpenAI-compatible `/v1` endpoint from inside Docker |
-| `MODEL_NAME` | `gemma-4-e4b-it-mlx` | Sentinel Core chat model name, without provider prefix |
-| `LITELLM_MODEL` | `openai/gemma-4-e4b-it-mlx` | Pathfinder model name, with LiteLLM provider prefix |
-| `LITELLM_API_BASE` | `http://host.docker.internal:1234/v1` | Usually the same LM Studio endpoint |
-| `OBSIDIAN_API_URL` | `http://host.docker.internal:27123` | Sentinel Core Obsidian Local REST API URL |
-| `OBSIDIAN_BASE_URL` | `http://host.docker.internal:27123` | Pathfinder Obsidian Local REST API URL |
-| `OBSIDIAN_VAULT_PATH` | `/Users/you/Documents/Mnemosyne` | Host path mounted at `/vault` for archive and Foundry imports |
-| `DISCORD_ALLOWED_CHANNELS` | `1234567890,2345678901` | Leave empty to allow all channels; an allowlist is safer |
-| `SENTINEL_ADMIN_USER_IDS` | `1234567890` | Discord user IDs allowed to run admin-only commands |
-
-If the Obsidian Local REST API requires auth for Pathfinder's direct calls, set `OBSIDIAN_API_KEY` in `.env` as well. Sentinel Core reads the same key from `secrets/obsidian_api_key`.
+Edit `.env` for your machine. Set `OBSIDIAN_VAULT_PATH`, `DISCORD_ALLOWED_CHANNELS`, `SENTINEL_ADMIN_USER_IDS`, and your AI model settings (`LMSTUDIO_BASE_URL`, `MODEL_NAME`). For the full list of variables and defaults, see [Configuration reference](../reference/configuration.md).
 
 ---
 
@@ -213,14 +197,7 @@ Common causes:
 
 Further guides:
 
-- [Troubleshoot Discord](troubleshoot-discord.md)
-- [Troubleshoot Foundry](troubleshoot-foundry.md)
-- [Foundry + Forge + Tailscale](foundry-forge-tailscale.md)
-
----
-
-## Current shipped versions
-
-- Sentinel Core `v0.51.1`
-- Discord interface `v0.2.1`
-- Pathfinder module `v1.1.2`
+- [How to troubleshoot the Discord interface](troubleshoot-discord.md)
+- [How to troubleshoot the Foundry module](troubleshoot-foundry.md)
+- [How to configure Tailscale HTTPS for Forge-hosted games](foundry-forge-tailscale.md)
+- [Feature reference](../reference/features.md) — shipped capabilities and component versions

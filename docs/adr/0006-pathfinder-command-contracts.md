@@ -1,6 +1,6 @@
 # ADR-0006 — Pathfinder command contracts are noun-specific
 
-**Status:** accepted
+**Status:** accepted — partial (`Player` and `Rule` contracts migrated to `PathfinderModuleCall`; `Session`, `NPC`, `Harvest`, `Foundry`, and `Ingest` remain pending)
 **Date:** 2026-06-20
 
 Pathfinder command contracts are noun-specific Discord-side modules that map `:pf <noun>` command intent to Pathfinder module route names and payload shapes. They own outbound route strings and payload dictionaries only; response formatting and wildcard command parsing stay in the Discord adapters until those concerns earn separate deepening. This preserves locality at each noun's route seam without creating one broad shallow contract module.

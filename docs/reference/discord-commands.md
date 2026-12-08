@@ -27,6 +27,7 @@ Special verb: `:pf <noun> <verb> ...` is documented separately under [Pathfinder
 |------|------|---------|
 | `:help` | — | List all subcommands grouped by category |
 | `:capture <text>` | required | Extract insights from source material; route to `inbox/` |
+| `:onboard` | admin | Guided multi-step dialog to populate `self/` profile files (`identity.md`, `methodology.md`, `goals.md`, `relationships.md`) |
 | `:seed <text>` | required | Drop raw content into `inbox/` with zero processing |
 | `:next` | — | Surface what to work on next based on vault state |
 | `:health` | — | Vault health: orphan notes, stale goals, neglected gear |

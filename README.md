@@ -42,12 +42,12 @@ The design goal is maximum flexibility with a stable, narrow core API. You add a
 
 | Module | Purpose | Status |
 |---|---|---|
-| Core | Routing, context, Obsidian writes | Working (Sentinel Core v0.51.1) |
-| Pathfinder 2e DM | NPC management, dialogue, session notes, harvest, rules RAG, ingest | Working (Pathfinder module v1.1.2) |
-| Music Lesson Tracker | Practice logs, chord ideas, progress | Planned v0.6 |
-| Coder Interface | AI-assisted module development | Planned v0.7 |
-| Personal Finance | OFX import, spending analysis, budgets | Planned v0.8 |
-| Stock Trader | Research + rule-constrained paper/live trading | Planned v0.9 |
+| Core | Routing, context, Obsidian writes | Shipped (`Sentinel Core v0.54.3`) |
+| Pathfinder 2e DM | NPC management, dialogue, session notes, harvest, rules RAG, ingest, Foundry, per-player memory | Shipped (`Pathfinder module v1.1.2`) |
+| Music Lesson Tracker | Practice logs, chord ideas, progress | Scaffold (`v0.1.0`, Phase 48); full features planned `v0.6.0` |
+| Coder Interface | AI-assisted module development | Planned `v0.7.0` |
+| Personal Finance | OFX import, spending analysis, budgets | Planned `v0.8.0` |
+| Stock Trader | Research + rule-constrained paper/live trading | Planned `v0.9.0` |
 | Media Discovery | ListenBrainz + Discogs wantlist integration | Future |
 
 ---
@@ -107,12 +107,12 @@ For the complete shipped capability list, see [docs/reference/features.md](docs/
 ./sentinel.sh [flags] <docker compose args>
 
 Flags:
-  --discord      Start Discord bot interface
-  --pf2e         Start Pathfinder 2e DM module (v1.1.2, shipped)
-  --music        Start Music Lesson Tracker module (v0.6, planned)
-  --finance      Start Personal Finance module (v0.8, planned)
-  --trader       Start Stock Trader module (v0.9, planned)
-  --coder        Start Coder Interface module (v0.7, planned)
+  --discord      Start Discord bot interface (`v0.2.1`)
+  --pf2e         Start Pathfinder 2e DM module (`v1.1.2`, shipped)
+  --music        Start Music Lesson Tracker module (`v0.1.0`, Phase 48 scaffold)
+  --finance      Start Personal Finance module (`v0.8.0`, planned)
+  --trader       Start Stock Trader module (`v0.9.0`, planned)
+  --coder        Start Coder Interface module (`v0.7.0`, planned)
 
 Examples:
   ./sentinel.sh up -d                          # Core only
@@ -144,7 +144,7 @@ Each module ships as a Docker Compose override file. To add a module:
 ./sentinel.sh --discord --pf2e up -d
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build your own module.
+See [docs/how-to/build-a-module.md](docs/how-to/build-a-module.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for how to build your own module.
 
 ---
 
@@ -192,8 +192,8 @@ sentinel-of-mnemosyne/
 │   └── compose.yml
 ├── interfaces/
 │   ├── discord/                # Discord bot (/sen command)
-│   └── messages/               # Apple Messages bridge (Mac-native component)
-├── modules/                    # Module containers (Pathfinder module currently v1.1.2)
+│   └── imessage/               # Apple Messages bridge (Mac-native component)
+├── modules/                    # Module containers (pathfinder v1.1.2, music v0.1.0)
 ├── skills/                     # Skill files for module dispatch
 ├── secrets/                    # Secret files (gitignored — one file per secret)
 ├── security/                   # Security tooling
@@ -213,21 +213,7 @@ sentinel-of-mnemosyne/
 
 ## Configuration Reference
 
-Non-secret configuration lives in `.env`. See `.env.example` for the full list with descriptions. Secret values live in `secrets/` — see [secrets/README.md](secrets/README.md).
-
-| Variable | Purpose |
-|---|---|
-| `LMSTUDIO_BASE_URL` | LM Studio server URL (e.g., `http://192.168.1.x:1234/v1`) |
-| `MODEL_NAME` | Model identifier for LiteLLM calls (e.g., `llama-3.2-8b-instruct`) |
-| `AI_PROVIDER` | Active AI backend: `lmstudio` (default), `claude`, `ollama`, `llamacpp` |
-| `AI_FALLBACK_PROVIDER` | Fallback on connectivity failure: `claude` or `none` (default) |
-| `ANTHROPIC_API_KEY` | In `secrets/anthropic_api_key` — required when provider is `claude` |
-| `CLAUDE_MODEL` | Claude model ID (default: `claude-haiku-4-5`) |
-| `OBSIDIAN_API_URL` | URL for the Obsidian Local REST API plugin |
-| `OBSIDIAN_API_KEY` | In `secrets/obsidian_api_key` — from Obsidian plugin settings |
-| `SENTINEL_API_KEY` | In `secrets/sentinel_api_key` — shared secret for interface auth |
-| `DISCORD_ALLOWED_CHANNELS` | Comma-separated channel IDs (empty = all channels) |
-| `LOG_LEVEL` | Logging verbosity: `DEBUG`, `INFO`, `WARNING`, `ERROR` |
+Non-secret configuration lives in `.env` (see `.env.example`), and secret values live in `secrets/` (see [secrets/README.md](secrets/README.md)). For the full table of environment variables and defaults across all services, see [docs/reference/configuration.md](docs/reference/configuration.md).
 
 ---
 
@@ -249,7 +235,7 @@ Start here: [Documentation hub](docs/index.md)
 
 ## Status
 
-This repo currently ships **Sentinel Core v0.51.1**, **Discord interface v0.2.1**, and **Pathfinder module v1.1.2**.
+This repo currently ships **Sentinel Core `v0.54.3`**, **Discord interface `v0.2.1`**, **Pathfinder module `v1.1.2`**, **Music module `v0.1.0`** (Phase 48 scaffold), and **Sentinel Shared `v0.1.0`**.
 
 Module versions are independent from Sentinel Core versions.
 
