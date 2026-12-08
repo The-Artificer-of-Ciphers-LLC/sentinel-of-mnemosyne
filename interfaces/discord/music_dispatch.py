@@ -9,6 +9,9 @@ import httpx
 from music_contract import (
     MusicModuleCall,
     healthz_call,
+    history_piece_call,
+    history_summary_call,
+    history_window_call,
     idea_capture_call,
     lesson_log_call,
     practice_log_call,
@@ -25,7 +28,10 @@ MUSIC_HELP = """\
 `:music lesson <topics comma-separated> [| key=value ...]`
   Options: `instructor=`, `instrument=`, `assignments=`, `pieces=`, `notes=`, `date=YYYY-MM-DD`
 `:music idea <title> [| key=value ...]`
-  Options: `key=`, `bpm=`, `time=`, `chords=`, `melody=`, `instrument=`, `pieces=`, `sessions=`, `notes=`"""
+  Options: `key=`, `bpm=`, `time=`, `chords=`, `melody=`, `instrument=`, `pieces=`, `sessions=`, `notes=`
+`:music history [piece | days=N | YYYY-MM-DD..YYYY-MM-DD]` — view piece or window practice history (default: last 7 days)
+`:music stats` — view overall practice stats and streak
+`:music streak` — view current and longest practice streaks"""
 
 _PRACTICE_USAGE = (
     "Usage: `:music practice <instrument> | <minutes> "
@@ -42,6 +48,7 @@ _IDEA_USAGE = (
     "[| key=... | bpm=... | time=4/4 | chords=a,b | melody=... | "
     "instrument=... | pieces=p1,p2 | sessions=s1,s2 | notes=...]`"
 )
+_HISTORY_USAGE = "Usage: `:music history [piece | days=N | YYYY-MM-DD..YYYY-MM-DD]`"
 
 
 def _split_csv(raw: str) -> list[str]:
@@ -249,6 +256,128 @@ def _build_idea_call(rest: str) -> tuple[MusicModuleCall | None, str | None]:
     )
 
 
+def _build_history_call(rest: str) -> tuple[MusicModuleCall | None, str | None]:
+    if not rest:
+        return history_window_call(days=7), None
+
+    if rest.lower().startswith("days="):
+        days_raw = rest[5:].strip()
+        days, err = _parse_positive_int(days_raw, "Days")
+        if err or days is None:
+            return None, f"{err}\n{_HISTORY_USAGE}"
+        return history_window_call(days=days), None
+
+    if ".." in rest:
+        start_raw, _, end_raw = rest.partition("..")
+        start_s = start_raw.strip()
+        end_s = end_raw.strip()
+        if ".." in end_s or not start_s or not end_s:
+            return None, _HISTORY_USAGE
+        err = _validate_iso_date(start_s)
+        if err:
+            return None, f"{err}\n{_HISTORY_USAGE}"
+        err = _validate_iso_date(end_s)
+        if err:
+            return None, f"{err}\n{_HISTORY_USAGE}"
+        if datetime.date.fromisoformat(start_s) > datetime.date.fromisoformat(end_s):
+            return None, f"Start date `{start_s}` must not be after end date `{end_s}`.\n{_HISTORY_USAGE}"
+        return history_window_call(start_date=start_s, end_date=end_s), None
+
+    return history_piece_call(piece=rest), None
+
+
+def _format_breakdown(label: str, counts: object) -> str | None:
+    if not isinstance(counts, dict) or not counts:
+        return None
+    items = sorted(counts.items(), key=lambda kv: (-int(kv[1]), str(kv[0])))
+    parts = [f"{name} ({minutes}m)" for name, minutes in items]
+    return f"{label}: {', '.join(parts)}"
+
+
+def _format_piece_history(data: dict) -> str:
+    slug = data.get("piece_slug", "?")
+    total_minutes = data.get("total_minutes", 0)
+    session_count = data.get("session_count", 0)
+    last_practiced = data.get("last_practiced") or "—"
+    lines = [
+        f"**Piece History: {slug}**",
+        f"Sessions: **{session_count}** | Total: **{total_minutes}m** | Last practiced: `{last_practiced}`",
+    ]
+    progression = data.get("bpm_progression") or []
+    if progression:
+        lines.append("**BPM Progression:**")
+        shown = progression[:10]
+        for entry in shown:
+            date_s = entry.get("date", "?")
+            bpm = entry.get("bpm")
+            target_bpm = entry.get("target_bpm")
+            if bpm is not None and target_bpm is not None:
+                lines.append(f"- `{date_s}`: {bpm} / {target_bpm} BPM")
+            elif bpm is not None:
+                lines.append(f"- `{date_s}`: {bpm} BPM")
+            elif target_bpm is not None:
+                lines.append(f"- `{date_s}`: target {target_bpm} BPM")
+            else:
+                lines.append(f"- `{date_s}`: (no BPM recorded)")
+        if len(progression) > len(shown):
+            lines.append(f"... and {len(progression) - len(shown)} more")
+    return "\n".join(lines)
+
+
+def _format_window_history(data: dict) -> str:
+    start_date = data.get("start_date", "?")
+    end_date = data.get("end_date", "?")
+    total_minutes = data.get("total_minutes", 0)
+    session_count = data.get("session_count", 0)
+    lines = [
+        f"**Practice History ({start_date} .. {end_date})**",
+        f"Sessions: **{session_count}** | Total: **{total_minutes}m**",
+    ]
+    by_instrument = _format_breakdown("By instrument", data.get("minutes_by_instrument"))
+    if by_instrument:
+        lines.append(by_instrument)
+    by_piece = _format_breakdown("By piece", data.get("minutes_by_piece"))
+    if by_piece:
+        lines.append(by_piece)
+
+    sessions = data.get("sessions") or []
+    if sessions:
+        lines.append("**Sessions:**")
+        shown = sessions[:10]
+        for session in shown:
+            date_s = session.get("date", "?")
+            instrument = session.get("instrument", "?")
+            minutes = session.get("duration_minutes", session.get("minutes", "?"))
+            focus = session.get("focus_area") or session.get("focus")
+            suffix = f" [{focus}]" if focus else ""
+            lines.append(f"- `{date_s}` — **{instrument}** ({minutes}m){suffix}")
+        if len(sessions) > len(shown):
+            lines.append(f"... and {len(sessions) - len(shown)} more")
+    elif session_count == 0:
+        lines.append("No practice sessions in this window.")
+    return "\n".join(lines)
+
+
+def _format_summary_history(data: dict, *, streak_focus: bool = False) -> str:
+    current_streak = data.get("current_streak_days", 0)
+    longest_streak = data.get("longest_streak_days", 0)
+    total_minutes = data.get("total_minutes", 0)
+    total_sessions = data.get("total_sessions", 0)
+    header = "**Music Practice Streak**" if streak_focus else "**Music Practice Stats**"
+    lines = [
+        header,
+        f"Current streak: **{current_streak}d** | Longest streak: **{longest_streak}d**",
+        f"Total: **{total_sessions}** sessions (**{total_minutes}m**)",
+    ]
+    by_instrument = _format_breakdown("By instrument", data.get("minutes_by_instrument"))
+    if by_instrument:
+        lines.append(by_instrument)
+    by_focus = _format_breakdown("By focus", data.get("minutes_by_focus"))
+    if by_focus:
+        lines.append(by_focus)
+    return "\n".join(lines)
+
+
 def _extract_http_detail(exc: httpx.HTTPStatusError) -> str:
     try:
         data = exc.response.json()
@@ -317,6 +446,12 @@ async def dispatch_music(
         call, err = _build_idea_call(rest)
         if err:
             return err
+    elif subcmd_l == "history":
+        call, err = _build_history_call(rest)
+        if err:
+            return err
+    elif subcmd_l in {"stats", "streak"}:
+        call = history_summary_call()
     else:
         return f"Unknown music subcommand `{subcmd_l}`. Try `:music help`."
 
@@ -356,6 +491,12 @@ async def dispatch_music(
         instructor = data.get("instructor", call.payload.get("instructor", "Self"))
         date_s = data.get("date", "?")
         return f"Logged lesson ({date_s}, {instructor}) → `{path}`"
+    if subcmd_l == "history":
+        if call.route.endswith("history/piece"):
+            return _format_piece_history(data)
+        return _format_window_history(data)
+    if subcmd_l in {"stats", "streak"}:
+        return _format_summary_history(data, streak_focus=(subcmd_l == "streak"))
     # idea
     path = data.get("path", "?")
     title = data.get("title", call.payload.get("title", "?"))
