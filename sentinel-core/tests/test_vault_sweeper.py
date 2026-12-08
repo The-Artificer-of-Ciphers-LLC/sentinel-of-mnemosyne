@@ -1915,3 +1915,139 @@ async def test_run_sweep_unsafe_skip_emits_warning_log(caplog):
         f"expected an aggregate skipped-move summary WARNING; got: "
         f"{[r.getMessage() for r in warnings]}"
     )
+
+
+# ---------------------------------------------------------------------------
+# fix/sweeper-dry-run-duplicate-preview
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_dry_run_previews_duplicates_among_misplaced_notes_without_vault_writes():
+    """Dry-run sweeps must still feed non-protected misplaced notes into
+    survivors so duplicate candidates among misplaced notes are previewed in
+    proposed_moves and duplicates_moved, with zero vault writes.
+    """
+    fake = FakeObsidian()
+    fake.dirs[""] = ["inbox/"]
+    fake.dirs["inbox"] = ["dup-short.md", "dup-longer.md"]
+    fake.store["inbox/dup-short.md"] = "Finished bass lesson 19."
+    fake.store["inbox/dup-longer.md"] = (
+        "Finished bass lesson 19 today and practiced scales for thirty minutes."
+    )
+
+    pre_paths = set(fake.store.keys())
+    pre_bodies = dict(fake.store)
+
+    async def _classifier(text):
+        return ClassificationResult(
+            topic="accomplishment",
+            confidence=0.95,
+            title_slug="bass-lesson-19",
+            reasoning="practice log",
+        )
+
+    async def _emb(texts):
+        return [[1.0, 0.0, 0.0]] * len(texts)
+
+    report = await run_sweep(
+        fake, _classifier, _emb, force_reclassify=True, dry_run=True
+    )
+
+    assert set(fake.store.keys()) == pre_paths
+    for p in pre_paths:
+        assert fake.store[p] == pre_bodies[p]
+
+    assert report.topic_moves == 2
+    assert report.duplicates_moved == 1
+
+    topic_srcs = {
+        m["src"] for m in report.proposed_moves if m.get("kind") == "topic"
+    }
+    assert topic_srcs == {"inbox/dup-short.md", "inbox/dup-longer.md"}
+
+    trash_moves = [
+        m for m in report.proposed_moves if m.get("kind") == "trash"
+    ]
+    assert len(trash_moves) == 1
+    assert trash_moves[0]["src"] == "inbox/dup-short.md"
+    assert "inbox/dup-longer.md" in trash_moves[0].get("reason", "")
+
+
+@pytest.mark.asyncio
+async def test_dry_run_protected_misplaced_note_excluded_from_duplicate_survivors():
+    """A protected misplaced note must be refused and excluded from survivors
+    so it is never paired as a duplicate keeper or duplicate trash candidate.
+    """
+    fake = FakeObsidian()
+    fake.dirs[""] = ["sentinel/", "inbox/"]
+    fake.dirs["sentinel"] = ["boot.md"]
+    fake.dirs["inbox"] = ["copy.md"]
+    fake.store["sentinel/boot.md"] = (
+        "Longer protected boot note that must never participate in dedup."
+    )
+    fake.store["inbox/copy.md"] = "Shorter inbox note."
+
+    async def _classifier(text):
+        return ClassificationResult(
+            topic="observation",
+            confidence=0.9,
+            title_slug="note",
+            reasoning="r",
+        )
+
+    emb_calls: list[int] = []
+
+    async def _emb(texts):
+        emb_calls.append(len(texts))
+        return [[1.0, 0.0, 0.0]] * len(texts)
+
+    report = await run_sweep(
+        fake, _classifier, _emb, force_reclassify=True, dry_run=True
+    )
+
+    assert emb_calls == [1], (
+        f"protected misplaced note should be excluded from survivors; got emb_calls={emb_calls}"
+    )
+    assert report.protected_refused == 1
+    assert report.topic_moves == 1
+    assert report.duplicates_moved == 0
+    assert not any(
+        m.get("kind") == "trash" for m in report.proposed_moves
+    )
+
+
+@pytest.mark.asyncio
+async def test_dry_run_records_error_when_embedder_fails_during_duplicate_preview():
+    """When dry_run has >=2 survivors and the embedder raises, report.errors
+    must record an explicit diagnostic so the dry-run report does not silently
+    claim 0 duplicates without warning.
+    """
+    fake = FakeObsidian()
+    fake.dirs[""] = ["inbox/"]
+    fake.dirs["inbox"] = ["a.md", "b.md"]
+    fake.store["inbox/a.md"] = "First note body."
+    fake.store["inbox/b.md"] = "Second note body."
+
+    async def _classifier(text):
+        return ClassificationResult(
+            topic="observation",
+            confidence=0.9,
+            title_slug="note",
+            reasoning="r",
+        )
+
+    async def _failing_emb(texts):
+        raise RuntimeError("embedding service 503")
+
+    report = await run_sweep(
+        fake, _classifier, _failing_emb, force_reclassify=True, dry_run=True
+    )
+
+    assert report.topic_moves == 2
+    assert report.duplicates_moved == 0
+    assert any(
+        "duplicate detection could not be previewed" in e
+        and "embedding service 503" in e
+        for e in report.errors
+    ), f"expected dry-run embedding diagnostic in report.errors; got {report.errors}"

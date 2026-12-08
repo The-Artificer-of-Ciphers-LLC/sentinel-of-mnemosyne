@@ -656,18 +656,19 @@ async def run_sweep(
                             refused["protected"] = True
                             report.refused_moves.append(refused)
                             report.protected_refused += 1
-                        else:
-                            report.proposed_moves.append(topic_plan.asdict())
-                            # 260427-cza: parity with the live `else` branch below
-                            # which increments topic_moves. Without this, dry-run
-                            # reports `topic_moves: 0` while listing N proposals.
-                            report.topic_moves += 1
-                        # Don't add to survivors in dry-run — we're not writing
-                        # frontmatter or computing embeddings. Just report.
-                        report.files_processed += 1
-                        if status_callback:
-                            status_callback(report)
-                        continue
+                            report.files_processed += 1
+                            if status_callback:
+                                status_callback(report)
+                            continue
+                        report.proposed_moves.append(topic_plan.asdict())
+                        # 260427-cza: parity with the live `else` branch below
+                        # which increments topic_moves. Without this, dry-run
+                        # reports `topic_moves: 0` while listing N proposals.
+                        report.topic_moves += 1
+                        # Fall through to add this note to `survivors` (with its
+                        # original vault `path`, without mutating the vault) so
+                        # step 2/4 can preview duplicate candidates among
+                        # misplaced notes as well.
                     else:
                         # MANDATORY per-move safety check (re-evaluated before each relocate)
                         if not await _is_safe():
@@ -762,6 +763,10 @@ async def run_sweep(
                     "safe-to-mutate probe governs whether moves proceed",
                     exc,
                 )
+                if dry_run and len(survivors) >= 2:
+                    report.errors.append(
+                        f"dry-run: embedding endpoint failed; duplicate detection could not be previewed ({exc})"
+                    )
                 embeddings = None
 
         # 3. Write classification + (optional) embedding back to each note.
