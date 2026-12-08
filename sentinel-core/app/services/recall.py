@@ -16,7 +16,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Awaitable, Callable, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Awaitable, Callable, Protocol, runtime_checkable
 
 import numpy as np
 
@@ -256,7 +256,7 @@ class RecallConfig:
     relevance_threshold: float = -200.0
     """BM25 score floor; results below this are excluded from warm tier."""
 
-    exclude_prefixes: tuple[str, ...] = ("ops/", "_trash/", "self/", "inbox/", "sentinel/")
+    exclude_prefixes: tuple[str, ...] = ("ops/", "_trash/", "self/", "inbox/", "sentinel/", "music/")
     """Warm-tier namespace exclusion list. Passed directly to ``str.startswith``.
 
     ``inbox/`` is included here (document-and-accept, D-06, Pitfall 1): low-confidence
@@ -270,6 +270,10 @@ class RecallConfig:
     the top warm hit for essentially every query -- surfacing it again as a "Relevant
     vault note" both duplicates it into the prompt and burns one of only
     ``warm_top_n=3`` result slots on content that carries no query-specific signal.
+
+    ``music/`` is included by default (RCL-01, music-v0.3.0): music notes stay out
+    of warm Recall unless ``Settings.music_ambient_recall_enabled`` is ``True``, in
+    which case ``RecallConfig.from_settings(settings)`` omits ``"music/"``.
     """
 
     sessions_ratio: float = 0.15
@@ -326,6 +330,21 @@ class RecallConfig:
     index_ttl_seconds: float = 60.0
     """TTL for the in-memory index cache (seconds). After expiry, SemanticRecall
     reloads the index via vault.read_note() on the next search call."""
+
+    @classmethod
+    def from_settings(cls, settings: Any) -> "RecallConfig":
+        """Construct RecallConfig from application Settings (RCL-01).
+
+        When ``settings.music_ambient_recall_enabled`` is ``True``, ``"music/"``
+        is omitted from ``exclude_prefixes`` so embedded ``music/`` notes
+        participate in warm Recall. When ``False`` (default), ``"music/"``
+        remains excluded alongside all other default prefixes.
+        """
+        defaults = cls()
+        if getattr(settings, "music_ambient_recall_enabled", False):
+            excludes = tuple(p for p in defaults.exclude_prefixes if p != "music/")
+            return cls(exclude_prefixes=excludes)
+        return defaults
 
 
 __all__ = [
