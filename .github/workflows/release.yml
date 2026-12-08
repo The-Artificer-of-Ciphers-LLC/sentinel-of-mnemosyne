@@ -116,7 +116,7 @@ jobs:
       - name: Run component tests
         working-directory: ${{ steps.resolve.outputs.path }}
         run: |
-          uv sync --locked
+          uv sync --frozen
           uv run pytest tests/ --tb=short
 
   build:

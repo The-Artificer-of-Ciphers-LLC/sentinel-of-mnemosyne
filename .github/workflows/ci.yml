@@ -101,7 +101,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: ${{ matrix.path }}
-        run: uv sync --locked
+        run: uv sync --frozen
 
       - name: Run tests
         working-directory: ${{ matrix.path }}
