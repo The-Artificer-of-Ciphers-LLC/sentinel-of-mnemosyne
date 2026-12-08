@@ -3,7 +3,20 @@
 from __future__ import annotations
 
 from pathfinder_command_catalog import FOUNDRY_IMPORT_MESSAGES_USAGE
-from pathfinder_types import PathfinderCommand, PathfinderRequest, PathfinderResponse
+from pathfinder_foundry_contract import import_messages_call
+from pathfinder_types import (
+    PathfinderCommand,
+    PathfinderModuleCall,
+    PathfinderRequest,
+    PathfinderResponse,
+)
+
+
+async def _post_foundry_call(request: PathfinderRequest, call: PathfinderModuleCall):
+    """Post one route-shaped foundry module call through the injected client."""
+    return await request.sentinel_client.post_to_module(
+        call.route, call.payload, request.http_client
+    )
 
 
 class FoundryImportMessagesCommand(PathfinderCommand):
@@ -63,13 +76,13 @@ class FoundryImportMessagesCommand(PathfinderCommand):
                 content=FOUNDRY_IMPORT_MESSAGES_USAGE,
             )
 
-        payload = {
-            "inbox_dir": inbox_dir,
-            "dry_run": dry_run,
-            "limit": limit_val,
-        }
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/foundry/messages/import", payload, request.http_client
+        result = await _post_foundry_call(
+            request,
+            import_messages_call(
+                inbox_dir=inbox_dir,
+                dry_run=dry_run,
+                limit=limit_val,
+            ),
         )
 
         if not isinstance(result, dict):

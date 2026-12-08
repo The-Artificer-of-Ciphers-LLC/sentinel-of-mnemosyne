@@ -7,11 +7,20 @@ one response type.  HTTP plumbing stays in the bridge.
 from __future__ import annotations
 
 from pathfinder_command_catalog import HARVEST_USAGE
+from pathfinder_harvest_contract import harvest_call
 from pathfinder_types import (
     PathfinderCommand,
+    PathfinderModuleCall,
     PathfinderRequest,
     PathfinderResponse,
 )
+
+
+async def _post_harvest_call(request: PathfinderRequest, call: PathfinderModuleCall):
+    """Post one route-shaped harvest module call through the injected client."""
+    return await request.sentinel_client.post_to_module(
+        call.route, call.payload, request.http_client
+    )
 
 
 class HarvestCommand(PathfinderCommand):
@@ -32,10 +41,9 @@ class HarvestCommand(PathfinderCommand):
         names = [n.strip() for n in raw.split(",") if n.strip()]
         if not names:
             return PathfinderResponse(kind="text", content=HARVEST_USAGE)
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/harvest",
-            {"names": names, "user_id": request.user_id},
-            request.http_client,
+        result = await _post_harvest_call(
+            request,
+            harvest_call(names=names, user_id=request.user_id),
         )
         return PathfinderResponse(
             kind="embed",

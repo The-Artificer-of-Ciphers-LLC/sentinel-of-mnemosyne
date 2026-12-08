@@ -12,11 +12,28 @@ import json
 
 import discord
 
+from pathfinder_npc_contract import (
+    export_foundry_call,
+    import_call,
+    pdf_call,
+    say_call,
+    stat_call,
+    token_call,
+    token_image_call,
+)
 from pathfinder_types import (
     PathfinderCommand,
+    PathfinderModuleCall,
     PathfinderRequest,
     PathfinderResponse,
 )
+
+
+async def _post_npc_call(request: PathfinderRequest, call: PathfinderModuleCall):
+    """Post one route-shaped NPC module call through the injected client."""
+    return await request.sentinel_client.post_to_module(
+        call.route, call.payload, request.http_client
+    )
 
 
 class NpcImportCommand(PathfinderCommand):
@@ -35,10 +52,9 @@ class NpcImportCommand(PathfinderCommand):
         fetch_resp = await request.http_client.get(str(attachment.url), timeout=10.0)
         fetch_resp.raise_for_status()
         actors_json = fetch_resp.text
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/npc/import",
-            {"actors_json": actors_json, "user_id": request.user_id},
-            request.http_client,
+        result = await _post_npc_call(
+            request,
+            import_call(actors_json=actors_json, user_id=request.user_id),
         )
         imported = result.get("imported_count", 0)
         skipped = result.get("skipped", [])
@@ -55,9 +71,7 @@ class NpcExportCommand(PathfinderCommand):
         npc_name = request.rest.strip()
         if not npc_name:
             return PathfinderResponse(kind="text", content="Usage: `:pf npc export <name>`")
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/npc/export-foundry", {"name": npc_name}, request.http_client
-        )
+        result = await _post_npc_call(request, export_foundry_call(name=npc_name))
         json_bytes = json.dumps(result["actor"], indent=2).encode("utf-8")
         return PathfinderResponse(
             kind="file",
@@ -74,9 +88,7 @@ class NpcTokenCommand(PathfinderCommand):
         npc_name = request.rest.strip()
         if not npc_name:
             return PathfinderResponse(kind="text", content="Usage: `:pf npc token <name>`")
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/npc/token", {"name": npc_name}, request.http_client
-        )
+        result = await _post_npc_call(request, token_call(name=npc_name))
         return PathfinderResponse(
             kind="text", content=result.get("prompt", "No prompt generated.")
         )
@@ -109,10 +121,9 @@ class NpcTokenImageCommand(PathfinderCommand):
         fetch_resp.raise_for_status()
         image_bytes = fetch_resp.content
         image_b64 = base64.b64encode(image_bytes).decode("ascii")
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/npc/token-image",
-            {"name": npc_name, "image_b64": image_b64},
-            request.http_client,
+        result = await _post_npc_call(
+            request,
+            token_image_call(name=npc_name, image_b64=image_b64),
         )
         return PathfinderResponse(
             kind="text",
@@ -131,9 +142,7 @@ class NpcStatCommand(PathfinderCommand):
         npc_name = request.rest.strip()
         if not npc_name:
             return PathfinderResponse(kind="text", content="Usage: `:pf npc stat <name>`")
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/npc/stat", {"name": npc_name}, request.http_client
-        )
+        result = await _post_npc_call(request, stat_call(name=npc_name))
         return PathfinderResponse(
             kind="embed",
             embed_data=result,
@@ -149,9 +158,7 @@ class NpcPdfCommand(PathfinderCommand):
         npc_name = request.rest.strip()
         if not npc_name:
             return PathfinderResponse(kind="text", content="Usage: `:pf npc pdf <name>`")
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/npc/pdf", {"name": npc_name}, request.http_client
-        )
+        result = await _post_npc_call(request, pdf_call(name=npc_name))
         pdf_bytes = base64.b64decode(result["data_b64"])
         return PathfinderResponse(
             kind="file",
@@ -192,14 +199,14 @@ class NpcSayCommand(PathfinderCommand):
             except Exception:
                 history = []
 
-        payload = {
-            "names": names,
-            "party_line": party_line.strip(),
-            "user_id": request.user_id,
-            "history": history,
-        }
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/npc/say", payload, request.http_client
+        result = await _post_npc_call(
+            request,
+            say_call(
+                names=names,
+                party_line=party_line.strip(),
+                user_id=request.user_id,
+                history=history,
+            ),
         )
 
         # render_say_response is injected via request.builders (set by bridge)

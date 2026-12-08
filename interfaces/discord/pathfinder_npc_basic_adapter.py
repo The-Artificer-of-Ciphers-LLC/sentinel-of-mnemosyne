@@ -9,11 +9,20 @@ signals dispatch to try npc_rich next.
 """
 from __future__ import annotations
 
+from pathfinder_npc_contract import create_call, relate_call, show_call, update_call
 from pathfinder_types import (
     PathfinderCommand,
+    PathfinderModuleCall,
     PathfinderRequest,
     PathfinderResponse,
 )
+
+
+async def _post_npc_call(request: PathfinderRequest, call: PathfinderModuleCall):
+    """Post one route-shaped NPC module call through the injected client."""
+    return await request.sentinel_client.post_to_module(
+        call.route, call.payload, request.http_client
+    )
 
 
 class NpcCreateCommand(PathfinderCommand):
@@ -25,13 +34,13 @@ class NpcCreateCommand(PathfinderCommand):
             return PathfinderResponse(
                 kind="text", content="Usage: `:pf npc create <name> | <description>`"
             )
-        payload = {
-            "name": name.strip(),
-            "description": description.strip(),
-            "user_id": request.user_id,
-        }
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/npc/create", payload, request.http_client
+        result = await _post_npc_call(
+            request,
+            create_call(
+                name=name.strip(),
+                description=description.strip(),
+                user_id=request.user_id,
+            ),
         )
         return PathfinderResponse(
             kind="text",
@@ -52,13 +61,13 @@ class NpcUpdateCommand(PathfinderCommand):
             return PathfinderResponse(
                 kind="text", content="Usage: `:pf npc update <name> | <correction>`"
             )
-        payload = {
-            "name": name.strip(),
-            "correction": correction.strip(),
-            "user_id": request.user_id,
-        }
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/npc/update", payload, request.http_client
+        result = await _post_npc_call(
+            request,
+            update_call(
+                name=name.strip(),
+                correction=correction.strip(),
+                user_id=request.user_id,
+            ),
         )
         return PathfinderResponse(
             kind="text",
@@ -73,8 +82,9 @@ class NpcShowCommand(PathfinderCommand):
         npc_name = request.rest.strip()
         if not npc_name:
             return PathfinderResponse(kind="text", content="Usage: `:pf npc show <name>`")
-        result = await request.sentinel_client.post_to_module(
-            "modules/pathfinder/npc/show", {"name": npc_name, "user_id": request.user_id}, request.http_client
+        result = await _post_npc_call(
+            request,
+            show_call(name=npc_name, user_id=request.user_id),
         )
         lines = [
             f"**{result.get('name', npc_name)}** "
@@ -116,10 +126,9 @@ class NpcRelateCommand(PathfinderCommand):
                 kind="text",
                 content=f"`{relation}` is not a valid relation type.\nValid options: {', '.join(sorted(valid))}",
             )
-        await request.sentinel_client.post_to_module(
-            "modules/pathfinder/npc/relate",
-            {"name": npc_name, "relation": relation, "target": target},
-            request.http_client,
+        await _post_npc_call(
+            request,
+            relate_call(name=npc_name, relation=relation, target=target),
         )
         return PathfinderResponse(
             kind="text",
