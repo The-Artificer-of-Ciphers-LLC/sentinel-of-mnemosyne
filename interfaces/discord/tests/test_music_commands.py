@@ -157,6 +157,78 @@ def test_history_summary_call_contract():
     assert call.payload == {}
 
 
+def test_routine_build_call_contract_minimal_and_full():
+    minimal = music_contract.routine_build_call(instrument="guitar")
+    assert minimal.route == "modules/music/routine/build"
+    assert minimal.method == "POST"
+    assert minimal.payload == {
+        "instrument": "guitar",
+        "duration_minutes": 30,
+        "skill_level": "intermediate",
+        "focus_areas": [],
+        "piece_slugs": [],
+        "production_track": None,
+        "save": True,
+    }
+
+    full = music_contract.routine_build_call(
+        instrument="piano",
+        duration_minutes=45,
+        skill_level="advanced",
+        focus_areas=["voicings", "dynamics"],
+        piece_slugs=["clair-de-lune"],
+        production_track="winter-ep",
+        save=False,
+    )
+    assert full.route == "modules/music/routine/build"
+    assert full.method == "POST"
+    assert full.payload == {
+        "instrument": "piano",
+        "duration_minutes": 45,
+        "skill_level": "advanced",
+        "focus_areas": ["voicings", "dynamics"],
+        "piece_slugs": ["clair-de-lune"],
+        "production_track": "winter-ep",
+        "save": False,
+    }
+
+
+def test_routine_list_call_contract():
+    call = music_contract.routine_list_call()
+    assert call.route == "modules/music/routine/list"
+    assert call.method == "GET"
+    assert call.payload == {}
+
+
+def test_routine_feedback_call_contract_minimal_and_full():
+    minimal = music_contract.routine_feedback_call(
+        routine_slug="2026-12-08-guitar",
+        notes="Solid warmup",
+    )
+    assert minimal.route == "modules/music/routine/feedback"
+    assert minimal.method == "POST"
+    assert minimal.payload == {
+        "routine_slug": "2026-12-08-guitar",
+        "notes": "Solid warmup",
+        "completed": True,
+    }
+
+    full = music_contract.routine_feedback_call(
+        routine_slug="2026-12-08-guitar",
+        notes="Ran out of time on last block",
+        rating=4,
+        completed=False,
+    )
+    assert full.route == "modules/music/routine/feedback"
+    assert full.method == "POST"
+    assert full.payload == {
+        "routine_slug": "2026-12-08-guitar",
+        "notes": "Ran out of time on last block",
+        "completed": False,
+        "rating": 4,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Helper fixtures
 # ---------------------------------------------------------------------------
@@ -647,6 +719,270 @@ async def test_dispatch_music_stats_and_streak(subcmd: str, expected_header: str
     assert "**480m**" in res
     assert "piano (300m)" in res
     assert "dynamics (200m)" in res
+
+
+# ---------------------------------------------------------------------------
+# Routine build / list / feedback dispatch & validation tests
+# ---------------------------------------------------------------------------
+
+
+async def test_dispatch_music_routine_build_minimal():
+    sentinel_client = _make_sentinel_client(
+        {
+            "routine": {
+                "slug": "2026-12-08-guitar-30m",
+                "title": "Guitar 30m Routine",
+                "instrument": "guitar",
+                "duration_minutes": 30,
+                "skill_level": "intermediate",
+                "blocks": [
+                    {"name": "Warmup", "duration_minutes": 10, "description": "Chromatic spider"},
+                    {"name": "Technique", "duration_minutes": 20, "description": "Major scales"},
+                ],
+            },
+            "saved_path": "music/routines/2026-12-08-guitar-30m.md",
+        }
+    )
+    http_client = _make_http_client()
+    res = await music_dispatch.dispatch_music(
+        args="routine guitar",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_client.post_to_module.assert_awaited_once_with(
+        "modules/music/routine/build",
+        {
+            "instrument": "guitar",
+            "duration_minutes": 30,
+            "skill_level": "intermediate",
+            "focus_areas": [],
+            "piece_slugs": [],
+            "production_track": None,
+            "save": True,
+        },
+        http_client,
+    )
+    assert "Guitar 30m Routine" in res
+    assert "**Warmup** (10m) — Chromatic spider" in res
+    assert "`2026-12-08-guitar-30m`" in res
+    assert "music/routines/2026-12-08-guitar-30m.md" in res
+
+
+async def test_dispatch_music_routine_build_space_and_pipe_options():
+    sentinel_client = _make_sentinel_client(
+        {
+            "routine": {
+                "title": "Guitar 45m Advanced",
+                "instrument": "guitar",
+                "duration_minutes": 45,
+                "skill_level": "advanced",
+            },
+            "saved_path": None,
+        }
+    )
+    http_client = _make_http_client()
+    res = await music_dispatch.dispatch_music(
+        args="routine guitar minutes=45 level=advanced focus=scales,arpeggios pieces=autumn-leaves track=ep-1 save=false",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    route, payload, _ = sentinel_client.post_to_module.call_args.args
+    assert route == "modules/music/routine/build"
+    assert payload == {
+        "instrument": "guitar",
+        "duration_minutes": 45,
+        "skill_level": "advanced",
+        "focus_areas": ["scales", "arpeggios"],
+        "piece_slugs": ["autumn-leaves"],
+        "production_track": "ep-1",
+        "save": False,
+    }
+    assert "Guitar 45m Advanced" in res
+    assert "Saved →" not in res
+
+    sentinel_client.post_to_module.reset_mock()
+    await music_dispatch.dispatch_music(
+        args="routine piano | minutes=60 | level=beginner | focus=dynamics | save=true",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    _, pipe_payload, _ = sentinel_client.post_to_module.call_args.args
+    assert pipe_payload == {
+        "instrument": "piano",
+        "duration_minutes": 60,
+        "skill_level": "beginner",
+        "focus_areas": ["dynamics"],
+        "piece_slugs": [],
+        "production_track": None,
+        "save": True,
+    }
+
+
+@pytest.mark.parametrize(
+    "args,expected_substr",
+    [
+        ("routine", "Usage:"),
+        ("routine minutes=30", "Usage:"),
+        ("routine guitar minutes=0", "greater than 0"),
+        ("routine guitar minutes=abc", "positive integer"),
+        ("routine guitar level=", "Level must not be empty"),
+        ("routine guitar bogus=1", "Unknown routine option"),
+        ("routine guitar save=maybe", "must be `true` or `false`"),
+        ("routine guitar minutes=30 badopt", "expected `key=value`"),
+    ],
+)
+async def test_dispatch_music_routine_validation_errors(args: str, expected_substr: str):
+    sentinel_client = _make_sentinel_client()
+    http_client = _make_http_client()
+    res = await music_dispatch.dispatch_music(
+        args=args,
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    assert expected_substr in res
+    sentinel_client.post_to_module.assert_not_called()
+
+
+async def test_dispatch_music_routines_list():
+    sentinel_client = _make_sentinel_client()
+    http_client = _make_http_client(
+        {
+            "routines": [
+                {
+                    "slug": "2026-12-08-guitar",
+                    "title": "Guitar Daily",
+                    "instrument": "guitar",
+                    "duration_minutes": 30,
+                    "skill_level": "intermediate",
+                },
+                {
+                    "slug": "2026-12-07-piano",
+                    "title": "Piano Voicings",
+                    "instrument": "piano",
+                    "duration_minutes": 45,
+                    "skill_level": "advanced",
+                },
+            ]
+        }
+    )
+    res = await music_dispatch.dispatch_music(
+        args="routines",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000/",
+        api_key="my-key",
+    )
+    http_client.get.assert_awaited_once_with(
+        "http://core:8000/modules/music/routine/list",
+        headers={"X-Sentinel-Key": "my-key"},
+        timeout=15.0,
+    )
+    sentinel_client.post_to_module.assert_not_called()
+    assert "Saved Practice Routines (2)" in res
+    assert "`2026-12-08-guitar` — **Guitar Daily** (guitar, 30m, intermediate)" in res
+    assert "`2026-12-07-piano` — **Piano Voicings** (piano, 45m, advanced)" in res
+
+
+async def test_dispatch_music_routines_empty():
+    sentinel_client = _make_sentinel_client()
+    http_client = _make_http_client({"routines": []})
+    res = await music_dispatch.dispatch_music(
+        args="routines",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="my-key",
+    )
+    assert res == "No saved practice routines found."
+
+
+async def test_dispatch_music_routine_feedback_minimal_and_full():
+    sentinel_client = _make_sentinel_client(
+        {
+            "routine_slug": "2026-12-08-guitar",
+            "path": "music/routines/2026-12-08-guitar.md",
+            "recorded": True,
+        }
+    )
+    http_client = _make_http_client()
+    res = await music_dispatch.dispatch_music(
+        args="routine feedback 2026-12-08-guitar Great warmup, tempo felt steady",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_client.post_to_module.assert_awaited_once_with(
+        "modules/music/routine/feedback",
+        {
+            "routine_slug": "2026-12-08-guitar",
+            "notes": "Great warmup, tempo felt steady",
+            "completed": True,
+        },
+        http_client,
+    )
+    assert "`2026-12-08-guitar`" in res
+    assert "music/routines/2026-12-08-guitar.md" in res
+
+    sentinel_client.post_to_module.reset_mock()
+    res_full = await music_dispatch.dispatch_music(
+        args="routine feedback 2026-12-08-guitar Needed more time | rating=4 | completed=false",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    route, payload, _ = sentinel_client.post_to_module.call_args.args
+    assert route == "modules/music/routine/feedback"
+    assert payload == {
+        "routine_slug": "2026-12-08-guitar",
+        "notes": "Needed more time",
+        "completed": False,
+        "rating": 4,
+    }
+    assert "(rating: 4/5)" in res_full
+
+
+@pytest.mark.parametrize(
+    "args,expected_substr",
+    [
+        ("routine feedback", "Usage:"),
+        ("routine feedback 2026-12-08-guitar", "Usage:"),
+        ("routine feedback 2026-12-08-guitar good | rating=6", "between 1 and 5"),
+        ("routine feedback 2026-12-08-guitar good | rating=abc", "between 1 and 5"),
+        ("routine feedback 2026-12-08-guitar good | completed=maybe", "must be `true` or `false`"),
+        ("routine feedback 2026-12-08-guitar good | bogus=1", "Unknown routine feedback option"),
+    ],
+)
+async def test_dispatch_music_routine_feedback_validation_errors(args: str, expected_substr: str):
+    sentinel_client = _make_sentinel_client()
+    http_client = _make_http_client()
+    res = await music_dispatch.dispatch_music(
+        args=args,
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    assert expected_substr in res
+    sentinel_client.post_to_module.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
