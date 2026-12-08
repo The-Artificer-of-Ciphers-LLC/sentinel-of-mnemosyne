@@ -78,13 +78,23 @@ async def start_sweep(
                     dry_run=True,
                     source_folder=source_folder,
                 )
+                dedup_failed = any(
+                    "duplicate detection could not be previewed" in e
+                    or "embedding endpoint failed" in e
+                    for e in report.errors
+                )
+                dup_line = f"- Duplicates→trash proposed: {report.duplicates_moved}"
+                if dedup_failed:
+                    dup_line += (
+                        " (WARNING: duplicate detection skipped — embeddings unavailable)"
+                    )
                 lines = [
                     f"# Dry-run sweep report — {sweep_id}",
                     "",
                     f"- Files scanned: {report.files_processed}/{report.files_total}",
                     f"- Topic relocations proposed: {report.topic_moves}",
                     f"- Noise→trash proposed: {report.noise_moved}",
-                    f"- Duplicates→trash proposed: {report.duplicates_moved}",
+                    dup_line,
                     f"- Refused (protected namespace): {report.protected_refused}",
                     f"- Errors: {len(report.errors)}",
                     "",
