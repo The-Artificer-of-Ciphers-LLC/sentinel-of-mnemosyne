@@ -9,6 +9,11 @@ Tag format: `discord-v<version>`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
+### Added
+- `:pf foundry search <query> [--limit N]` and `:pf foundry summarize <query|date-range>` command contracts and adapter wiring (`pathfinder_foundry_contract.py`, `pathfinder_foundry_adapter.py`).
+
 ## [0.4.0] - 2026-12-08
 
 ### Added

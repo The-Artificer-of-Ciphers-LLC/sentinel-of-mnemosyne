@@ -9,6 +9,15 @@ Tag format: `music-v<version>`.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+### Added
+- `LBZ-01..03` ListenBrainz fail-soft integration (`app/integrations/listenbrainz.py`, `GET /discovery/listenbrainz`).
+- `DSC-01..03` Discogs fail-soft wantlist & release similarity integration (`app/integrations/discogs.py`, `GET /discovery/discogs`).
+- `AUDIO-01..04` deterministic metronome beat-grid/tap-tempo (`app/audio/metronome.py`) and pitch-to-MIDI/cents tuner (`app/audio/tuner.py`).
+- `DAW-01..02` deterministic DAW project metadata parser (`app/daw/parser.py`, Ableton `.als` / Logic / JSON).
+- `GAME-01..02` streak, total-hours, instrument-diversity, and milestone badge evaluator (`app/gamification/badges.py`).
+
 ## [0.3.0] - 2026-12-08
 
 ### Added

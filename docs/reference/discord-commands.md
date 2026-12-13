@@ -379,7 +379,11 @@ Close the current session and trigger recap generation.
 
 ### `:pf foundry`
 
-Foundry VTT bridge commands. One verb shipped.
+Foundry VTT bridge commands (`import-messages`, `search`, `summarize`).
+
+#### `:pf foundry search <query> [--limit N]` / `:pf foundry summarize <query|date-range>`
+
+Search or summarize imported Foundry chat logs under `mnemosyne/pf2e/sessions/foundry-chat/` (`POST /foundry/search`, `POST /foundry/summarize`).
 
 #### `:pf foundry import-messages <inbox_dir> [--dry-run|--live] [--limit N]` (admin only)
 

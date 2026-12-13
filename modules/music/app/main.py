@@ -145,7 +145,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 app = FastAPI(
     title="Music Module",
-    version="0.3.0",
+    version="0.4.0",
     description="Music Lesson Tracker module for Sentinel of Mnemosyne",
     lifespan=lifespan,
 )

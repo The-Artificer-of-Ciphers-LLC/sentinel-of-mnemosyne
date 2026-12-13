@@ -9,6 +9,15 @@ Tag format: `core-v<version>` (legacy tags `v<version>` prior to component-scope
 
 ## [Unreleased]
 
+## [0.56.1] - 2026-12-13
+
+### Added
+- Opt-in Docker Obsidian container profile (`services/obsidian/compose.yml`, `./sentinel.sh --obsidian`, `--obsidian-proxy`, and `docs/deploy/docker-compose.obsidian-volumes.yml`) for running `lscr.io/linuxserver/obsidian` with external bind mounts or Docker named/NFS volumes.
+- Diátaxis installation walkthrough (`docs/tutorial/full-install-walkthrough.md`), Docker Obsidian How-To (`docs/how-to/run-obsidian-in-docker.md`), and aligned `docs/deploy/` templates.
+
+### Changed
+- Updated `anthropic` dependency to `2.17.0` and GitHub Actions (`setup-buildx-action` v4, `build-push-action` v7, `setup-uv` v7).
+
 ## [0.56.0] - 2026-12-08
 
 ### Added
