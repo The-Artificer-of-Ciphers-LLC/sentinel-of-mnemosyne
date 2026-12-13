@@ -12,7 +12,7 @@ For a step-by-step learning walkthrough with expected outputs, see [Full Install
 
 - Docker Desktop (macOS) or Docker Engine with Docker Compose v2.20+ (Linux)
 - An AI backend: LM Studio (default, port `1234`), `mlx-serve` (port `11234`), `llama.cpp` (port `8080`), Claude API, or Ollama (port `11434`)
-- Obsidian with the Local REST API community plugin enabled in HTTP mode on port `27123`
+- Obsidian with the Local REST API community plugin enabled in HTTP mode on port `27123` (for headless Linux/server deployments, see [How to run Obsidian in Docker](run-obsidian-in-docker.md))
 - A Discord bot token (with Message Content Intent enabled)
 
 ---

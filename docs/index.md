@@ -23,6 +23,7 @@ Goal-oriented recipes that assume you know the basics and need to accomplish a s
 | Doc | Purpose |
 |---|---|
 | [How to install and run Sentinel](how-to/install.md) | Deploy the stack with Docker Compose |
+| [How to run Obsidian in Docker](how-to/run-obsidian-in-docker.md) | Run headless Obsidian in Docker with host bind mounts or named/NFS volumes |
 | [How to configure AI providers and models](how-to/configure-ai-providers-and-models.md) | Switch between LM Studio, mlx-serve, llama.cpp, Claude, and Ollama, and tune `ActiveModel` |
 | [How to run the second-brain pipeline](how-to/run-the-second-brain-pipeline.md) | Capture notes, triage `inbox/`, run the 6 Rs pipeline, and check graph health |
 | [How to onboard a Pathfinder player](how-to/onboard-a-player.md) | Add a new player to the Pathfinder 2e module |

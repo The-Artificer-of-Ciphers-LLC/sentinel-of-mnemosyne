@@ -8,6 +8,7 @@ include:
   - path: security/pentest-agent/compose.yml
   - path: modules/pathfinder/compose.yml  # profiles: [pf2e] inside — activate with ./sentinel.sh --pf2e up
   - path: modules/music/compose.yml  # profiles: [music] inside — activate with docker compose --profile music up
+  - path: services/obsidian/compose.yml  # profiles: [obsidian], [obsidian-proxy] inside — activate with ./sentinel.sh --obsidian up
 
 # Future modules: add include entries here following the modules/pathfinder/compose.yml pattern.
 # Each module compose.yml must declare profiles: ["<profile-name>"] to remain opt-in.

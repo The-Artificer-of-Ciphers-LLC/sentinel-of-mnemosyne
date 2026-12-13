@@ -72,6 +72,38 @@ services:
       sentinel-core:
         condition: service_healthy
 
+  obsidian:
+    image: lscr.io/linuxserver/obsidian:latest
+    container_name: sentinel-obsidian
+    profiles: ["obsidian"]
+    shm_size: "1gb"
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      - PUID=${OBSIDIAN_PUID:-1000}
+      - PGID=${OBSIDIAN_PGID:-1000}
+      - TZ=${SESSION_TZ:-America/New_York}
+      - CUSTOM_USER=${OBSIDIAN_UI_USER:-}
+      - PASSWORD=${OBSIDIAN_UI_PASSWORD:-}
+    volumes:
+      - ${OBSIDIAN_CONFIG_PATH:-./obsidian-config}:/config
+      - ${OBSIDIAN_VAULT_PATH:-./vault}:/vaults/Mnemosyne:rw
+    ports:
+      - "${OBSIDIAN_UI_HTTP_PORT:-3000}:3000"
+      - "${OBSIDIAN_UI_HTTPS_PORT:-3001}:3001"
+      - "127.0.0.1:27123:27123"
+    restart: unless-stopped
+
+  obsidian-api-proxy:
+    image: alpine/socat:latest
+    container_name: sentinel-obsidian-api-proxy
+    profiles: ["obsidian-proxy"]
+    network_mode: "service:obsidian"
+    command: ["TCP-LISTEN:27125,fork,reuseaddr,bind=0.0.0.0", "TCP:127.0.0.1:27123"]
+    depends_on:
+      - obsidian
+    restart: unless-stopped
+
 secrets:
   obsidian_api_key:
     file: ./secrets/obsidian_api_key
