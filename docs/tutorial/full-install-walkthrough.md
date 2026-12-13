@@ -20,7 +20,7 @@ In this tutorial, you will take Sentinel of Mnemosyne from an empty folder to a 
 Before you begin, make sure you have:
 
 1. **Docker Desktop** (macOS) or **Docker Engine + Compose v2.20+** (Linux)
-2. **Obsidian** with the **Local REST API** community plugin installed, enabled, and listening in **HTTP mode on port `27123`**
+2. **Obsidian** with the **Local REST API** community plugin installed, enabled, and listening in **HTTP mode on port `27123`** *(running on a headless Linux server without desktop Obsidian? See [How to run Obsidian in Docker](../how-to/run-obsidian-in-docker.md))*
 3. **A Discord bot application** with a bot token and **Message Content Intent** enabled
 4. **One inference backend** (you will choose one in Step 4):
    - **LM Studio** *(default)* on port `1234` with a chat model (for example `google/gemma-4-31b`) and an embedding model (`text-embedding-nomic-embed-text-v1.5`) loaded

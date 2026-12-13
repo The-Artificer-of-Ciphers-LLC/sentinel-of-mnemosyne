@@ -1,0 +1,37 @@
+# docs/deploy/docker-compose.obsidian-volumes.yml
+# Optional Docker Compose override for named volumes or NFS/CIFS-backed Docker volumes.
+#
+# Usage (GHCR deployment):
+#   docker compose -f docker-compose.ghcr.yml -f docker-compose.obsidian-volumes.yml --profile obsidian up -d
+#
+# Usage (source checkout):
+#   docker compose -f docker-compose.yml -f docs/deploy/docker-compose.obsidian-volumes.yml --profile obsidian up -d
+#
+# Keeps Obsidian app/UI state (obsidian_config) separate from the Markdown vault
+# (obsidian_vault) so vault backups stay clean and pf2e-module can share the vault.
+services:
+  obsidian:
+    volumes:
+      - obsidian_config:/config
+      - obsidian_vault:/vaults/Mnemosyne:rw
+
+  pf2e-module:
+    volumes:
+      - obsidian_vault:/vault:rw
+
+volumes:
+  obsidian_config:
+  obsidian_vault:
+    # Example: NFS-backed Docker volume (uncomment and adjust for your NAS)
+    # driver: local
+    # driver_opts:
+    #   type: nfs
+    #   o: addr=192.168.1.50,rw,nfsvers=4,soft
+    #   device: ":/export/mnemosyne-vault"
+    #
+    # Example: CIFS/SMB-backed Docker volume
+    # driver: local
+    # driver_opts:
+    #   type: cifs
+    #   o: username=sentinel,password=changeme,uid=1000,gid=1000
+    #   device: "//192.168.1.50/mnemosyne-vault"
