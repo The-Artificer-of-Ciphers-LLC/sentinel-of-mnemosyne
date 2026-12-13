@@ -9,6 +9,12 @@ Tag format: `pathfinder-v<version>`.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-13
+
+### Added
+- **Foundry Timeline Query (P2):** `app/foundry_search.py` and `POST /foundry/search`, `POST /foundry/summarize` over `mnemosyne/pf2e/sessions/foundry-chat/` with query, date-range, and limit filtering.
+- **NPC Attribution Hardening (P3):** `app/npc_attribution.py` with speaker-to-NPC confidence scoring, alias collision detection, and explicit unresolved/ambiguous review queue capture.
+
 ## [1.1.3] - 2026-12-08
 
 ### Changed

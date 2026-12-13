@@ -1,13 +1,13 @@
 # Feature reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.56.0`, Discord interface `v0.4.0`, Pathfinder module `v1.1.3`, Music module `v0.3.0`, Shared `v0.1.0`
+**Version audit:** Sentinel Core `v0.56.1`, Discord interface `v0.5.0`, Pathfinder module `v1.2.0`, Music module `v0.4.0`, Shared `v0.1.0`
 
 This is a reference list of shipped capabilities. For setup steps, see [How to install and run Sentinel](../how-to/install.md). For command syntax, see [Discord Command Reference](discord-commands.md). For route-level details, see [API and contracts reference](api-and-contracts.md).
 
 ---
 
-## Sentinel Core (`v0.56.0`)
+## Sentinel Core (`v0.56.1`)
 
 | Area | Features |
 |---|---|
@@ -30,7 +30,7 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 
 ---
 
-## Discord Interface (`v0.4.0`)
+## Discord Interface (`v0.5.0`)
 
 | Area | Features |
 |---|---|
@@ -46,7 +46,7 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 
 ---
 
-## Pathfinder 2e Module (`v1.1.3`)
+## Pathfinder 2e Module (`v1.2.0`)
 
 The Pathfinder module registers with Sentinel Core as `pathfinder` and runs under the Docker Compose profile `pf2e`.
 
@@ -59,12 +59,12 @@ The Pathfinder module registers with Sentinel Core as `pathfinder` and runs unde
 | Rules lookup & cache | PF2e Remaster rule query, cached topic listing, cached ruling display, and recent history |
 | Session notes | Start, show, and end session notes under `mnemosyne/pf2e/sessions/` with recap support |
 | Archive ingest | Admin-only PF2e archive import (plus deprecated `:pf cartosia` alias) with path containment guards |
-| Foundry VTT integration | Static client assets (`/foundry/static`, `sentinel-connector` `v1.1.0`), `SentinelNpcImporter`, event bridge, and idempotent chat-log projection with path containment guards |
+| Foundry VTT integration | Static client assets (`/foundry/static`, `sentinel-connector` `v1.1.0`), `SentinelNpcImporter`, event bridge, idempotent chat-log projection with path containment guards, timeline search/summarize (`POST /foundry/search`, `/foundry/summarize`), and NPC attribution confidence scoring |
 | Per-player memory | Player onboarding, note, ask, NPC knowledge, recall, todo, style, canonize, and cancel flows isolated under `mnemosyne/pf2e/players/{slug}/` |
 
 ---
 
-## Music Module (`v0.3.0`)
+## Music Module (`v0.4.0`)
 
 The Music module registers with Sentinel Core as `music` and runs under the Docker Compose profile `music`.
 
@@ -75,6 +75,7 @@ The Music module registers with Sentinel Core as `music` and runs under the Dock
 | Idea capture | `POST /idea/capture` (`IDEA-01..03`) writing structured idea notes with wikilinks |
 | History & streaks | Deterministic `POST /history/piece`, `POST /history/window`, and `GET /history/summary` (`HIST-01..04`) |
 | Routine builder | Phase 52 `AI-SPEC.md`, deterministic pedagogy allocator, and `POST /routine/build`, `GET /routine/list`, `POST /routine/feedback` (`RTN-01..07`) |
+| Discovery, audio, DAW & badges | Fail-soft ListenBrainz & Discogs integrations (`GET /discovery/listenbrainz`, `GET /discovery/discogs`), deterministic metronome/tuner (`AUDIO-01..04`), DAW `.als`/JSON metadata parser (`DAW-01..02`), and streak/milestone badge evaluator (`GAME-01..02`) |
 | Vault integration | Direct `ObsidianClient` (`sentinel-shared`) seeding a zero-orphan 4-note `_schema` hub mesh under `music/` and trailing `_schema` blocks on all generated notes |
 | Sweep protection | `music/` protected by default in Sentinel Core `sweep_skip_prefixes` and `protected_namespaces` (`MUS-03`) |
 
