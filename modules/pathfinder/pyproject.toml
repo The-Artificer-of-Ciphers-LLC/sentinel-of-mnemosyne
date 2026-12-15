@@ -3,10 +3,10 @@ name = "pf2e-module"
 version = "1.2.0"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.165.2",
+    "fastapi>=0.168.0",
     "uvicorn[standard]>=0.55.0",
     "httpx>=0.28.1",
-    "litellm>=1.112.2",
+    "litellm>=1.113.3",
     "pydantic-settings>=2.13.0",
     "pyyaml>=6.0.4",
     "rapidfuzz>=3.14.7",
