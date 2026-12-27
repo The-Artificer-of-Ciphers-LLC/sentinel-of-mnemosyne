@@ -108,7 +108,8 @@ def test_rapidfuzz_importable():
     """Smoke test — rapidfuzz wheel installed in the container (Plan 32-02)."""
     import rapidfuzz
 
-    assert rapidfuzz.__version__ >= "3.14.0"
+    parsed = tuple(int(part) for part in rapidfuzz.__version__.split(".")[:3])
+    assert parsed >= (4, 0, 1), f"expected rapidfuzz >= 4.0.1, got {rapidfuzz.__version__}"
 
 
 # ---------------------------------------------------------------------------
