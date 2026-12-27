@@ -54,7 +54,9 @@ from shared.sentinel_client import SentinelCoreClient
 import command_router
 import core_call_bridge
 import core_gateway
+import discord_commands
 import discord_internal_notify
+import discord_renderer
 import discord_router_bridge
 import embed_builders
 import music_dispatch
@@ -63,6 +65,10 @@ import pathfinder_cli
 import pathfinder_error_mapper
 import response_renderer
 import self_profile_command
+from action_token import derive_signing_secret
+from core_port import HttpCoreAdapter
+from sentinel_app import AccessPolicy, SentinelApp
+from surface_model import ActorContext, SurfaceCapabilities, UploadedFile
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -123,6 +129,16 @@ def _is_admin(user_id: str) -> bool:
 # WR-04 fix: dedicated Foundry roll notification channel (avoids min()-by-snowflake heuristic)
 _NOTIFY_CHANNEL_ID_RAW = os.environ.get("DISCORD_NOTIFY_CHANNEL_ID", "")
 NOTIFY_CHANNEL_ID: int | None = int(_NOTIFY_CHANNEL_ID_RAW) if _NOTIFY_CHANNEL_ID_RAW.isdigit() else None
+
+DISCORD_MESSAGE_CONTENT_MODE = os.environ.get("DISCORD_MESSAGE_CONTENT", "auto").strip().lower()
+if DISCORD_MESSAGE_CONTENT_MODE not in {"auto", "enabled", "disabled"}:
+    DISCORD_MESSAGE_CONTENT_MODE = "auto"
+_DEV_GUILD_ID_RAW = os.environ.get("DISCORD_DEV_GUILD_ID", "").strip()
+DISCORD_DEV_GUILD_ID: int | None = int(_DEV_GUILD_ID_RAW) if _DEV_GUILD_ID_RAW.isdigit() else None
+_ACTION_SIGNING_SECRET = derive_signing_secret(
+    os.environ.get("DISCORD_ACTION_SECRET", ""),
+    SENTINEL_API_KEY,
+)
 
 # Track thread IDs created by this bot instance so on_message knows which to respond to.
 # Uses the parent channel ID set for allowlist checks on thread replies.
@@ -680,17 +696,104 @@ async def _persist_thread_id(thread_id: int) -> None:
 
 
 class SentinelBot(discord.Client):
-    """Discord client with app_commands tree for slash command support."""
+    """Discord client with native Interactions, Components V2, Modals V2, and optional thread chat."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, message_content: bool | None = None) -> None:
+        if message_content is None:
+            message_content = DISCORD_MESSAGE_CONTENT_MODE != "disabled"
         intents = discord.Intents.default()
-        intents.message_content = True  # required to read thread reply content
+        intents.message_content = message_content
         super().__init__(intents=intents)
+        self.has_message_content = message_content
         self.tree = app_commands.CommandTree(self)
         self._internal_runner: "web.AppRunner | None" = None  # D-14: aiohttp internal server
+        self._core_http = httpx.AsyncClient(timeout=200.0)
+        self._core_adapter = HttpCoreAdapter(
+            base_url=SENTINEL_CORE_URL,
+            api_key=SENTINEL_API_KEY,
+            client=self._core_http,
+        )
+        self.surface_app = SentinelApp(
+            self._core_adapter,
+            signing_secret=_ACTION_SIGNING_SECRET,
+            policy=AccessPolicy(admin_ids=ADMIN_USER_IDS),
+        )
+        discord_commands.register_commands(
+            self.tree,
+            dispatch=self.handle_surface_action,
+            allowed_channel_ids=ALLOWED_CHANNEL_IDS,
+        )
+
+    async def handle_surface_action(
+        self,
+        interaction: discord.Interaction,
+        action: str,
+        params: dict,
+        files: tuple[UploadedFile, ...] = (),
+    ) -> None:
+        ctx = discord_commands.build_actor_context(
+            interaction, has_message_content=self.has_message_content
+        )
+        response = self.surface_app.invoke(ctx, action, params, files=files)
+        await discord_renderer.send_surface_response(
+            interaction,
+            response,
+            signing_secret=_ACTION_SIGNING_SECRET,
+            on_modal_submit=self.handle_surface_token,
+            on_thread_created=self._record_created_thread,
+        )
+
+    async def handle_surface_token(
+        self,
+        interaction: discord.Interaction,
+        raw_token: str,
+        submission: dict | None = None,
+        files: tuple[UploadedFile, ...] = (),
+    ) -> None:
+        ctx = discord_commands.build_actor_context(
+            interaction, has_message_content=self.has_message_content
+        )
+        response = self.surface_app.invoke_token(ctx, raw_token, submission, files=files)
+        await discord_renderer.send_surface_response(
+            interaction,
+            response,
+            signing_secret=_ACTION_SIGNING_SECRET,
+            on_modal_submit=self.handle_surface_token,
+            on_thread_created=self._record_created_thread,
+        )
+
+    async def _record_created_thread(self, thread_id: int) -> None:
+        SENTINEL_THREAD_IDS.add(thread_id)
+        await _persist_thread_id(thread_id)
+
+    def _resolve_target_channel(self, channel_id: int):
+        channel = self.get_channel(channel_id)
+        if channel is not None:
+            return channel
+        get_partial = getattr(self, "get_partial_messageable", None)
+        if callable(get_partial):
+            return get_partial(channel_id)
+        return None
 
     async def setup_hook(self) -> None:
-        """Called once per process startup — safe point to sync command tree and load thread IDs."""
+        """Called once per process startup — registers dynamic items, syncs commands, starts notify server."""
+        add_dyn = getattr(self, "add_dynamic_items", None)
+        if callable(add_dyn):
+            add_dyn(
+                discord_renderer.SentinelActionButton,
+                discord_renderer.SentinelActionSelect,
+            )
+
+        if DISCORD_DEV_GUILD_ID is not None:
+            dev_guild = discord.Object(id=DISCORD_DEV_GUILD_ID)
+            self.tree.copy_global_to(guild=dev_guild)
+            dev_synced = await self.tree.sync(guild=dev_guild)
+            logger.info(
+                "Instant dev-guild sync complete (%d commands -> guild %d)",
+                len(dev_synced) if dev_synced else 0,
+                DISCORD_DEV_GUILD_ID,
+            )
+
         synced_commands = await self.tree.sync()
         synced_count = len(synced_commands) if synced_commands else 0
         logger.info(
@@ -700,9 +803,7 @@ class SentinelBot(discord.Client):
         )
         if synced_count == 0:
             logger.warning(
-                "tree.sync() returned 0 commands — /sen may not be visible in Discord. "
-                "Verify bot has applications.commands scope and the @bot.tree.command "
-                "decorator runs before bot = SentinelBot()."
+                "tree.sync() returned 0 commands — verify bot has applications.commands scope."
             )
         # Load persisted thread IDs from vault (D-04)
         obsidian_url = os.environ.get("OBSIDIAN_API_URL", "http://host.docker.internal:27123")
@@ -739,12 +840,7 @@ class SentinelBot(discord.Client):
         await self._maybe_post_onboarding_nudge()
 
     async def _maybe_post_onboarding_nudge(self) -> None:
-        """Post a single "run :onboard" invitation on startup if the self/
-        profile is incomplete. Never enforces — invite, don't nag: at most one
-        post per process boot (module-level flag), and any failure (core
-        unreachable, no channel configured) degrades to a log line, never a
-        crash of startup.
-        """
+        """Post a single onboarding invitation on startup if the self/ profile is incomplete."""
         global _ONBOARDING_NUDGE_POSTED
         if _ONBOARDING_NUDGE_POSTED:
             return
@@ -771,7 +867,7 @@ class SentinelBot(discord.Client):
                     "DISCORD_ALLOWED_CHANNELS configured — skipping"
                 )
                 return
-            channel = self.get_channel(channel_id)
+            channel = self._resolve_target_channel(channel_id)
             if channel is None:
                 logger.info(
                     "onboarding nudge: channel %d not found or not cached — skipping",
@@ -781,17 +877,14 @@ class SentinelBot(discord.Client):
             n = len(unfilled)
             await channel.send(
                 f"Your 2nd-brain profile isn't fully set up yet ({n} file"
-                f"{'s' if n != 1 else ''} unfilled). Run `:onboard` to fill it "
+                f"{'s' if n != 1 else ''} unfilled). Run `/vault onboard` (or `:onboard`) to fill it "
                 "in — short factual answers are all it needs."
             )
         except Exception as exc:
             logger.warning("onboarding nudge failed (non-fatal): %s", exc)
 
     async def _handle_internal_notify(self, request: "web.Request") -> "web.Response":
-        """Handle POST /internal/notify from pf2e-module (D-14, FVT-02).
-
-        Validates X-Sentinel-Key, builds embed, sends to first ALLOWED_CHANNEL_IDS channel.
-        """
+        """Handle POST /internal/notify from pf2e-module (D-14, FVT-02)."""
         key = request.headers.get("X-Sentinel-Key", "")
         if key != SENTINEL_API_KEY:
             return web.Response(status=401)
@@ -800,29 +893,25 @@ class SentinelBot(discord.Client):
         except Exception:
             return web.Response(status=400)
 
-        channel_id = discord_internal_notify.resolve_notify_channel_id(NOTIFY_CHANNEL_ID, ALLOWED_CHANNEL_IDS)  # WR-04 fix: explicit var first, fallback to oldest allowed
+        channel_id = discord_internal_notify.resolve_notify_channel_id(NOTIFY_CHANNEL_ID, ALLOWED_CHANNEL_IDS)
         if channel_id is None:
             logger.warning("_handle_internal_notify: no DISCORD_ALLOWED_CHANNELS configured")
             return web.Response(status=500)
 
-        channel = self.get_channel(channel_id)
+        channel = self._resolve_target_channel(channel_id)
         if channel is None:
             logger.warning(
                 "_handle_internal_notify: channel %d not found or not cached", channel_id
             )
             return web.Response(status=500)
 
-        event_type = data.get("event_type", "roll")
-        if event_type == "roll":
-            embed = build_foundry_roll_embed(data)
-        elif event_type == "chat":
-            # WR-03 fix: forward chat events to Discord (Phase 35 MVP)
-            embed = discord_internal_notify.build_chat_embed(data)
-        else:
-            logger.info("_handle_internal_notify: unsupported event_type %r — ignoring", event_type)
+        card = self.surface_app.render_notification(data)
+        if card is None:
+            logger.info("_handle_internal_notify: unsupported event_type %r — ignoring", data.get("event_type"))
             return web.Response(status=200)
         try:
-            await channel.send(embed=embed)
+            view, files = discord_renderer.compile_layout_view(card, signing_secret=_ACTION_SIGNING_SECRET)
+            await channel.send(view=view, files=files)
         except Exception as exc:
             logger.error("_handle_internal_notify: channel.send failed: %s", exc)
             return web.Response(status=500)
@@ -833,13 +922,53 @@ class SentinelBot(discord.Client):
         user = self.user
         logger.info("Sentinel bot ready: %s (id=%s)", user, user.id if user else "unknown")
 
+    async def _reply_conversational_zero_intent(self, message: discord.Message, prompt: str) -> None:
+        is_dm = isinstance(message.channel, discord.DMChannel)
+        ctx = ActorContext(
+            user_id=str(message.author.id),
+            display_name=getattr(message.author, "display_name", None),
+            conversation_id=str(message.channel.id),
+            surface=SurfaceCapabilities(
+                can_create_thread=False,
+                has_message_content=self.has_message_content,
+                is_dm=is_dm,
+                is_user_install=False,
+            ),
+        )
+        async with message.channel.typing():
+            response = self.surface_app.invoke(ctx, "sen.chat", {"prompt": prompt})
+            if hasattr(response, "work"):
+                final = await response.work()
+                if isinstance(final, discord_renderer.FilePayload):
+                    import io
+                    await message.channel.send(file=discord.File(io.BytesIO(final.data), filename=final.filename))
+                else:
+                    view, files = discord_renderer.compile_layout_view(final, signing_secret=_ACTION_SIGNING_SECRET)
+                    await message.channel.send(view=view, files=files)
+
     async def on_message(self, message: discord.Message) -> None:
-        """
-        Respond to replies inside Sentinel-created threads.
-        Ignores: bot messages, non-thread channels, threads not created by this bot.
-        """
-        # Never respond to ourselves
+        """Handle Bot DMs, @mentions (zero MESSAGE_CONTENT), and optional Sentinel thread replies."""
         if message.author.bot:
+            return
+
+        # Zero-intent conversational baseline: Bot DMs and direct @mentions
+        if isinstance(message.channel, discord.DMChannel):
+            prompt = (message.content or "").strip()
+            if prompt:
+                await self._reply_conversational_zero_intent(message, prompt)
+            return
+
+        bot_user = self.user
+        mentions = getattr(message, "mentions", ()) or ()
+        if bot_user is not None and bot_user in mentions and not isinstance(message.channel, discord.Thread):
+            if ALLOWED_CHANNEL_IDS and message.channel.id not in ALLOWED_CHANNEL_IDS:
+                return
+            cleaned = re.sub(rf"<@!?{bot_user.id}>", "", message.content or "").strip()
+            if cleaned:
+                await self._reply_conversational_zero_intent(message, cleaned)
+            return
+
+        if not self.has_message_content:
             return
 
         # Only act on messages inside public threads
@@ -851,7 +980,7 @@ class SentinelBot(discord.Client):
         thread = message.channel
         is_sentinel_thread = (
             thread.id in SENTINEL_THREAD_IDS
-            or thread.owner_id == self.user.id
+            or (self.user is not None and thread.owner_id == self.user.id)
         )
         if not is_sentinel_thread:
             return
@@ -878,82 +1007,29 @@ class SentinelBot(discord.Client):
         await response_renderer.send_rendered_response(message.channel.send, ai_response)
 
     async def close(self) -> None:
-        """Clean up aiohttp internal server before closing discord client (Pitfall 5)."""
+        """Clean up aiohttp internal server and Core HTTP client before closing discord client."""
         if self._internal_runner:
             await self._internal_runner.cleanup()
+        if getattr(self, "_core_http", None) is not None:
+            await self._core_http.aclose()
         await super().close()
 
 
 bot = SentinelBot()
 
 
-@bot.tree.command(name="sen", description="Ask the Sentinel a question or give it a task")
-@app_commands.describe(message="Your message to the Sentinel (prefix with : for subcommands)")
-async def sen(interaction: discord.Interaction, message: str) -> None:
-    """
-    /sen <message> — Primary Sentinel interaction command.
-
-    Creates a new thread per invocation. Multi-turn: replies inside the thread
-    continue the conversation context — Obsidian memory is read on every exchange.
-
-    Subcommands: prefix message with : (e.g. :help, :capture <text>, :next, :health, :goals, :reminders)
-    """
-    # Guard: channel allowlist (if configured)
-    if ALLOWED_CHANNEL_IDS and interaction.channel_id not in ALLOWED_CHANNEL_IDS:
-        allowed_mentions = " or ".join(f"<#{cid}>" for cid in ALLOWED_CHANNEL_IDS)
-        await interaction.response.send_message(
-            f"I only respond in {allowed_mentions}. Head there and try again.",
-            ephemeral=True,
-        )
-        return
-
-    # 1. Defer within 3 seconds — shows "Bot is thinking..." to user (IFACE-03)
-    await interaction.response.defer(thinking=True)
-
-    try:
-        # 2. Create public thread from the channel (IFACE-04)
-        thread_name = message[:50] if message else "Sentinel response"
-        thread = None
-        try:
-            thread = await interaction.channel.create_thread(
-                name=thread_name,
-                type=discord.ChannelType.public_thread,
-                auto_archive_duration=60,
-            )
-            SENTINEL_THREAD_IDS.add(thread.id)
-            await _persist_thread_id(thread.id)
-            logger.info("Created thread %s '%s' for user %s", thread.id, thread_name, interaction.user.id)
-        except discord.Forbidden as exc:
-            logger.error("Missing permission to create thread (403): %s", exc)
-        except discord.HTTPException as exc:
-            logger.error("Failed to create thread (HTTP %s, code %s): %s", exc.status, exc.code, exc)
-
-        # 3. Route message — subcommand, help-intent, or AI.
-        # Phase 31 (WR-01): forward the thread we just created as the channel so the
-        # `:pf npc say` branch can walk its history. First turn in a fresh thread has
-        # no prior messages, so history ends up empty — still correct.
-        user_id = str(interaction.user.id)
-        ai_response = await _route_message(
-            user_id, message, channel=thread if thread is not None else interaction.channel
-        )
-
-        # 4. Send AI response — into thread if created, fallback to channel
-        if thread:
-            await response_renderer.send_rendered_response(thread.send, ai_response)
-            await interaction.followup.send(f"Response ready in {thread.mention}", ephemeral=True)
-        else:
-            await response_renderer.send_rendered_response(interaction.followup.send, ai_response)
-
-    except Exception as exc:
-        logger.exception("Unhandled error in /sen after defer — sending error followup: %s", exc)
-        await interaction.followup.send(
-            "Something went wrong — the Sentinel encountered an error.",
-            ephemeral=True,
-        )
-
-
 def main() -> None:
-    bot.run(DISCORD_BOT_TOKEN)
+    try:
+        bot.run(DISCORD_BOT_TOKEN)
+    except discord.PrivilegedIntentsRequired:
+        if DISCORD_MESSAGE_CONTENT_MODE != "auto":
+            raise
+        logger.warning(
+            "Gateway rejected MESSAGE_CONTENT privileged intent (4014) — "
+            "falling back to zero-intent mode (Slash + Context Menus + Modals + DMs + @mentions)."
+        )
+        fallback_bot = SentinelBot(message_content=False)
+        fallback_bot.run(DISCORD_BOT_TOKEN)
 
 
 if __name__ == "__main__":
