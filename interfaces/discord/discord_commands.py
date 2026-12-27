@@ -86,6 +86,8 @@ def register_commands(
             return False
         return True
 
+    _raw_dispatch = dispatch
+
     async def _dispatch_guarded(
         interaction: discord.Interaction,
         action: str,
@@ -94,7 +96,7 @@ def register_commands(
     ) -> None:
         if not await _guard_channel(interaction):
             return
-        await dispatch(interaction, action, params, files)
+        await _raw_dispatch(interaction, action, params, files)
 
     dispatch = _dispatch_guarded  # enforce _guard_channel uniformly across all commands and context menus
 
@@ -109,8 +111,6 @@ def register_commands(
         prompt: str,
         private: bool = False,
     ) -> None:
-        if not await _guard_channel(interaction):
-            return
         await dispatch(interaction, "sen.chat", {"prompt": prompt, "private": private}, ())
 
     tree.add_command(_apply_install_scopes(sen_cmd))
