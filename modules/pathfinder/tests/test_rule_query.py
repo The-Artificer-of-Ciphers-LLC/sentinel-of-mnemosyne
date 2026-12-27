@@ -69,3 +69,37 @@ async def test_missing_runtime_dependency_raises_not_initialized():
             user_id="u1",
             deps=deps,
         )
+
+
+async def test_rule_query_uses_core_returned_model_instead_of_static_setting():
+    import numpy as np
+    from app.rules import RuleChunk, RulesIndex
+
+    idx = RulesIndex(
+        chunks=[RuleChunk(id="c1", book="Player Core", section="Combat", text="Flanking rules", topics=["combat"])],
+        matrix=np.asarray([[1.0, 0.0]], dtype=np.float32),
+        norms=np.asarray([1.0], dtype=np.float32),
+        topic_index={"combat": [0]},
+        embedding_model="qwen3-embedding:0.6b",
+    )
+    obsidian = SimpleNamespace(
+        get_note=AsyncMock(return_value=None),
+        list_directory=AsyncMock(return_value=[]),
+        put_note=AsyncMock(),
+    )
+    embed_fn = AsyncMock(return_value=([[1.0, 0.0]], "qwen3-embedding:0.6b"))
+    deps = _deps(
+        obsidian=obsidian,
+        rules_index=idx,
+        keyword_classify_topic=lambda _q: "combat",
+        embed_texts=embed_fn,
+        generate_ruling_from_passages=AsyncMock(
+            return_value={"answer": "Flank gives off-guard.", "marker": "source", "citations": []}
+        ),
+    )
+
+    res = await execute_rule_query(query="How does flanking work?", user_id="u1", deps=deps)
+    embed_fn.assert_awaited_once_with(["how does flanking work?"], purpose="query")
+    assert res["marker"] == "source"
+    written_md = obsidian.put_note.await_args.args[1]
+    assert "qwen3-embedding:0.6b" in written_md

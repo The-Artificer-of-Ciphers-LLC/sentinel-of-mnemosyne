@@ -66,15 +66,15 @@ def make_fixture_index(
     }
 
 
-async def fake_embedder(texts: list[str]) -> list[list[float]]:
+async def fake_embedder(texts: list[str], *, purpose: str | None = None) -> list[list[float]]:
     """Deterministic fake embedder.
 
-    Returns a fixed query vector for inputs containing 'search_query:' and
-    a document vector otherwise. Allows tests to control cosine relationships.
+    Returns a fixed query vector when ``purpose == 'query'`` (or legacy
+    'search_query:' prefix) and a document vector otherwise.
     """
     results = []
     for text in texts:
-        if "search_query:" in text:
+        if purpose == "query" or "search_query:" in text:
             # Query vector — close to [1.0, 0.0, 0.0] (note_A) at ~0.9 cosine
             results.append([0.9, 0.436, 0.0])
         else:

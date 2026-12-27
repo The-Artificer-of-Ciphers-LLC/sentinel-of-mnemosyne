@@ -146,6 +146,7 @@ class RulesIndex:
     matrix: np.ndarray                      # shape (N, D)
     norms: np.ndarray                       # shape (N,)
     topic_index: dict[str, list[int]] = field(default_factory=dict)
+    embedding_model: str = ""
 
 
 # --- PF1 denylist (D-06) ---
@@ -351,7 +352,7 @@ def load_aon_url_map(path: Path) -> dict[str, dict[str, str]]:
 
 async def build_rules_index(
     chunks: list[RuleChunk],
-    embed_fn: Callable[[list[str]], Awaitable[list[list[float]]]],
+    embed_fn: Callable[..., Awaitable[Any]],
 ) -> RulesIndex:
     """Build a RulesIndex by embedding every chunk text via `embed_fn`.
 
@@ -360,7 +361,15 @@ async def build_rules_index(
     if not chunks:
         raise ValueError("build_rules_index: corpus is empty")
     texts = [c.text for c in chunks]
-    vectors = await embed_fn(texts)
+    try:
+        raw = await embed_fn(texts, purpose="document")
+    except TypeError:
+        raw = await embed_fn(texts)
+    embedding_model = ""
+    if isinstance(raw, tuple) and len(raw) == 2:
+        vectors, embedding_model = raw
+    else:
+        vectors = raw
     matrix = np.asarray(vectors, dtype=np.float32)
     if matrix.ndim != 2 or matrix.shape[0] != len(chunks):
         raise ValueError(
@@ -374,10 +383,16 @@ async def build_rules_index(
         for t in c.topics:
             topic_index.setdefault(t, []).append(i)
     logger.info(
-        "Built rules index: %d chunks, %d topics, shape=%s",
-        len(chunks), len(topic_index), matrix.shape,
+        "Built rules index: %d chunks, %d topics, shape=%s, model=%s",
+        len(chunks), len(topic_index), matrix.shape, embedding_model or "(unset)",
     )
-    return RulesIndex(chunks=chunks, matrix=matrix, norms=safe_norms, topic_index=topic_index)
+    return RulesIndex(
+        chunks=chunks,
+        matrix=matrix,
+        norms=safe_norms,
+        topic_index=topic_index,
+        embedding_model=embedding_model,
+    )
 
 
 # --- HTML stripper + UUID-ref resolver (Foundry pf2e -> plaintext) ---

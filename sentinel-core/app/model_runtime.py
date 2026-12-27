@@ -15,6 +15,8 @@ from app.errors import (
 )
 from app.model_policy import (
     CURATED_CHAT_PATTERNS,
+    EmbeddingPurpose,
+    EmbeddingResult,
     ModelProfile,
     ModelRole,
     PolicyConfig,
@@ -26,7 +28,9 @@ from app.model_policy import (
     build_inventory,
     build_setup_report,
     evaluate_readiness,
+    format_embedding_inputs,
     prefix_openai_model,
+    resolve_embedding_spec,
 )
 from app.services.embedding_sidecar_index import EMBEDDING_INDEX_PATH, decode_index_body
 from sentinel_shared.model_profiles import FAMILY_PROFILES, _substring_match
@@ -378,29 +382,57 @@ class ModelRuntime:
             timeout=timeout,
         )
 
-    async def embed(self, texts: list[str]) -> list[list[float]]:
-        """Resolve the embedding model and compute vectors, retrying once on 404."""
+    async def embed_with_metadata(
+        self,
+        texts: Sequence[str],
+        *,
+        purpose: EmbeddingPurpose = "raw",
+    ) -> EmbeddingResult:
+        """Resolve the embedding model, apply family formatting, and return vectors + provenance."""
         profile = await self.resolve("embedding")
+        spec = profile.embedding_spec or resolve_embedding_spec(
+            profile.model_id, profile.family
+        )
+        formatted = format_embedding_inputs(texts, spec, purpose=purpose)
         try:
             vectors = await self._embed_slot.wire.create_embeddings(
                 model_id=profile.model_id,
-                texts=texts,
+                texts=formatted,
             )
         except ModelNotServedError:
             profile = await self.resolve("embedding", refresh=True)
+            spec = profile.embedding_spec or resolve_embedding_spec(
+                profile.model_id, profile.family
+            )
+            formatted = format_embedding_inputs(texts, spec, purpose=purpose)
             try:
                 vectors = await self._embed_slot.wire.create_embeddings(
                     model_id=profile.model_id,
-                    texts=texts,
+                    texts=formatted,
                 )
             except ModelNotServedError as exc:
                 raise EmbeddingModelUnavailable(str(exc)) from exc
 
+        dims = len(vectors[0]) if vectors else 0
         if vectors and self._embedding_lock is not None:
             try:
-                await self._embedding_lock.record_locked_model(
-                    profile.model_id, len(vectors[0])
-                )
+                await self._embedding_lock.record_locked_model(profile.model_id, dims)
             except Exception as exc:
                 logger.debug("Non-fatal failure recording embedding lock: %s", exc)
-        return vectors
+        return EmbeddingResult(
+            vectors=vectors,
+            model_id=profile.model_id,
+            dimensions=dims,
+            family=spec.family,
+            format_id=spec.format_id,
+        )
+
+    async def embed(
+        self,
+        texts: list[str],
+        *,
+        purpose: EmbeddingPurpose = "raw",
+    ) -> list[list[float]]:
+        """Resolve the embedding model, format for ``purpose``, and return vectors."""
+        result = await self.embed_with_metadata(texts, purpose=purpose)
+        return result.vectors

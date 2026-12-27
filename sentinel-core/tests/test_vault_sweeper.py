@@ -962,20 +962,26 @@ async def test_sweep_embeds_with_document_prefix():
             topic="reference", confidence=0.9, title_slug="x", reasoning="r"
         )
     )
-    embedder = _CallCountingEmbedder()
+    captured_purposes: list[str | None] = []
+
+    async def _purpose_capturing_embedder(texts: list[str], *, purpose: str | None = None):
+        captured_purposes.append(purpose)
+        return [[1.0, 0.0, 0.0] for _ in texts]
 
     async def _true_probe():
         return True
 
-    await run_sweep(fake, classifier, embedder, force_reclassify=True, safe_to_mutate=_true_probe)
+    await run_sweep(
+        fake,
+        classifier,
+        _purpose_capturing_embedder,
+        force_reclassify=True,
+        safe_to_mutate=_true_probe,
+    )
 
-    all_texts = embedder.all_texts
-    assert len(all_texts) >= 2, f"expected at least 2 texts sent to embedder; got {all_texts}"
-    for text in all_texts:
-        assert text.startswith(NOMIC_DOCUMENT_PREFIX), (
-            f"embedder received text without NOMIC_DOCUMENT_PREFIX; "
-            f"prefix={NOMIC_DOCUMENT_PREFIX!r}, text={text!r}"
-        )
+    assert captured_purposes and all(p == "document" for p in captured_purposes), (
+        f"expected purpose='document' on every sweep embed call; got {captured_purposes}"
+    )
 
 
 # --- Task 3: .json-over-REST vault seam round-trip ---

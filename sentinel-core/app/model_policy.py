@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 ModelRole = Literal["chat", "structured", "fast", "embedding"]
 ModelKind = Literal["chat", "embedding"]
+EmbeddingPurpose = Literal["document", "query", "raw"]
 ContextSource = Literal["loaded_context_length", "max_context_length", "declared_default"]
 EndpointOrigin = Literal["configured", "auto_discovered", "static", "cloud", "none"]
 RuntimeMode = Literal["local", "local_with_cloud_fallback", "cloud_only", "unconfigured"]
@@ -44,8 +45,10 @@ CURATED_CHAT_PATTERNS: tuple[str, ...] = (
 CURATED_EMBEDDING_PATTERNS: tuple[str, ...] = (
     "nomic-embed-text-v1.5",
     "nomic-embed-text",
-    "mxbai-embed-large",
+    "qwen3-embedding",
     "bge-m3",
+    "embeddinggemma",
+    "mxbai-embed-large",
 )
 
 EMBEDDING_NAME_MARKERS: tuple[str, ...] = (
@@ -175,6 +178,117 @@ class WireCatalog:
 
 
 @dataclass(frozen=True)
+class EmbeddingSpec:
+    """Pure family-level embedding formatting contract."""
+
+    family: str
+    format_id: str
+    document_prefix: str
+    query_prefix: str
+    default_max_tokens: int
+
+
+@dataclass(frozen=True)
+class EmbeddingResult:
+    """Atomic result of one ``embed_with_metadata()`` call."""
+
+    vectors: list[list[float]]
+    model_id: str
+    dimensions: int
+    family: str
+    format_id: str
+
+
+def resolve_embedding_spec(model_id: str, family_hint: str = "") -> EmbeddingSpec:
+    """Resolve the instruction-prefix & context spec for an embedding model."""
+    target = f"{family_hint} {strip_provider_prefix(model_id)}".lower()
+    if "nomic-embed" in target:
+        return EmbeddingSpec(
+            family="nomic",
+            format_id="nomic-search-v1",
+            document_prefix="search_document: ",
+            query_prefix="search_query: ",
+            default_max_tokens=8192,
+        )
+    if "qwen3-embedding" in target:
+        return EmbeddingSpec(
+            family="qwen3-embedding",
+            format_id="qwen3-instruct-v1",
+            document_prefix="",
+            query_prefix=(
+                "Instruct: Given a web search query, retrieve relevant passages that answer the query\n"
+                "Query:"
+            ),
+            default_max_tokens=32768,
+        )
+    if "embeddinggemma" in target:
+        return EmbeddingSpec(
+            family="embeddinggemma",
+            format_id="embeddinggemma-v1",
+            document_prefix="title: none | text: ",
+            query_prefix="task: search result | query: ",
+            default_max_tokens=2048,
+        )
+    if "bge-m3" in target:
+        return EmbeddingSpec(
+            family="bge-m3",
+            format_id="plain-v1",
+            document_prefix="",
+            query_prefix="",
+            default_max_tokens=8192,
+        )
+    if "mxbai" in target:
+        return EmbeddingSpec(
+            family="mxbai",
+            format_id="mxbai-v1",
+            document_prefix="",
+            query_prefix="Represent this sentence for searching relevant passages: ",
+            default_max_tokens=512,
+        )
+    if "e5-" in target and "instruct" in target:
+        return EmbeddingSpec(
+            family="e5-instruct",
+            format_id="e5-instruct-v1",
+            document_prefix="",
+            query_prefix=(
+                "Instruct: Given a web search query, retrieve relevant passages that answer the query\n"
+                "Query: "
+            ),
+            default_max_tokens=512,
+        )
+    if "e5-" in target:
+        return EmbeddingSpec(
+            family="e5",
+            format_id="e5-v1",
+            document_prefix="passage: ",
+            query_prefix="query: ",
+            default_max_tokens=512,
+        )
+    return EmbeddingSpec(
+        family="plain",
+        format_id="plain-v1",
+        document_prefix="",
+        query_prefix="",
+        default_max_tokens=512,
+    )
+
+
+def format_embedding_inputs(
+    texts: Sequence[str],
+    spec: EmbeddingSpec,
+    *,
+    purpose: EmbeddingPurpose,
+) -> list[str]:
+    """Apply family-specific document/query formatting idempotently."""
+    if purpose == "raw":
+        return list(texts)
+    prefix = spec.document_prefix if purpose == "document" else spec.query_prefix
+    if not prefix:
+        return list(texts)
+    return [t if t.startswith(prefix) else f"{prefix}{t}" for t in texts]
+
+
+@dataclass(frozen=True)
 class ModelProfile:
     """Immutable resolved profile for a single completion or embedding call."""
 
@@ -193,6 +307,7 @@ class ModelProfile:
     tokenizer_encoding: str = DECLARED_TOKENIZER_ENCODING
     kind: ModelKind = "chat"
     live: bool = True
+    embedding_spec: EmbeddingSpec | None = None
 
     def supports(self, capability: str) -> bool:
         return capability in self.capabilities
@@ -391,6 +506,7 @@ def build_inventory(
             model_id=wire_model.id,
         )
         stops = () if kind == "embedding" else stop_lookup(meta.family, wire_model.id)
+        emb_spec = resolve_embedding_spec(wire_model.id, meta.family) if kind == "embedding" else None
         profile = ModelProfile(
             model_id=wire_model.id,
             litellm_model=prefix_openai_model(wire_model.id),
@@ -405,6 +521,7 @@ def build_inventory(
             capabilities_observed=meta.capabilities_observed,
             kind=kind,
             live=catalog.live,
+            embedding_spec=emb_spec,
         )
 
         existing = by_id.get(profile.model_id)

@@ -26,6 +26,7 @@ from app.services.embedding_sidecar_index import (
     EMBEDDING_INDEX_PATH as _EMBEDDING_INDEX_PATH,
     decode_index_body,
     eligible_entries,
+    invoke_embedder,
 )
 from app.services.vault_inventory import is_inventory_query, load_inventory
 
@@ -609,9 +610,8 @@ class SemanticRecall:
         if key in self._vec_cache:
             return self._vec_cache[key]
 
-        prefixed = f"{NOMIC_QUERY_PREFIX}{query}"
         try:
-            vecs = await self._embed_fn([prefixed])
+            vecs = await invoke_embedder(self._embed_fn, [query], purpose="query")
             vec = vecs[0] if vecs else []
         except Exception as exc:
             logger.warning("SemanticRecall: embed_fn failed: %r", exc)

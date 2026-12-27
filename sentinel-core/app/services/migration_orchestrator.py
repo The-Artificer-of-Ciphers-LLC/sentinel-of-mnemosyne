@@ -37,10 +37,10 @@ from app.routes.graph import _notes_map_from_index as _graph_notes_map
 from app.services import graph_analysis, pipeline_orchestrator
 from app.services.embedding_sidecar_index import (
     EMBEDDING_INDEX_PATH,
-    NOMIC_DOCUMENT_PREFIX,
     decode_index_body,
     encode_index_body,
     fresh_entry,
+    invoke_embedder,
 )
 from app.services.graph_analysis import NOTES_ROOT
 from app.services.inbox import INBOX_PATH, append_entry
@@ -294,7 +294,7 @@ async def _ensure_embedded(
             continue
         body = await vault.read_note(path)
         try:
-            vectors = await embedder([NOMIC_DOCUMENT_PREFIX + body])
+            vectors = await invoke_embedder(embedder, [body], purpose="document")
         except Exception as exc:
             logger.warning(
                 "migration_orchestrator: embed-on-Reduce failed for %s: %s", path, exc

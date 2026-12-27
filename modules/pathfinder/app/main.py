@@ -217,7 +217,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         # Phase 33: wire the rule route's module-level singletons.
         # Function-scope imports (L-4) — app.rules + app.llm import chain stays isolated
         # until lifespan runs, keeping module-load test-infra compatible.
-        from app.llm import embed_texts
+        from app.llm import embed_texts_with_model
         from app.rules import build_rules_index, load_aon_url_map, load_rules_corpus
 
         _rule_module.obsidian = obsidian_client
@@ -228,12 +228,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             Path(__file__).parent.parent / "data" / "rules-corpus.json"
         )
 
-        async def _rule_embed_fn(texts: list[str]) -> list[list[float]]:
-            # ADR-0007 step 3: the model/api_base arguments this closure used to
-            # pass were never forwarded — core has owned the embedding model since
-            # Phase 43-03, and ADR decision 5 keeps it OBSERVED rather than
-            # re-pointed. The closure is now a pure pass-through.
-            return await embed_texts(texts)
+        async def _rule_embed_fn(
+            texts: list[str], *, purpose: str = "document"
+        ) -> tuple[list[list[float]], str]:
+            return await embed_texts_with_model(texts, purpose=purpose)
 
         # L-10 (revised, T-lmstudio-provider-switch): build_rules_index awaits
         # _rule_embed_fn -> embed_texts, which raises if the configured backend is

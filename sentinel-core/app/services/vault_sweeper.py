@@ -30,6 +30,7 @@ from app.services.embedding_sidecar_index import (
     content_hash as _content_hash,
     decode_index_body as _decode_index_body,
     encode_index_body as _encode_index_body,
+    invoke_embedder,
 )
 from app.services.vault_sweep_plan import (
     is_in_topic_dir,
@@ -413,7 +414,7 @@ async def rebuild_embedding_index(
         # vector, so results are accumulated per-chunk keyed by the
         # survivor's original index, and a chunk that fails twice (initial +
         # one retry) only marks ITS OWN indices as having no fresh vector.
-        bodies = [NOMIC_DOCUMENT_PREFIX + s[2] for s in survivors]
+        bodies = [s[2] for s in survivors]
         embeddings_by_idx: dict[int, list[float]] = {}
         failed_indices: list[int] = []
         if bodies:
@@ -421,7 +422,7 @@ async def rebuild_embedding_index(
                 chunk = bodies[start : start + EMBED_BATCH_SIZE]
                 chunk_indices = list(range(start, start + len(chunk)))
                 try:
-                    chunk_embeddings = await embedder(chunk)
+                    chunk_embeddings = await invoke_embedder(embedder, chunk, purpose="document")
                 except Exception as exc:
                     logger.warning(
                         "rebuild_embedding_index: embedding chunk %d-%d failed (%s); "
@@ -432,7 +433,7 @@ async def rebuild_embedding_index(
                     )
                     await asyncio.sleep(0.5)
                     try:
-                        chunk_embeddings = await embedder(chunk)
+                        chunk_embeddings = await invoke_embedder(embedder, chunk, purpose="document")
                     except Exception as exc2:
                         msg = (
                             f"embedding endpoint failed for chunk "
@@ -747,11 +748,11 @@ async def run_sweep(
         # (RESEARCH Pattern 6). Note: adding this prefix changes the content-hash
         # of every existing note, triggering a one-time full re-embed on the
         # first post-upgrade sweep (intended — see NOMIC_DOCUMENT_PREFIX docstring).
-        bodies = [NOMIC_DOCUMENT_PREFIX + s[2] for s in survivors]
+        bodies = [s[2] for s in survivors]
         embeddings: list[list[float]] | None = None
         if bodies:
             try:
-                embeddings = await embedder(bodies)
+                embeddings = await invoke_embedder(embedder, bodies, purpose="document")
             except Exception as exc:
                 logger.warning(
                     "sweep: embedding endpoint failed (%s); skipping de-dup. "

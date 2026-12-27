@@ -12,7 +12,14 @@ import httpx
 
 from app.clients.openai_wire import HttpOpenAIWireAdapter
 from app.errors import EmbeddingModelUnavailable
-from app.model_policy import normalize_openai_base_url, strip_provider_prefix
+from app.model_policy import (
+    EmbeddingPurpose,
+    EmbeddingResult,
+    format_embedding_inputs,
+    normalize_openai_base_url,
+    resolve_embedding_spec,
+    strip_provider_prefix,
+)
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from app.model_runtime import ModelRuntime
@@ -78,14 +85,41 @@ class Embeddings:
         self._model = strip_provider_prefix(model) if model else ""
         self._api_key = api_key
 
-    async def embed(self, texts: list[str]) -> list[list[float]]:
-        """Return one float-vector per input text."""
+    async def embed_with_metadata(
+        self,
+        texts: list[str],
+        *,
+        purpose: EmbeddingPurpose = "raw",
+    ) -> EmbeddingResult:
+        """Compute vectors and return atomic model/dimension/family metadata."""
         if self._runtime is not None:
-            return await self._runtime.embed(texts)
-        return await embed_texts(
-            texts,
+            return await self._runtime.embed_with_metadata(texts, purpose=purpose)
+        spec = resolve_embedding_spec(self._model or "text-embedding-nomic-embed-text-v1.5")
+        formatted = format_embedding_inputs(texts, spec, purpose=purpose)
+        vectors = await embed_texts(
+            formatted,
             api_base=self._api_base or f"{DEFAULT_LMSTUDIO_BASE_URL}/v1",
             model=self._model or None,
             api_key=self._api_key,
             http_client=self._http_client,
         )
+        dims = len(vectors[0]) if vectors else 0
+        return EmbeddingResult(
+            vectors=vectors,
+            model_id=self._model or "text-embedding-nomic-embed-text-v1.5",
+            dimensions=dims,
+            family=spec.family,
+            format_id=spec.format_id,
+        )
+
+    async def embed(
+        self,
+        texts: list[str],
+        *,
+        purpose: EmbeddingPurpose = "raw",
+    ) -> list[list[float]]:
+        """Return one float-vector per input text."""
+        if self._runtime is not None:
+            return await self._runtime.embed(texts, purpose=purpose)
+        result = await self.embed_with_metadata(texts, purpose=purpose)
+        return result.vectors

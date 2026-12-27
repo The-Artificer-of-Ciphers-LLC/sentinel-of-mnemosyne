@@ -197,3 +197,46 @@ def test_build_setup_report_surfaces_actionable_issues() -> None:
     assert report.ready is False
     assert report.chat.status == "unreachable"
     assert report.issues[0].code == "no_local_server"
+
+
+def test_resolve_embedding_spec_and_format_across_all_families() -> None:
+    from app.model_policy import format_embedding_inputs, resolve_embedding_spec
+
+    nomic = resolve_embedding_spec("text-embedding-nomic-embed-text-v1.5")
+    assert nomic.family == "nomic"
+    assert format_embedding_inputs(["hello"], nomic, purpose="document") == ["search_document: hello"]
+    assert format_embedding_inputs(["hello"], nomic, purpose="query") == ["search_query: hello"]
+    assert format_embedding_inputs(["search_query: hello"], nomic, purpose="query") == ["search_query: hello"]
+    assert format_embedding_inputs(["hello"], nomic, purpose="raw") == ["hello"]
+
+    qwen3 = resolve_embedding_spec("mlx-community/Qwen3-Embedding-0.6B-4bit-DWQ")
+    assert qwen3.family == "qwen3-embedding"
+    assert qwen3.default_max_tokens == 32768
+    assert format_embedding_inputs(["doc"], qwen3, purpose="document") == ["doc"]
+    assert format_embedding_inputs(["flank"], qwen3, purpose="query")[0].startswith("Instruct:")
+
+    gemma = resolve_embedding_spec("embeddinggemma:latest")
+    assert gemma.family == "embeddinggemma"
+    assert format_embedding_inputs(["doc"], gemma, purpose="document") == ["title: none | text: doc"]
+    assert format_embedding_inputs(["q"], gemma, purpose="query") == ["task: search result | query: q"]
+
+    bge = resolve_embedding_spec("bge-m3:latest")
+    assert bge.family == "bge-m3"
+    assert format_embedding_inputs(["x"], bge, purpose="query") == ["x"]
+
+    mxbai = resolve_embedding_spec("mxbai-embed-large")
+    assert mxbai.family == "mxbai"
+    assert format_embedding_inputs(["q"], mxbai, purpose="query")[0].startswith("Represent this sentence")
+
+    e5_inst = resolve_embedding_spec("intfloat/multilingual-e5-large-instruct")
+    assert e5_inst.family == "e5-instruct"
+    assert format_embedding_inputs(["q"], e5_inst, purpose="query")[0].startswith("Instruct:")
+
+    e5 = resolve_embedding_spec("intfloat/e5-large-v2")
+    assert e5.family == "e5"
+    assert format_embedding_inputs(["d"], e5, purpose="document") == ["passage: d"]
+    assert format_embedding_inputs(["q"], e5, purpose="query") == ["query: q"]
+
+    plain = resolve_embedding_spec("custom-embedder-v1")
+    assert plain.family == "plain"
+    assert format_embedding_inputs(["x"], plain, purpose="query") == ["x"]
