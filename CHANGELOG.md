@@ -9,6 +9,11 @@ Tag format: `sentinel-v<version>` (individual component tags remain `<component>
 
 ## [Unreleased]
 
+## [0.59.2] - 2026-12-27
+
+### Fixed
+- Unified patch release bundling `interfaces/discord` `0.7.1` (fix `_dispatch_guarded` closure recursion on slash commands and default blank `persona_id` by domain in `/channel bind`, #161), `modules/pathfinder` `1.3.5` (GET-then-PUT fallback when Obsidian `patch_heading` returns HTTP 400/404 during Foundry NPC chat history projection, #162), and Diátaxis documentation + `.env.sample` onboarding & Forge world import streamlining (#163).
+
 ## [0.59.1] - 2026-12-27
 
 ### Fixed

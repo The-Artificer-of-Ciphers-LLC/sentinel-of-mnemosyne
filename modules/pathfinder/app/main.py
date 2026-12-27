@@ -306,7 +306,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 app = FastAPI(
     title="pf2e Module",
-    version="1.3.4",
+    version="1.3.5",
     description="Pathfinder 2e module for Sentinel of Mnemosyne",
     lifespan=lifespan,
 )
