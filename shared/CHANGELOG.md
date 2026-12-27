@@ -9,7 +9,12 @@ Tag format: `shared-v<version>`.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
 ### Added
+- `sentinel_shared.judge_contract` (`JudgePort`, `JudgeRequest`, `JudgeVerdict`, `Criterion`, `CriterionVerdict`, `DisabledJudgeAdapter`, `InMemoryJudgeAdapter`) with mandatory explicit polarity and `required`/`advisory` severity (ADR-0010).
+- `SentinelCoreClient.judge()` and `RemoteJudgeAdapter` in `shared/sentinel_client.py` (with repo-root lazy-import fallback for Discord).
+- Optional `purpose` parameter on `SentinelCoreClient.embed()` (omitted when unset for backwards compatibility).
 - `FamilyProfile` and unified model profile resolution (ADR-0007).
 - `SentinelCoreClient.complete()` and `SentinelCoreClient.embed()` HTTP client helpers.
 - `sentinel_shared.obsidian` (`ObsidianClientCore` + mixins) and `sentinel_shared.graph_check`.

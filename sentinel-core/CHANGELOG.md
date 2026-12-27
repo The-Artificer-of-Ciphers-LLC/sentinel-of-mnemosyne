@@ -9,6 +9,17 @@ Tag format: `core-v<version>` (legacy tags `v<version>` prior to component-scope
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-27
+
+### Added
+- OpenAI-standard local model runtime (`ModelRuntime` + `HttpOpenAIWireAdapter` with zero-config port auto-probing across `:1234`, `:11434`, `:11234`, `:8000`, `:8080`, ADR-0009).
+- Cross-platform `EmbeddingSpec` family prompt formatting (`purpose="document"|"query"|"raw"`), `extra_hosts: ["host.docker.internal:host-gateway"]` in `sentinel-core/compose.yml`, and optional multi-arch CPU `--embeddings` sidecar profile (`services/embeddings/compose.yml`) with lock-respecting fallback.
+- BYOC `JudgeRuntime`, `judge_policy.py`, and `POST /provider/judge` (`JUDGE_BASE_URL`, `JudgeSpec`, KV-prefix single-slot batching, `logprobs` calibration, selective `<no-think>` → `<think>` escalation, ADR-0010).
+
+### Changed
+- Deepened vault background-job lifecycle into unified `VaultJobs` (`app/services/vault_jobs.py`).
+- Updated core minor/patch dependencies and Diátaxis documentation.
+
 ## [0.56.1] - 2026-12-13
 
 ### Added

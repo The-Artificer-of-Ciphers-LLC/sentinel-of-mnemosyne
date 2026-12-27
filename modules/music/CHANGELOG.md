@@ -9,6 +9,11 @@ Tag format: `music-v<version>`.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-27
+
+### Changed
+- Updated `fastapi`, `uvicorn[standard]`, and minor/patch dependencies; rebuilt against `sentinel-shared` `0.2.0`.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added

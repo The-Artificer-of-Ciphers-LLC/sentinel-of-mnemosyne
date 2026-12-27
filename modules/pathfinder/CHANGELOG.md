@@ -9,6 +9,15 @@ Tag format: `pathfinder-v<version>`.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-27
+
+### Added
+- Multi-rule BYOC Decision Matrix (`app/rule_adjudicator.py`) with zero-LLM `plan_rule_query()`, cross-topic `retrieve_multi_facet()`, dynamic AoN trait criteria (`Flourish`, `Press`, `Open`, `Concentrate`, `Incapacitation`), bounded 1-pass auto-revision, `RULE_VERIFICATION_MODE`, and additive `RuleRulingOut.verification` (ADR-0010).
+
+### Changed
+- Propagated `purpose` and recorded Core's active embedding `model` returned by `POST /embeddings` instead of static `RULES_EMBEDDING_MODEL`.
+- Upgraded `rapidfuzz` to `4.0.1` and updated `uvicorn[standard]` + minor/patch dependencies.
+
 ## [1.2.0] - 2026-12-13
 
 ### Added

@@ -9,6 +9,15 @@ Tag format: `discord-v<version>`.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
+### Added
+- Ergonomic Hybrid Interactions Model (`sentinel_app.py`, `discord_commands.py`, `discord_renderer.py`, `action_token.py`, `surface_model.py`, ADR-0008): global `/sen`, `/vault`, `/music`, and `/pf` slash roots, message context menus, Components V2 `LayoutView`, Modals V2 with 20 MiB `FileUpload`, and signed stateless `ActionToken` buttons.
+- Optional `Rule Check` verification badge in `build_ruling_embed()` for multi-rule PF2e rulings (ADR-0010).
+
+### Changed
+- Updated `pyyaml` and aligned `shared/sentinel_client.py` lazy-import fallback for repo-root imports.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added
