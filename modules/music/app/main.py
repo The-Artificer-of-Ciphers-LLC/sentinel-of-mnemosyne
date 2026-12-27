@@ -74,7 +74,7 @@ async def _registration_heartbeat() -> None:
                 resp = await client.post(
                     f"{settings.sentinel_core_url}/modules/register",
                     json=REGISTRATION_PAYLOAD,
-                    headers={"X-Sentinel-Key": os.environ.get("SENTINEL_API_KEY", "")},
+                    headers={"X-Sentinel-Key": os.environ.get("SENTINEL_API_KEY") or settings.sentinel_api_key},
                     timeout=10.0,
                 )
                 resp.raise_for_status()
@@ -94,7 +94,7 @@ async def _register_with_retry(client: httpx.AsyncClient) -> None:
             resp = await client.post(
                 f"{settings.sentinel_core_url}/modules/register",
                 json=REGISTRATION_PAYLOAD,
-                headers={"X-Sentinel-Key": os.environ.get("SENTINEL_API_KEY", "")},
+                headers={"X-Sentinel-Key": os.environ.get("SENTINEL_API_KEY") or settings.sentinel_api_key},
                 timeout=10.0,
             )
             resp.raise_for_status()
@@ -145,7 +145,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 app = FastAPI(
     title="Music Module",
-    version="0.4.3",
+    version="0.4.4",
     description="Music Lesson Tracker module for Sentinel of Mnemosyne",
     lifespan=lifespan,
 )
