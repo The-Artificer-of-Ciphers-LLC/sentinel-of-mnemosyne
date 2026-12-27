@@ -127,7 +127,7 @@ async def bind_channel(req: BindChannelRequest, request: Request) -> dict:
             emotional_awareness=req.dimensions.emotional_awareness,
         )
         if req.dimensions is not None
-        else PersonalityDimensions()
+        else None
     )
     binding = ChannelBinding(
         address=ChannelAddress(
@@ -138,14 +138,14 @@ async def bind_channel(req: BindChannelRequest, request: Request) -> dict:
         ),
         domain_id=req.domain_id,
         persona_id=req.persona_id,
-        display_name=req.display_name or req.persona_id,
+        display_name=(req.display_name or "").strip(),
         avatar_url=req.avatar_url,
         access_mode=req.access_mode,
-        dimensions=dims,
+        dimensions=dims or PersonalityDimensions(),
         custom_prose=req.custom_prose,
     )
     try:
-        saved = gateway.bind_channel(binding, is_admin=True)
+        saved = gateway.bind_channel(binding, is_admin=True, dimensions_override=dims)
     except OwnerPrivilegeError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except (InvalidDomainError, MethodologyConflictError) as exc:

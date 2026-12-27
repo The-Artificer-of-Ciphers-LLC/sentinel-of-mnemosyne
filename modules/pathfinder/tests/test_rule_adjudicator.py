@@ -84,6 +84,27 @@ def test_build_pf2e_criteria_includes_dynamic_traits() -> None:
     assert "grounded_in_passages" in ids
     assert "trait_flourish" in ids
     assert len(criteria) <= 5
+    assert all(c.polarity == "violation_is_yes" for c in criteria)
+
+
+def test_build_pf2e_criteria_all_criteria_use_violation_is_yes_polarity() -> None:
+    plan = plan_rule_query(
+        "Do Bless and Heroism stack unless a specific override applies while using Flourish and Press?"
+    )
+    passages = [
+        (
+            _chunk(
+                "c1",
+                "combat",
+                "Traits",
+                "Flourish, Press, Open, Concentrate, and Incapacitation trait rules.",
+            ),
+            0.9,
+        ),
+    ]
+    criteria = build_pf2e_criteria(plan, passages)
+    assert criteria
+    assert all(c.polarity == "violation_is_yes" for c in criteria)
 
 
 async def test_adjudicate_ruling_skips_single_rule_and_revises_failing_multi_rule() -> None:

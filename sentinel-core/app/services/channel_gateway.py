@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Callable
+from typing import Any, Callable
 
 from app.models import MessageEnvelope
 from app.services.channel_binding import (
@@ -15,6 +15,8 @@ from app.services.channel_binding import (
 )
 from app.services.message_processing import MessageProcessor, MessageRequest, MessageResult
 from app.services.personality_engine import PersonalityEngine
+
+_UNSET: Any = object()
 
 
 class ChannelGateway:
@@ -44,14 +46,19 @@ class ChannelGateway:
         binding: ChannelBinding,
         *,
         is_admin: bool,
+        dimensions_override: Any = _UNSET,
     ) -> ChannelBinding:
         # Validate domain & methodology invariant before persisting.
         resolved_persona = self._personality.resolve_persona(
             binding.domain_id,
             binding.persona_id,
-            display_name=binding.display_name,
+            display_name=(binding.display_name or "").strip() or None,
             avatar_url=binding.avatar_url,
-            dimensions=binding.dimensions,
+            dimensions=(
+                binding.dimensions
+                if dimensions_override is _UNSET
+                else dimensions_override
+            ),
             custom_prose=binding.custom_prose,
         )
         normalized = replace(

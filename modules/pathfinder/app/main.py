@@ -239,6 +239,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         # longer crashes the whole module — see _build_rules_index_safely — it
         # degrades to rules_index=None (RAG disabled, 503 on /rule/query) while
         # every other endpoint keeps working.
+        _rule_module.rules_index_builder = lambda: _build_rules_index_safely(
+            build_rules_index, _rule_corpus_chunks, _rule_embed_fn
+        )
         _rule_module.rules_index = await _build_rules_index_safely(
             build_rules_index, _rule_corpus_chunks, _rule_embed_fn
         )
@@ -289,6 +292,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     _harvest_module.harvest_tables = None
     _rule_module.obsidian = None
     _rule_module.rules_index = None
+    _rule_module.rules_index_builder = None
     _rule_module.aon_url_map = None
     _session_module.obsidian = None
     _session_module.npc_roster_cache = None

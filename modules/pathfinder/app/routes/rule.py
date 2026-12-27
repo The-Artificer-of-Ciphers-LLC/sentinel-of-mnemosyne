@@ -16,8 +16,10 @@ in this file — enforced by grep gate. All writes are full-body PUT on the cach
 """
 from __future__ import annotations
 
+import asyncio
 import re
 
+from collections.abc import Awaitable, Callable
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
@@ -63,7 +65,25 @@ async def _query_embed_fn(texts: list[str], *, purpose: str = "query"):
 # Module-level singletons — set by main.py lifespan, patchable in tests.
 obsidian = None  # type: ignore[assignment]           # ObsidianClient after lifespan
 rules_index: RulesIndex | None = None
+rules_index_builder: Callable[[], Awaitable[RulesIndex | None]] | None = None
+_rules_index_lock = asyncio.Lock()
 aon_url_map: dict | None = None
+
+
+async def _ensure_rules_index() -> RulesIndex | None:
+    """Lazily build and cache ``rules_index`` when startup initialization degraded."""
+    global rules_index
+    if rules_index is not None:
+        return rules_index
+    if rules_index_builder is None:
+        return None
+    async with _rules_index_lock:
+        if rules_index is not None:
+            return rules_index
+        built = await rules_index_builder()
+        if built is not None:
+            rules_index = built
+        return rules_index
 
 
 # --- Input sanitiser (L-8 — mirrors _validate_monster_name) ---
@@ -194,13 +214,14 @@ class RuleRulingOut(BaseModel):
 @router.post("/query")
 async def rule_query(req: RuleQueryRequest) -> JSONResponse:
     """Rule Query HTTP adapter."""
+    active_index = await _ensure_rules_index()
     try:
         result = await execute_rule_query(
             query=req.query,
             user_id=req.user_id,
             deps=RuleQueryDependencies(
                 obsidian=obsidian,
-                rules_index=rules_index,  # type: ignore[arg-type]
+                rules_index=active_index,  # type: ignore[arg-type]
                 aon_url_map=aon_url_map,  # type: ignore[arg-type]
                 settings=settings,
                 keyword_classify_topic=keyword_classify_topic,
