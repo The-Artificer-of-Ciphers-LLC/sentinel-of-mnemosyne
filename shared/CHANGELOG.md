@@ -9,6 +9,11 @@ Tag format: `shared-v<version>`.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-27
+
+### Added
+- Packaged `sentinel-shared` (`setuptools` `[build-system]` exporting `sentinel_shared` and `sentinel_client`) as a real Python wheel/sdist installed into all 4 container images (`sentinel-core`, `sentinel-discord`, `sentinel-pathfinder`, `sentinel-music`) and attached to GitHub Releases.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

@@ -9,6 +9,11 @@ Tag format: `pathfinder-v<version>`.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-27
+
+### Changed
+- Installed packaged `sentinel-shared` (`0.2.1`) wheel into `sentinel-pathfinder`, and included `pathfinder` in unified release `sentinel-v0.58.0`.
+
 ## [1.3.0] - 2026-12-27
 
 ### Added

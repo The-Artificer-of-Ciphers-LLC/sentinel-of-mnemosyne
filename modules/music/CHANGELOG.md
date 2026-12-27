@@ -9,6 +9,11 @@ Tag format: `music-v<version>`.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-27
+
+### Fixed
+- Installed packaged `sentinel-shared` (`0.2.1`) wheel into `sentinel-music`, bundling `sentinel_client.py` alongside `sentinel_shared`, and included `music` in unified release `sentinel-v0.58.0`.
+
 ## [0.4.1] - 2026-12-27
 
 ### Changed

@@ -9,6 +9,11 @@ Tag format: `core-v<version>` (legacy tags `v<version>` prior to component-scope
 
 ## [Unreleased]
 
+## [0.57.2] - 2026-12-27
+
+### Changed
+- Installed packaged `sentinel-shared` (`0.2.1`) wheel into the `sentinel-core` Docker image via `pip install --no-deps`, and included `sentinel-core` in unified release `sentinel-v0.58.0`.
+
 ## [0.57.1] - 2026-12-27
 
 ### Added
