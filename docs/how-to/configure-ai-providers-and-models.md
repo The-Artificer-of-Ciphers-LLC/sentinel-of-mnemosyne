@@ -51,6 +51,21 @@ On a fresh vault, Sentinel Core auto-selects an embedding model and locks it onc
 
 ---
 
+## Run cross-platform embeddings (or the portable CPU sidecar)
+
+- **Shared local GPU server (recommended when available):** Load an embedding model (such as `nomic-embed-text-v1.5` or `bge-m3`) in LM Studio, Ollama, or `llama.cpp` on macOS, Windows, or Linux. Sentinel Core detects it automatically via `GET /v1/models`.
+- **Portable CPU-only sidecar (chat-only local server or cloud-only setups):** Start the multi-arch `llama.cpp` embeddings container alongside Sentinel:
+
+  ```bash
+  ./sentinel.sh --embeddings up -d
+  ```
+
+- **Override or disable the sidecar:** Set `EMBEDDINGS_SIDECAR_URL` in `.env` (or set it to `""` to disable fallback).
+
+For sidecar variables and supported model-family formatting rules, see [Configuration reference](../reference/configuration.md#embeddings). For how primary-server preference, `EmbeddingSpec` formatting, and vault-lock enforcement work, see [Architecture — Cross-platform embeddings](../explanation/architecture.md#cross-platform-embeddings-and-the-portable-cpu-sidecar).
+
+---
+
 ## Enable cloud fallback (Claude or remote OpenAI)
 
 ### Anthropic Claude fallback

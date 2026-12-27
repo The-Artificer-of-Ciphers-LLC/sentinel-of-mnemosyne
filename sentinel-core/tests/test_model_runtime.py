@@ -170,3 +170,138 @@ async def test_embed_with_metadata_formats_per_family_and_reformats_on_404() -> 
     assert res2.model_id == "qwen3-embedding:0.6b"
     assert res2.family == "qwen3-embedding"
     assert seen_inputs[-1][0].startswith("Instruct:")
+
+
+async def test_primary_embedding_model_beats_sidecar() -> None:
+    primary = FakeWire(["qwen3-14b", "bge-m3"])
+    sidecar = FakeWire(["nomic-embed-text-v1.5"])
+    runtime = ModelRuntime(primary, PolicyConfig(), sidecar_wire=sidecar)
+
+    profile = await runtime.resolve("embedding")
+    assert profile.model_id == "bge-m3"
+    assert sidecar.list_calls == 0
+
+    verdict = await runtime.is_ready("embedding")
+    assert verdict.ready is True
+    assert verdict.profile is not None and verdict.profile.model_id == "bge-m3"
+    assert sidecar.list_calls == 0
+
+
+async def test_chat_only_primary_falls_back_to_sidecar_with_family_formatting() -> None:
+    seen_sidecar_inputs: list[list[str]] = []
+
+    class RecordingSidecar(FakeWire):
+        async def create_embeddings(self, *, model_id: str, texts, timeout: float = 60.0):
+            seen_sidecar_inputs.append(list(texts))
+            return await super().create_embeddings(model_id=model_id, texts=texts, timeout=timeout)
+
+    primary = FakeWire(["qwen3-14b"])
+    sidecar = RecordingSidecar(["nomic-embed-text-v1.5"])
+    runtime = ModelRuntime(primary, PolicyConfig(), sidecar_wire=sidecar)
+
+    doc_res = await runtime.embed_with_metadata(["vault body"], purpose="document")
+    assert doc_res.model_id == "nomic-embed-text-v1.5"
+    assert doc_res.family == "nomic"
+    assert seen_sidecar_inputs[-1] == ["search_document: vault body"]
+
+    query_res = await runtime.embed_with_metadata(["search term"], purpose="query")
+    assert query_res.model_id == "nomic-embed-text-v1.5"
+    assert seen_sidecar_inputs[-1] == ["search_query: search term"]
+
+    verdict = await runtime.is_ready("embedding")
+    assert verdict.ready is True
+    assert verdict.profile is not None and verdict.profile.model_id == "nomic-embed-text-v1.5"
+
+
+async def test_cloud_only_uses_sidecar_for_embeddings() -> None:
+    primary = FakeWire(["qwen3-14b"])
+    sidecar = FakeWire(["nomic-embed-text-v1.5"])
+    runtime = ModelRuntime(
+        primary,
+        PolicyConfig(offline_fallback_model="anthropic/claude-haiku-4-5"),
+        sidecar_wire=sidecar,
+        cloud_configured=True,
+        cloud_only=True,
+    )
+
+    emb = await runtime.resolve("embedding")
+    assert emb.model_id == "nomic-embed-text-v1.5"
+    assert primary.list_calls == 0
+
+    verdict = await runtime.is_ready("embedding")
+    assert verdict.ready is True
+
+    report = await runtime.setup_report()
+    assert report.embeddings.status == "ready"
+
+    res = await runtime.embed_with_metadata(["hello"], purpose="query")
+    assert res.model_id == "nomic-embed-text-v1.5"
+
+
+async def test_locked_vault_refuses_mismatched_sidecar_and_allows_match() -> None:
+    primary = FakeWire(["qwen3-14b"])
+    sidecar = FakeWire(["nomic-embed-text-v1.5"])
+    lock = InMemoryEmbeddingLock("bge-m3")
+    runtime = ModelRuntime(
+        primary,
+        PolicyConfig(),
+        sidecar_wire=sidecar,
+        embedding_lock=lock,
+    )
+
+    with pytest.raises(EmbeddingModelDriftError) as exc:
+        await runtime.resolve("embedding")
+    assert exc.value.expected_model == "bge-m3"
+
+    # Matching sidecar succeeds
+    sidecar.models = ["bge-m3"]
+    runtime.invalidate()
+    profile = await runtime.resolve("embedding")
+    assert profile.model_id == "bge-m3"
+
+
+async def test_explicit_embedding_wire_ignores_sidecar() -> None:
+    primary = FakeWire(["qwen3-14b"])
+    explicit_embed = FakeWire(["bge-m3"])
+    sidecar = FakeWire(["nomic-embed-text-v1.5"])
+    runtime = ModelRuntime(
+        primary,
+        PolicyConfig(),
+        embedding_wire=explicit_embed,
+        sidecar_wire=sidecar,
+    )
+
+    profile = await runtime.resolve("embedding")
+    assert profile.model_id == "bge-m3"
+    assert sidecar.list_calls == 0
+
+
+async def test_sidecar_negative_cache_skips_probes_until_ttl_or_refresh() -> None:
+    now = 100.0
+    primary = FakeWire(["qwen3-14b"])
+    sidecar = FakeWire(["nomic-embed-text-v1.5"])
+    sidecar.fail_list = True
+    runtime = ModelRuntime(
+        primary,
+        PolicyConfig(),
+        sidecar_wire=sidecar,
+        sidecar_negative_ttl=10.0,
+        clock=lambda: now,
+    )
+
+    with pytest.raises(Exception):
+        await runtime.resolve("embedding")
+    assert sidecar.list_calls == 1
+
+    # Within negative TTL: sidecar is not re-probed
+    now += 5.0
+    with pytest.raises(Exception):
+        await runtime.resolve("embedding")
+    assert sidecar.list_calls == 1
+
+    # After TTL expires: sidecar is probed again and succeeds
+    now += 6.0
+    sidecar.fail_list = False
+    profile = await runtime.resolve("embedding")
+    assert profile.model_id == "nomic-embed-text-v1.5"
+    assert sidecar.list_calls == 2

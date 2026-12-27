@@ -16,6 +16,7 @@ for arg in "$@"; do
     --coder)          PROFILES+=("coder") ;;
     --obsidian)       PROFILES+=("obsidian") ;;
     --obsidian-proxy) PROFILES+=("obsidian-proxy") ;;
+    --embeddings)     PROFILES+=("embeddings") ;;
     *)                ARGS+=("$arg") ;;
   esac
 done
@@ -27,7 +28,7 @@ done
 
 # On teardown, include all known opt-in profiles so profiled services (e.g. pi-harness)
 # are stopped even when the caller didn't pass their --flag.
-ALL_KNOWN_PROFILES=(discord pf2e music finance trader coder obsidian obsidian-proxy)
+ALL_KNOWN_PROFILES=(discord pf2e music finance trader coder obsidian obsidian-proxy embeddings)
 for arg in ${ARGS[@]+"${ARGS[@]}"}; do
   if [[ "$arg" == "down" ]]; then
     for p in "${ALL_KNOWN_PROFILES[@]}"; do

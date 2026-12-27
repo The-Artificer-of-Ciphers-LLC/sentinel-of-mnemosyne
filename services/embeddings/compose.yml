@@ -1,0 +1,32 @@
+# Optional portable CPU-only embeddings sidecar for Sentinel of Mnemosyne.
+# Multi-arch (linux/amd64 and linux/arm64) via llama.cpp server — no GPU drivers required.
+# Activated via: ./sentinel.sh --embeddings up -d
+
+services:
+  sentinel-embeddings:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    container_name: sentinel-embeddings
+    profiles: ["embeddings"]
+    restart: unless-stopped
+    command:
+      - --embeddings
+      - --hf-repo
+      - ${EMBEDDINGS_SIDECAR_REPO:-nomic-ai/nomic-embed-text-v1.5-GGUF:Q8_0}
+      - --alias
+      - ${EMBEDDINGS_SIDECAR_MODEL:-nomic-embed-text-v1.5}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8081"
+    volumes:
+      - sentinel_embeddings_cache:/root/.cache/llama.cpp
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8081/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  sentinel_embeddings_cache:
+    name: sentinel_embeddings_cache

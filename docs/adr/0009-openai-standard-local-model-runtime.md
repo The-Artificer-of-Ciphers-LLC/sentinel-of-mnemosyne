@@ -66,3 +66,12 @@ Replace the vendored local-model layer with one deep runtime module (`ModelRunti
 - Adding any new OpenAI-compatible local or hosted backend (vLLM, Jan, LocalAI, OpenRouter, etc.) requires zero code changes and zero new env vars.
 - `app/services/provider_router.py` no longer imports `litellm` directly (and is removed from `test_ai_agnostic_guardrail.py`'s exclusion list).
 - Unauthenticated `GET /health` continues to emit only boolean/enum readiness states (`chat_model`, `embedding_model`, `setup_ready`) without leaking URLs or model IDs (`T-42-08`), while authenticated `GET /status` surfaces full `SetupReport` diagnostics.
+
+---
+
+## Addendum — Cross-Platform Embedding Seam & Portable CPU Sidecar
+
+- **Deep family-formatting seam (`EmbeddingSpec` + `purpose`):** `model_policy.resolve_embedding_spec()` and `format_embedding_inputs()` centralize per-family prompt formatting (`nomic`, `bge`, `e5`, `snowflake-arctic`, `qwen3`, `mxbai`, and generic fallback) inside `sentinel-core` for `purpose="document" | "query" | "raw"`. Callers (`vault_sweeper`, `pipeline_orchestrator`, `migration_orchestrator`, `recall`, and external modules via `POST /embeddings`) never concatenate model-specific prefixes.
+- **Core-to-Pathfinder model provenance:** `POST /embeddings` returns `model` and `dimensions` alongside `embeddings`, and `modules/pathfinder` records Core's active model rather than assuming a static `RULES_EMBEDDING_MODEL`.
+- **Linux host-gateway reachability:** `sentinel-core/compose.yml` declares `extra_hosts: ["host.docker.internal:host-gateway"]` so `host.docker.internal` probing works on Linux Docker Engine as well as Docker Desktop.
+- **Optional portable multi-arch CPU sidecar (`--embeddings`):** `services/embeddings/compose.yml` (`profiles: ["embeddings"]`) runs `ghcr.io/ggml-org/llama.cpp:server` (`linux/amd64` + `linux/arm64`) on `:8081`. `ModelRuntime` falls back to `sidecar_wire` (`EMBEDDINGS_SIDECAR_URL`) only when using the shared wire and the primary server has no matching embedding model (or `cloud_only=True`), with a 10s negative cache when stopped and strict `VaultEmbeddingLock` enforcement across both wires.
