@@ -14,10 +14,11 @@ import hashlib
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 
+from app.rule_adjudicator import adjudicate_ruling, plan_rule_query, retrieve_multi_facet
 from app.rules import (
     D_07_DECLINE_TEMPLATE,
     RETRIEVAL_SIMILARITY_THRESHOLD,
@@ -33,6 +34,7 @@ from app.rules import (
     retrieve,
 )
 from sentinel_shared.embedding_codec import decode_embedding, encode_embedding
+from sentinel_shared.judge_contract import JudgePort
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +64,9 @@ class RuleQueryDependencies:
     embed_texts: Callable[..., Awaitable[list[list[float]]]]
     generate_ruling_from_passages: Callable[..., Awaitable[dict]]
     generate_ruling_fallback: Callable[..., Awaitable[dict]]
+    judge: JudgePort | None = None
+    revise_ruling_from_passages: Callable[..., Awaitable[dict]] | None = None
+    verification_mode: Literal["auto", "always", "off"] = "auto"
 
 
 def _now_iso() -> str:
@@ -116,6 +121,7 @@ async def execute_rule_query(
 
     q_norm = normalize_query(query)
     q_hash = query_hash(query)
+    plan = plan_rule_query(query)
 
     topic = deps.keyword_classify_topic(query)
     if topic is None:
@@ -149,34 +155,45 @@ async def execute_rule_query(
             return strip_internal_fields(parsed)
         logger.warning("rule_query: cache malformed at %s; re-composing", cache_path)
 
+    embed_inputs = [q_norm, *plan.facet_queries] if plan.is_multi_rule and plan.facet_queries else [q_norm]
     try:
         try:
-            raw_embed = await deps.embed_texts([q_norm], purpose="query")
+            raw_embed = await deps.embed_texts(embed_inputs, purpose="query")
         except TypeError:
-            raw_embed = await deps.embed_texts([q_norm])
+            raw_embed = await deps.embed_texts(embed_inputs)
     except Exception as exc:
         logger.error("rule_query: embed failed: %s", exc)
         raise RuleQueryEmbeddingError(str(exc)) from exc
 
     active_model = ""
     if isinstance(raw_embed, tuple) and len(raw_embed) == 2:
-        query_vecs, active_model = raw_embed
+        all_vecs, active_model = raw_embed
     else:
-        query_vecs = raw_embed
+        all_vecs = raw_embed
     if not active_model:
         active_model = (
             getattr(deps.rules_index, "embedding_model", "")
             or deps.settings.rules_embedding_model
         )
-    query_vec = np.asarray(query_vecs[0], dtype=np.float32)
+    query_vec = np.asarray(all_vecs[0], dtype=np.float32)
+    facet_vecs = [np.asarray(v, dtype=np.float32) for v in all_vecs[1:]]
 
-    retrieved = retrieve(
-        deps.rules_index,
-        query_vec,
-        topic,
-        k=3,
-        threshold=RETRIEVAL_SIMILARITY_THRESHOLD,
-    )
+    if plan.is_multi_rule:
+        topics_for_retrieval = list(dict.fromkeys([topic, *plan.matched_topics]))
+        retrieved = retrieve_multi_facet(
+            deps.rules_index,
+            query_vec,
+            facet_vecs,
+            topics_for_retrieval,
+        )
+    else:
+        retrieved = retrieve(
+            deps.rules_index,
+            query_vec,
+            topic,
+            k=3,
+            threshold=RETRIEVAL_SIMILARITY_THRESHOLD,
+        )
 
     topic_prefix = f"{RULING_CACHE_PATH_PREFIX}/{topic}/"
     try:
@@ -237,26 +254,27 @@ async def execute_rule_query(
         )
         return strip_internal_fields(reuse_parsed)
 
+    enriched: list = []
+    for chunk, score in retrieved:
+        if not chunk.aon_url:
+            book_map = deps.aon_url_map.get(chunk.book, {})
+            url = book_map.get(chunk.section)
+            if url:
+                chunk = chunk.model_copy(update={"aon_url": url})
+        enriched.append((chunk, score))
+
     try:
-        if retrieved:
-            enriched: list = []
-            for chunk, score in retrieved:
-                if not chunk.aon_url:
-                    book_map = deps.aon_url_map.get(chunk.book, {})
-                    url = book_map.get(chunk.section)
-                    if url:
-                        chunk = chunk.model_copy(update={"aon_url": url})
-                enriched.append((chunk, score))
-            result = await deps.generate_ruling_from_passages(
-                query=query,
-                passages=enriched,
-                topic=topic,
-            )
-        else:
-            result = await deps.generate_ruling_fallback(
-                query=query,
-                topic=topic,
-            )
+        result, should_cache = await adjudicate_ruling(
+            query=query,
+            topic=topic,
+            plan=plan,
+            passages=enriched,
+            compose_from_passages=deps.generate_ruling_from_passages,
+            compose_fallback=deps.generate_ruling_fallback,
+            revise_from_passages=deps.revise_ruling_from_passages,
+            judge=deps.judge,
+            verification_mode=deps.verification_mode,
+        )
     except Exception as exc:
         logger.error(
             "rule_query: LLM composition failed for user=%s topic=%s: %s",
@@ -275,19 +293,26 @@ async def execute_rule_query(
     result["reused"] = False
     result["reuse_note"] = ""
 
-    try:
-        await deps.obsidian.put_note(cache_path, build_ruling_markdown(result))
+    if should_cache:
+        try:
+            await deps.obsidian.put_note(cache_path, build_ruling_markdown(result))
+            logger.info(
+                "rule_query: cached fresh ruling user=%s topic=%s marker=%s",
+                user_id,
+                topic,
+                result.get("marker"),
+            )
+        except Exception as exc:
+            logger.warning(
+                "rule_query: cache PUT failed for %s: %s (degrading — still returning)",
+                cache_path,
+                exc,
+            )
+    else:
         logger.info(
-            "rule_query: cached fresh ruling user=%s topic=%s marker=%s",
+            "rule_query: skipping cache write for needs_review ruling user=%s topic=%s",
             user_id,
             topic,
-            result.get("marker"),
-        )
-    except Exception as exc:
-        logger.warning(
-            "rule_query: cache PUT failed for %s: %s (degrading — still returning)",
-            cache_path,
-            exc,
         )
 
     return strip_internal_fields(result)

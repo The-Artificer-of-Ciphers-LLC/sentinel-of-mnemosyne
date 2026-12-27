@@ -231,7 +231,7 @@ Pathfinder registers these routes:
 | `POST` | `/npc/pdf` | Generate a PDF stat card |
 | `POST` | `/npc/say` | Generate in-character NPC dialogue |
 | `POST` | `/harvest` | Monster harvest report |
-| `POST` | `/rule/query` | PF2e rules query |
+| `POST` | `/rule/query` | PF2e rules query (returns `RuleRulingOut`, including optional `verification` matrix summary on multi-rule queries when judge is active) |
 | `POST` | `/rule/show` | Show cached rulings under a topic |
 | `POST` | `/rule/history` | Recent cached rulings |
 | `POST` | `/rule/list` | List cached rule topics |

@@ -645,6 +645,8 @@ def build_ruling_markdown(result: dict) -> str:
         "embedding_hash": embedding_hash,
         "query_embedding": query_embedding_b64,
     }
+    if isinstance(result.get("verification"), dict):
+        frontmatter["verification"] = result["verification"]
     fm_yaml = yaml.dump(
         frontmatter,
         sort_keys=False,
@@ -729,7 +731,7 @@ def _parse_ruling_cache(note_text: str) -> dict | None:
         if not isinstance(citations, list):
             citations = []
 
-        return {
+        out = {
             "question": fm.get("question", ""),
             "answer": fm.get("answer", ""),
             "why": fm.get("why", ""),
@@ -746,6 +748,9 @@ def _parse_ruling_cache(note_text: str) -> dict | None:
             "embedding_hash": fm.get("embedding_hash", ""),
             "query_embedding": fm.get("query_embedding", ""),
         }
+        if isinstance(fm.get("verification"), dict):
+            out["verification"] = fm["verification"]
+        return out
     except Exception as exc:
         logger.warning("Rule cache parse failed: %s", exc)
         return None

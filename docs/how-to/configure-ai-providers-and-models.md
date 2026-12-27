@@ -79,6 +79,7 @@ To verify multi-rule rulings or policy criteria without adding a new Sentinel co
 
 3. *(Optional)* If the server requires authentication, put the token in `secrets/judge_api_key` (or `JUDGE_API_KEY` in `.env`).
 4. Restart Sentinel Core (`./sentinel.sh up -d`) and confirm `"judge"` is `"ready"` in `GET /status`.
+5. *(Optional)* In Pathfinder, `RULE_VERIFICATION_MODE=auto` *(default)* automatically verifies multi-rule combination queries (`always` checks all corpus-hit rulings; `off` disables verification).
 
 See [Configuration reference](../reference/configuration.md#byoc-judge) for judge variables and [Architecture — BYOC Judge & Decision Matrix](../explanation/architecture.md#byoc-judge-and-decision-matrix) for how escalation and degradation work.
 

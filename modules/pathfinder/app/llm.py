@@ -41,7 +41,7 @@ import httpx
 import litellm
 
 from app.config import settings
-from sentinel_client import SentinelCoreClient
+from sentinel_client import RemoteJudgeAdapter, SentinelCoreClient
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +57,7 @@ _core_client = SentinelCoreClient(
     base_url=settings.sentinel_core_url,
     api_key=settings.sentinel_api_key,
 )
+core_rule_judge = RemoteJudgeAdapter(_core_client)
 
 
 # Suppress litellm's verbose startup logs
@@ -705,6 +706,78 @@ async def generate_ruling_from_passages(
     return normalized
 
 
+async def revise_ruling_from_passages(
+    *,
+    query: str,
+    passages: list,
+    topic: str,
+    draft: dict,
+    failed_criteria: tuple,
+) -> dict:
+    """Revise a draft ruling once using failed Decision Matrix criteria and cited passages."""
+    from app.rules import _normalize_ruling_output, _validate_ruling_shape, check_ruling_answer_sanity
+
+    passage_lines: list[str] = []
+    citations_out: list[dict] = []
+    source_label: str | None = None
+    for i, item in enumerate(passages, start=1):
+        chunk, _sim = item
+        header = _render_citation_label(chunk)
+        text = (getattr(chunk, "text", "") or "")[:1200]
+        passage_lines.append(f"[Passage {i}] {header}\n{text}")
+        citations_out.append(_chunk_to_citation_dict(chunk))
+        if source_label is None:
+            source_label = header
+
+    failed_summary = "\n".join(
+        f"- {getattr(c, 'label', str(c))}: check failed"
+        for c in failed_criteria
+    )
+    system_prompt = (
+        "You are a Pathfinder 2e Remaster rules adjudicator correcting a draft ruling. "
+        "Fix every failed verification criterion below using ONLY the provided passages. "
+        "Return ONLY a JSON object with keys: \"question\", \"answer\", \"why\", \"marker\" (\"source\")."
+    )
+    safe_query = query.replace("`", "'") if isinstance(query, str) else ""
+    user_prompt = (
+        f"Query: `{safe_query}`\n\n"
+        f"Draft Answer: {draft.get('answer', '')}\n"
+        f"Draft Why: {draft.get('why', '')}\n\n"
+        f"Failed Verification Checks:\n{failed_summary}\n\n"
+        f"Passages:\n" + "\n\n".join(passage_lines)
+    )
+
+    async with httpx.AsyncClient() as client:
+        res = await _core_client.complete(
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            client=client,
+            task="chat",
+        )
+    raw = res["content"] or ""
+    stripped = _strip_code_fences(raw).strip()
+    try:
+        parsed = json.loads(stripped)
+    except json.JSONDecodeError:
+        salvaged = stripped[:_RULING_MAX_ANSWER_CHARS] or "_(no answer)_"
+        check_ruling_answer_sanity(salvaged, allow_empty=(not stripped))
+        parsed = {"question": query, "answer": salvaged, "why": ""}
+
+    if not isinstance(parsed, dict):
+        parsed = {"question": query, "answer": "", "why": ""}
+    parsed["source"] = source_label
+    parsed["citations"] = citations_out
+    if isinstance(parsed.get("answer"), str):
+        parsed["answer"] = parsed["answer"][:_RULING_MAX_ANSWER_CHARS]
+    if isinstance(parsed.get("why"), str):
+        parsed["why"] = parsed["why"][:_RULING_MAX_WHY_CHARS]
+    normalized = _normalize_ruling_output(parsed, topic=topic, query=query, marker="source")
+    _validate_ruling_shape(normalized)
+    return normalized
+
+
 # ---------------------------------------------------------------------------
 # Phase 34 — Session Notes LLM helpers (Wave 2 / Plan 34-03)
 # ---------------------------------------------------------------------------
@@ -917,7 +990,6 @@ async def generate_ruling_fallback(query: str, topic: str) -> dict:
     if isinstance(parsed.get("why"), str):
         parsed["why"] = parsed["why"][:_RULING_MAX_WHY_CHARS]
 
-    # L-2 normalize BEFORE validate — clamp-before-validate invariant.
     normalized = _normalize_ruling_output(
         parsed, topic=topic, query=query, marker="generated"
     )
