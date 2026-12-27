@@ -4,10 +4,10 @@ In this tutorial, you will take Sentinel of Mnemosyne from an empty folder to a 
 
 **What you will set up:**
 
-- **Sentinel Core** (`v0.56.0`, powered by **Shared** `v0.1.0`) — routing, recall, and Obsidian vault writes
-- **Discord Interface** (`v0.4.0`) — `/sen` chat and `:command` dispatch
-- **Pathfinder 2e Module** (`v1.1.3`) — rules lookup, NPC attribution, session notes, and Foundry VTT search/summarization
-- **Music Module** (`v0.3.0`) — practice logs, lessons, ideas, history, routines, and ListenBrainz/Discogs discovery
+- **Sentinel Core** (`v0.56.1`, powered by **Shared** `v0.1.0`) — routing, recall, `VaultJobs`, and Obsidian vault writes
+- **Discord Interface** (`v0.5.0`) — `/sen`, `/vault`, `/music`, `/pf` slash commands, context menus, Modals V2, and optional `:command` compatibility
+- **Pathfinder 2e Module** (`v1.2.0`) — rules lookup, NPC attribution, session notes, and Foundry VTT search/summarization
+- **Music Module** (`v0.4.0`) — practice logs, lessons, ideas, history, routines, and ListenBrainz/Discogs discovery
 - *(Optional Tier-2)* **macOS iMessage Bridge** — runs natively on macOS via `interfaces/imessage/launch.sh` (not in Docker)
 
 > [!NOTE]
@@ -21,7 +21,7 @@ Before you begin, make sure you have:
 
 1. **Docker Desktop** (macOS) or **Docker Engine + Compose v2.20+** (Linux)
 2. **Obsidian** with the **Local REST API** community plugin installed, enabled, and listening in **HTTP mode on port `27123`** *(running on a headless Linux server without desktop Obsidian? See [How to run Obsidian in Docker](../how-to/run-obsidian-in-docker.md))*
-3. **A Discord bot application** with a bot token and **Message Content Intent** enabled
+3. **A Discord bot application** with a bot token (`Message Content Intent` is optional—leave it off for pure Interactions, or enable it only if you also want legacy `:command` shortcuts)
 4. **One inference backend** (you will choose one in Step 4):
    - **LM Studio** *(default)* on port `1234` with a chat model (for example `google/gemma-4-31b`) and an embedding model (`text-embedding-nomic-embed-text-v1.5`) loaded
    - **`mlx-serve`** on port `11234`
@@ -123,8 +123,9 @@ sentinel_api_key OK
 Open `.env` in your editor and set:
 
 1. `OBSIDIAN_VAULT_PATH=/path/to/your/obsidian/vault` (your real Obsidian vault folder on the host)
-2. `DISCORD_ALLOWED_CHANNELS=<comma_separated_channel_ids>`
-3. `SENTINEL_ADMIN_USER_IDS=<your_discord_user_id>`
+2. `DISCORD_MESSAGE_CONTENT=auto` (or `disabled` for pure Interactions; optionally set `DISCORD_DEV_GUILD_ID=<your_server_id>` for instant slash-command sync)
+3. `DISCORD_ALLOWED_CHANNELS=<comma_separated_channel_ids>`
+4. `SENTINEL_ADMIN_USER_IDS=<your_discord_user_id>`
 
 Next, configure **one** of the 5 supported inference backends in `.env`:
 
@@ -224,38 +225,36 @@ A JSON response envelope containing `"content"` from your configured AI provider
 In an allowed Discord channel (`DISCORD_ALLOWED_CHANNELS`), send:
 
 ```text
-/sen :help
+/sen prompt:Hello Sentinel!
 ```
 
 **Expected output:**
 
-The bot creates a public thread and lists all command categories, including `:pf` and `:music`.
+The bot responds with a Components V2 message and an inline **Reply** button.
 
-Inside that thread (or a new `/sen` message), test **Pathfinder 2e** (`v1.1.3` — rules, NPC attribution, and Foundry search):
+Next, test **Pathfinder 2e** (`v1.2.0` — rules, NPC attribution, and Foundry search):
 
 ```text
-:pf rule list
-:pf foundry search goblin
+/pf rule list
 ```
 
 **Expected output:**
 
-- `:pf rule list` lists loaded rules corpora or confirms rules lookup is ready.
-- `:pf foundry search goblin` searches imported Foundry chat logs (or reports no matching logs yet if you have not imported any).
+- `/pf rule list` lists loaded rules corpora or confirms rules lookup is ready.
 
-Next, test the **Music Module** (`v0.3.0` — practice, lesson, idea, history, routine, discovery):
+Next, test the **Music Module** (`v0.4.0` — practice, lesson, idea, history, routine, discovery):
 
 ```text
-:music status
-:music practice guitar | 25 | focus=scales
-:music streak
+/music status
+/music practice instrument:guitar minutes:25 notes:scales
+/music stats
 ```
 
 **Expected output:**
 
-- `:music status` reports the music module is healthy.
-- `:music practice ...` logs a 25-minute guitar practice session to `music/` in your Obsidian vault and confirms the entry.
-- `:music streak` returns your current and longest practice streak.
+- `/music status` reports the music module is healthy.
+- `/music practice ...` logs a 25-minute guitar practice session to `music/` in your Obsidian vault and confirms the entry.
+- `/music stats` returns your practice totals and streak.
 
 ---
 
@@ -267,7 +266,8 @@ The Apple Messages bridge cannot run in Docker because it reads the local macOS 
 
 ## Next steps
 
-- [Have your first conversation with Sentinel](first-conversation.md) — run `:onboard` and inspect saved sessions in `ops/sessions/`
+- [Have your first conversation with Sentinel](first-conversation.md) — run `/vault onboard` and inspect saved sessions in `ops/sessions/`
+- [How to set up and migrate the Discord bot](../how-to/setup-and-migrate-discord.md) — configure Portal intents, `DISCORD_DEV_GUILD_ID`, and migrate from `:cmd`
 - [Set up Sentinel Connector for the first time](foundry-first-setup.md) — connect Foundry VTT to the Pathfinder 2e module
 - [How to configure AI providers and models](../how-to/configure-ai-providers-and-models.md) — tune `ActiveModel` and fallback providers
 - [Feature reference](../reference/features.md) — full inventory of shipped capabilities

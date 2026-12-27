@@ -1,7 +1,7 @@
 # Sentinel API and contracts reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.55.0`, Discord interface `v0.3.0`, Pathfinder module `v1.1.3`, Music module `v0.2.0`, Shared `v0.1.0`
+**Version audit:** Sentinel Core `v0.56.1`, Discord interface `v0.5.0`, Pathfinder module `v1.2.0`, Music module `v0.4.0`, Shared `v0.1.0`
 **Scope:** HTTP APIs, message envelopes, module registration, container contracts, deployment files, and route inventory.
 
 For rationale, see [Architecture](../explanation/architecture.md). For vault paths, see [Obsidian Vault Layout](obsidian-vault.md). For environment variables, see [Configuration](configuration.md). For feature coverage, see [Feature Reference](features.md).
@@ -69,15 +69,15 @@ Memtrace maps the HTTP endpoints across the repository, including Core and Pathf
 | `GET` | `/inbox` | yes | List pending inbox entries with Discord-ready rendering |
 | `POST` | `/inbox/classify` | yes | File an inbox entry under a topic |
 | `POST` | `/inbox/discard` | yes | Remove an inbox entry without filing |
-| `POST` | `/vault/sweep/start` | yes | Admin-gated vault sweep start; supports dry-run and force reclassify |
-| `GET` | `/vault/sweep/status` | yes | Return current or last sweep status |
+| `POST` | `/vault/sweep/start` | yes | Admin-gated vault sweep start (`VaultJobs`); supports dry-run and force reclassify |
+| `GET` | `/vault/sweep/status` | yes | Return current or last `VaultJobs` sweep status |
 | `GET` | `/vault/graph` | yes | Wikilink-graph report: note count, orphans, hub count, link density |
 | `GET` | `/vault/stats` | yes | Vault metrics |
 | `GET` | `/vault/check` | yes | Per-note `_schema` compliance report |
-| `POST` | `/vault/pipeline/start` | yes | Admin-gated; start a 6 Rs pipeline background run |
-| `GET` | `/vault/pipeline/status` | yes | Report 6 Rs pipeline run status |
-| `POST` | `/vault/migrate/start` | yes | Admin-gated; start the one-shot flat-7 → PARA/ops migration |
-| `GET` | `/vault/migrate/status` | yes | Report migration status |
+| `POST` | `/vault/pipeline/start` | yes | Admin-gated; start a 6 Rs pipeline background run (`VaultJobs`) |
+| `GET` | `/vault/pipeline/status` | yes | Report `VaultJobs` 6 Rs pipeline run status |
+| `POST` | `/vault/migrate/start` | yes | Admin-gated; start the one-shot flat-7 → PARA/ops migration (`VaultJobs`) |
+| `GET` | `/vault/migrate/status` | yes | Report `VaultJobs` migration status |
 | `GET` | `/self/profile/status` | yes | Report `self/` onboarding profile completeness and unfilled paths |
 | `POST` | `/self/profile` | yes | Admin-gated; write a canonical `self/` profile file |
 | `POST` | `/modules/register` | yes | Module startup registration |

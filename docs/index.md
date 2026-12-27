@@ -28,6 +28,7 @@ Goal-oriented recipes that assume you know the basics and need to accomplish a s
 | [How to run the second-brain pipeline](how-to/run-the-second-brain-pipeline.md) | Capture notes, triage `inbox/`, run the 6 Rs pipeline, and check graph health |
 | [How to onboard a Pathfinder player](how-to/onboard-a-player.md) | Add a new player to the Pathfinder 2e module |
 | [How to configure Tailscale HTTPS for Forge-hosted games](how-to/foundry-forge-tailscale.md) | Expose a local Sentinel instance over HTTPS for Forge VTT |
+| [How to set up and migrate the Discord bot](how-to/setup-and-migrate-discord.md) | Configure Discord Portal intents, `DISCORD_DEV_GUILD_ID`, and migrate `:cmd` workflows |
 | [How to troubleshoot the Discord interface](how-to/troubleshoot-discord.md) | Diagnose and fix common Discord bot issues |
 | [How to troubleshoot the Foundry module](how-to/troubleshoot-foundry.md) | Diagnose and fix common Foundry VTT integration issues |
 | [How to build a Sentinel module](how-to/build-a-module.md) | Scaffold, register, and test a new Path B module container |
@@ -58,6 +59,7 @@ Background reading that builds conceptual understanding—context, trade-offs, a
 | Doc | Purpose |
 |---|---|
 | [Architecture](explanation/architecture.md) | How the components fit together, design decisions, and request flow |
+| [About the Discord interaction model](explanation/discord-interaction-model.md) | Why Sentinel uses 4 slash roots, context menus, Components V2, `ActionToken`, and zero-intent fallback |
 | [About second-brain memory](explanation/second-brain-memory.md) | Recall tiers, `SemanticRecall` sidecar, PARA taxonomy, and the 6 Rs pipeline |
 | [About the multi-module release strategy](explanation/release-strategy.md) | Independent component versioning, `shared/` propagation, and 4-checkpoint releases |
 
@@ -74,6 +76,7 @@ Background reading that builds conceptual understanding—context, trade-offs, a
 | [ADR-0005](adr/0005-typed-session-summary.md) | Typed `SessionSummary` and `RetentionPolicy` |
 | [ADR-0006](adr/0006-pathfinder-command-contracts.md) | Noun-specific Pathfinder command contracts |
 | [ADR-0007](adr/0007-active-model-seam.md) | Request-time `ActiveModel` seam |
+| [ADR-0008](adr/0008-discord-interaction-model.md) | Ergonomic Hybrid Discord Interactions Model |
 | [Product Requirements Document](PRD-Sentinel-of-Mnemosyne.md) | Vision, module specs, and milestone definitions |
 | [Roadmap](../ROADMAP.md) | High-level milestone status and upcoming releases |
 | [Release Audit & Roadmap 2026](plans/RELEASE-AUDIT-AND-ROADMAP-2026.md) | Detailed feature audit, gap plan, and `v0.6.0`–`v1.0.0` roadmap |
