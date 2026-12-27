@@ -347,6 +347,19 @@ async def test_embed_sends_only_texts_no_model_or_base_url(client):
     assert mock_http.post.call_args.kwargs["json"] == {"texts": ["a"]}
 
 
+async def test_embed_forwards_explicit_purpose(client):
+    """When purpose is explicitly provided, it is forwarded in the JSON payload."""
+    mock_resp = MagicMock()
+    mock_resp.json.return_value = {"embeddings": [[0.1]], "model": "nomic"}
+    mock_resp.raise_for_status = MagicMock()
+
+    mock_http = AsyncMock()
+    mock_http.post = AsyncMock(return_value=mock_resp)
+
+    await client.embed(["a"], mock_http, purpose="query")
+    assert mock_http.post.call_args.kwargs["json"] == {"texts": ["a"], "purpose": "query"}
+
+
 async def test_embed_raises_http_status_error(client):
     """4xx/5xx HTTPStatusError propagates to caller (not swallowed into a string) —
     pf2e's _build_rules_index_safely() 503-degrade path relies on a real exception."""

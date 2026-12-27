@@ -131,12 +131,15 @@ class SentinelCoreClient:
         texts: list[str],
         client: httpx.AsyncClient,
         *,
-        purpose: str = "raw",
+        purpose: str | None = None,
     ) -> dict:
         """POST /embeddings — thin embeddings passthrough to core."""
+        payload: dict[str, object] = {"texts": texts}
+        if purpose is not None:
+            payload["purpose"] = purpose
         resp = await client.post(
             f"{self._base_url}/embeddings",
-            json={"texts": texts, "purpose": purpose},
+            json=payload,
             headers={"X-Sentinel-Key": self._api_key},
             timeout=self._timeout,
         )
