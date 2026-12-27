@@ -11,6 +11,7 @@ from app.models import _require_non_empty_slug
 from app.routine_builder import (
     ROUTINES_DIR,
     append_feedback_to_note,
+    generate_multi_week_plan,
     generate_routine,
     list_saved_routines,
 )
@@ -18,6 +19,8 @@ from app.routine_models import (
     GeneratedRoutine,
     HistorySummaryInput,
     InstrumentType,
+    MultiWeekPlan,
+    MultiWeekPlanRequest,
     ProductionTrack,
     RoutineRequest,
     SkillCategory,
@@ -135,6 +138,65 @@ async def build_routine_endpoint(
             detail=f"Failed to persist routine note: {exc}",
         ) from exc
     return RoutineBuildResponse(routine=routine, saved_path=saved_path)
+
+
+class RoutinePlanHttpRequest(BaseModel):
+    """HTTP request payload for POST /routine/plan."""
+
+    instrument: InstrumentType
+    weeks: int = Field(default=4, ge=2, le=12)
+    sessions_per_week: int = Field(default=4, ge=1, le=7)
+    session_duration_minutes: int = Field(default=45, ge=10, le=240)
+    skill_level: SkillLevel = SkillLevel.INTERMEDIATE
+    goal: Optional[str] = None
+    history: Optional[HistorySummaryInput] = None
+    save: bool = True
+
+    @field_validator("instrument", mode="before")
+    @classmethod
+    def _parse_instrument(cls, v: str | InstrumentType) -> InstrumentType:
+        return normalize_instrument(v)
+
+    def to_plan_request(self) -> MultiWeekPlanRequest:
+        """Convert HTTP payload into canonical ``MultiWeekPlanRequest``."""
+        return MultiWeekPlanRequest(
+            instrument=self.instrument,
+            weeks=self.weeks,
+            sessions_per_week=self.sessions_per_week,
+            session_duration_minutes=self.session_duration_minutes,
+            skill_level=self.skill_level,
+            goal=self.goal,
+            history=self.history,
+        )
+
+
+class RoutinePlanResponse(BaseModel):
+    """Response payload for POST /routine/plan."""
+
+    plan: MultiWeekPlan
+    saved_path: Optional[str] = None
+
+
+@router.post("/routine/plan", response_model=RoutinePlanResponse)
+async def plan_routine_endpoint(
+    payload: RoutinePlanHttpRequest,
+    request: Request,
+) -> RoutinePlanResponse:
+    """Generate a multi-week progressive practice plan and optionally save it."""
+    client = get_obsidian_client(request)
+    plan_req = payload.to_plan_request()
+    try:
+        plan, saved_path = await generate_multi_week_plan(
+            plan_req,
+            client,
+            save=payload.save,
+        )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Failed to persist multi-week plan note: {exc}",
+        ) from exc
+    return RoutinePlanResponse(plan=plan, saved_path=saved_path)
 
 
 @router.get("/routine/list", response_model=RoutineListResponse)

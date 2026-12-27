@@ -75,8 +75,9 @@ async def get_proxy_module(name: str, path: str, request: Request) -> JSONRespon
 
     target_url = target_url_for(module, path)
     sentinel_key = request.headers.get("X-Sentinel-Key", "")
+    params = dict(request.query_params) or None
     try:
-        result = await forward_get(ctx.http_client, target_url, sentinel_key)
+        result = await forward_get(ctx.http_client, target_url, sentinel_key, params=params)
         return to_json_response(result)
     except httpx.TransportError:
         raise HTTPException(status_code=503, detail={"error": "module unavailable"})

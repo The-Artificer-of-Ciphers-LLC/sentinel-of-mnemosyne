@@ -118,10 +118,26 @@ def test_registration_payload_routes_present_and_unique():
         "history/window",
         "history/summary",
         "routine/build",
+        "routine/plan",
         "routine/list",
         "routine/feedback",
         "discovery/listenbrainz",
+        "discovery/listenbrainz/enrich",
         "discovery/discogs",
+        "discovery/discogs/wantlist",
+        "discovery/recommendations",
+        "audio/metronome/grid",
+        "audio/metronome/tap",
+        "audio/tuner/analyze",
+        "audio/tuner/presets",
+        "audio/analyze",
+        "audio/transcribe",
+        "daw/parse",
+        "daw/link",
+        "gamification/report",
+        "gamification/badges",
+        "gamification/goals",
+        "gamification/goals/update",
     }
     assert set(paths) == expected, (
         f"REGISTRATION_PAYLOAD routes mismatch: expected {expected}, got {set(paths)}"
@@ -132,3 +148,15 @@ def test_registration_payload_routes_present_and_unique():
     assert not empty_desc, (
         f"Routes with empty/missing description: {empty_desc}"
     )
+
+
+def test_app_version_and_mounted_routes():
+    """Verify FastAPI app version is 0.6.0 and all Wave 1 routers are mounted."""
+    from app.main import REGISTRATION_PAYLOAD, app
+
+    assert app.version == "0.6.0"
+    mounted_paths = {path.lstrip("/") for path in app.openapi()["paths"].keys()}
+    for entry in REGISTRATION_PAYLOAD["routes"]:
+        assert entry["path"] in mounted_paths, (
+            f"Registered route {entry['path']!r} is not mounted on FastAPI app"
+        )

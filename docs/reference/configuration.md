@@ -1,7 +1,7 @@
 # Configuration reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.56.1`, Discord interface `v0.5.0`, Pathfinder module `v1.2.0`, Music module `v0.4.0`, Shared `v0.1.0`
+**Version audit:** Sentinel Core `v0.56.1`, Discord interface `v0.5.0`, Pathfinder module `v1.2.0`, Music module `v0.6.0`, Shared `v0.1.0`
 
 Non-secret runtime settings are loaded from `.env` via `pydantic-settings` (and `os.environ` in the Discord interface). Secret values are read from Docker secret files under `/run/secrets/<name>` (mapped from `./secrets/<name>` in `docker-compose.yml`), falling back to environment variables for local development.
 
@@ -169,7 +169,10 @@ Defined in `modules/music/app/config.py` and `modules/music/app/integrations/`.
 | `OBSIDIAN_BASE_URL` | `http://host.docker.internal:27123` | Obsidian Local REST API URL |
 | `OBSIDIAN_API_KEY` | `""` | Obsidian REST API bearer token |
 | `LISTENBRAINZ_USER` | `""` | Optional ListenBrainz username for discovery (`:music` / `/discovery/listenbrainz`) |
+| `MUSIC_LISTENBRAINZ_ENABLED` | `false` | Feature flag enabling ListenBrainz background polling and discovery enrichment |
+| `LISTENBRAINZ_POLL_INTERVAL_SECONDS` | `300` | Background ListenBrainz poll interval in seconds (when `MUSIC_LISTENBRAINZ_ENABLED=true`) |
 | `LISTENBRAINZ_TOKEN` | `""` | Optional ListenBrainz user token (or `/run/secrets/listenbrainz_token` / `LISTENBRAINZ_TOKEN_FILE`) |
+| `MUSIC_DISCOGS_ENABLED` | `false` | Feature flag enabling Discogs wantlist and release discovery |
 | `DISCOGS_USERNAME` | `""` | Optional Discogs username for wantlist discovery (`/discovery/discogs`) |
 | `DISCOGS_TOKEN` | `""` | Optional Discogs personal access token (or `/run/secrets/discogs_token` / `DISCOGS_TOKEN_FILE`) |
 

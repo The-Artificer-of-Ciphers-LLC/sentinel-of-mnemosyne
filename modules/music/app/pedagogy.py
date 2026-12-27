@@ -121,6 +121,9 @@ def allocate_time_budget(
     if history is not None:
         for cat in history.under_practiced_categories:
             weights[cat] = max(weights.get(cat, 0.15), 0.15) * 1.4
+        if history.recent_ratings_avg is not None and history.recent_ratings_avg <= 2.5:
+            for cat in (SkillCategory.REPERTOIRE, SkillCategory.EAR_TRAINING):
+                weights[cat] = max(weights.get(cat, 0.15), 0.15) * 1.2
 
     # Reserve bounded warmup and cooldown for sessions >= 20 minutes.
     allocated: dict[SkillCategory, int] = {}
@@ -180,11 +183,12 @@ def compute_tempo_progression(
     *,
     skill_level: SkillLevel = SkillLevel.INTERMEDIATE,
     increment_bpm: Optional[int] = None,
+    recent_ratings_avg: Optional[float] = None,
 ) -> TempoProgression:
     """Compute a slow-to-fast metronome progression (FEATURES.md Part B).
 
     Includes a 50-55% foundation tempo and 2-5 BPM increments gated by
-    consecutive clean repetitions.
+    consecutive clean repetitions, adapted by ``recent_ratings_avg`` when given.
     """
     if current_bpm < 20 or target_bpm < 20:
         raise ValueError("BPM values must be at least 20")
@@ -201,6 +205,13 @@ def compute_tempo_progression(
         increment_bpm = default_inc[skill_level]
 
     clean_reps = 2 if skill_level == SkillLevel.ADVANCED else 3
+
+    if recent_ratings_avg is not None:
+        if recent_ratings_avg <= 2.5:
+            increment_bpm = max(1, increment_bpm - 1)
+            clean_reps = min(10, clean_reps + 1)
+        elif recent_ratings_avg >= 4.2:
+            increment_bpm = min(10, increment_bpm + 1)
 
     return TempoProgression(
         start_bpm=start,

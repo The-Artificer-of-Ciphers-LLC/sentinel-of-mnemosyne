@@ -7,7 +7,7 @@ In this tutorial, you will take Sentinel of Mnemosyne from an empty folder to a 
 - **Sentinel Core** (`v0.57.3`, with `sentinel-shared` `v0.2.2` installed) — routing, recall, `VaultJobs`, OpenAI-first local runtime, BYOC judge, and Obsidian vault writes
 - **Discord Interface** (`v0.6.2`, with `sentinel-shared` `v0.2.2` installed) — `/sen`, `/vault`, `/music`, `/pf` slash commands, context menus, Modals V2, and optional `:command` compatibility
 - **Pathfinder 2e Module** (`v1.3.3`, with `sentinel-shared` `v0.2.2` installed) — rules lookup, BYOC multi-rule Decision Matrix, NPC attribution, session notes, and Foundry VTT search/summarization
-- **Music Module** (`v0.4.4`, with `sentinel-shared` `v0.2.2` installed) — practice logs, lessons, ideas, history, routines, and ListenBrainz/Discogs discovery
+- **Music Module** (`v0.6.0`, with `sentinel-shared` `v0.2.2` installed) — practice logs, lessons, ideas, deterministic history, routines, audio/DAW tools, badges/goals, and ListenBrainz/Discogs discovery
 - *(Optional profile)* **Containerized Obsidian (`--profile obsidian --profile obsidian-proxy`)** — headless Selkies Obsidian UI + Local REST API proxy for Linux/NAS hosts without desktop Obsidian
 - *(Optional profile)* **Portable CPU Embeddings (`--profile embeddings`)** — multi-arch `llama.cpp` sidecar (`nomic-embed-text-v1.5`) when your chat server only serves chat models
 - *(Optional Tier-2)* **macOS iMessage Bridge** — runs natively on macOS via `interfaces/imessage/launch.sh` (not in Docker)
@@ -242,7 +242,7 @@ Next, test **Pathfinder 2e** (`v1.3.3` — rules, BYOC multi-rule Decision Matri
 
 - `/pf rule list` lists loaded rules corpora or confirms rules lookup is ready.
 
-Next, test the **Music Module** (`v0.4.4` — practice, lesson, idea, history, routine, discovery):
+Next, test the **Music Module** (`v0.6.0` — practice, lesson, idea, history, routine, audio/DAW tools, badges/goals, and discovery):
 
 ```text
 /music status
@@ -266,6 +266,7 @@ The Apple Messages bridge cannot run in Docker because it reads the local macOS 
 
 ## Next steps
 
+- [Your first Music practice workflow](music-first-practice-workflow.md) — log a session, query history, generate a routine, and check badges
 - [Have your first conversation with Sentinel](first-conversation.md) — run `/vault onboard` and inspect saved sessions in `ops/sessions/`
 - [How to set up and migrate the Discord bot](../how-to/setup-and-migrate-discord.md) — configure Portal intents, `DISCORD_DEV_GUILD_ID`, and migrate from `:cmd`
 - [Set up Sentinel Connector for the first time](foundry-first-setup.md) — connect Foundry VTT to the Pathfinder 2e module

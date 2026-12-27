@@ -12,7 +12,7 @@ Tag format: `sentinel-v<version>` (individual component tags remain `<component>
 ## [0.59.0] - 2026-12-27
 
 ### Added
-- Unified solution release bundling `sentinel-core` `0.58.0` (`ChannelGateway`, `SpaceScope` 2nd-brain isolation, Ars Contexta `PersonalityEngine`, `/channels/*` + `/personas`, extended `MessageEnvelope`/`ResponseEnvelope`, ADR-0011) and `interfaces/discord` `0.7.0` (`SurfaceRouter` domain isolation, `/channel` Modals V2 admin surface, `DiscordWebhookDeliveryAdapter` persona delivery, ADR-0012).
+- Unified solution release bundling `sentinel-core` `0.58.0` (`ChannelGateway`, `SpaceScope` 2nd-brain isolation, Ars Contexta `PersonalityEngine`, `/channels/*` + `/personas`, extended `MessageEnvelope`/`ResponseEnvelope`, ADR-0011), `interfaces/discord` `0.7.0` (`SurfaceRouter` domain isolation, `/channel` Modals V2 admin surface, `DiscordWebhookDeliveryAdapter` persona delivery, ADR-0012), and `modules/music` `0.6.0` (Music Lesson Tracker).
 - Updated Diátaxis documentation, ADR-0011, and ADR-0012.
 
 ## [0.58.2] - 2026-12-27

@@ -1,7 +1,7 @@
 # Sentinel of Mnemosyne — Architecture Explanation
 
 **Type:** Explanation (Diataxis)
-**Version audit:** Sentinel Core `v0.57.3`, Discord interface `v0.6.2`, Pathfinder module `v1.3.3`, Music module `v0.4.4`, Shared `v0.2.2` (Unified Release `sentinel-v0.58.2`)
+**Version audit:** Sentinel Core `v0.57.3`, Discord interface `v0.6.2`, Pathfinder module `v1.3.3`, Music module `v0.6.0`, Shared `v0.2.2` (Unified Release `sentinel-v0.58.2`)
 **Scope:** Core system (Path B) — interface layer, Sentinel Core container, AI provider layer, module API gateway, Obsidian vault, and module integrations.
 
 For the full API specification, env vars, ports, schemas, and file formats, see [`../reference/api-and-contracts.md`](../reference/api-and-contracts.md).
@@ -49,7 +49,7 @@ The Sentinel of Mnemosyne is a self-hosted, containerised AI assistant platform.
 **Current release snapshot:**
 - Core route seam uses `RouteContext` (`app.state.route_ctx`) with strict access, and startup wiring is centralized in `initialize_startup()`.
 - `ActiveModel` (`sentinel-core/app/model.py`) resolves model identity, context window, and stop sequences at request time behind a 60s TTL instead of pinning scalars at startup.
-- Pathfinder (`v1.1.2`) and Music (`v0.1.0`, Phase 48 scaffold) register via `POST /modules/register` and serve through the `/modules/{name}/{path}` proxy.
+- Pathfinder (`v1.3.3`) and Music (`v0.6.0`) register via `POST /modules/register` and serve through the `/modules/{name}/{path}` proxy (see [About the Music module architecture](music-module-architecture.md)).
 - The second-brain memory subsystem — `Recall` + `SemanticRecall`, `_schema` + wikilink graph, the 6 Rs pipeline, and PARA taxonomy — is operational (see [About second-brain memory](second-brain-memory.md)).
 - Channel-scoped routing and 2nd-brain isolation are enforced in-process by `ChannelGateway`, `SpaceScope`, and `PersonalityEngine` ([ADR-0011](../adr/0011-channel-scoped-personalities-and-second-brain-isolation.md); see [About channel-scoped personalities and 2nd-brain isolation](channel-personalities-and-isolation.md)).
 

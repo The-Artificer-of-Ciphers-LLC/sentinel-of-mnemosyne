@@ -1,12 +1,13 @@
-"""Fail-soft async Discogs client (DSC-01..03).
+"""Fail-soft async Discogs client, wantlist writer, and paired recommendations (DSC-01..03).
 
 Reads optional configuration from environment variables or Docker secrets:
-- ``DISCOGS_USERNAME``: Discogs username for wantlist lookup.
+- ``MUSIC_DISCOGS_ENABLED``: optional boolean feature flag (``false``/``0`` disables).
+- ``DISCOGS_USERNAME``: Discogs username for wantlist lookup/writes.
 - ``DISCOGS_TOKEN`` or ``/run/secrets/discogs_token`` (or ``DISCOGS_TOKEN_FILE``):
   optional personal access token sent via ``Authorization: Discogs token=<token>``.
 
-When unconfigured or unreachable, all methods degrade gracefully to an empty /
-unavailable response without raising or blocking core logging.
+When disabled, unconfigured, or unreachable, all methods degrade gracefully to an
+empty / unavailable response without raising or blocking core logging.
 """
 from __future__ import annotations
 
@@ -17,7 +18,12 @@ from typing import Any, Optional
 
 import httpx
 
-from app.integrations.listenbrainz import _read_secret_or_env
+from app.integrations.listenbrainz import (
+    ListenBrainzClient,
+    _parse_bool_env,
+    _read_secret_or_env,
+)
+from app.notes import mutate_note_document, parse_note_document
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +64,29 @@ def _normalize_search_release(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def enrich_idea_with_discogs(
+    note_content: str,
+    *,
+    release_id: int,
+    wantlist: bool = True,
+    notes: Optional[str] = None,
+) -> str:
+    """Update frontmatter and ``_schema`` ``discogs_context`` on an idea note."""
+    parsed = parse_note_document(note_content)
+    context: dict[str, Any] = {
+        "release_id": release_id,
+        "wantlist": wantlist,
+    }
+    if notes is not None:
+        context["notes"] = notes
+
+    return mutate_note_document(
+        note_content,
+        frontmatter_updates={"discogs_context": context},
+        schema_updates={"discogs_context": context} if parsed.has_schema else None,
+    )
+
+
 class DiscogsClient:
     """Async fail-soft client for the Discogs API."""
 
@@ -70,6 +99,7 @@ class DiscogsClient:
         user_agent: str = DEFAULT_USER_AGENT,
         http_client: Optional[httpx.AsyncClient] = None,
         timeout: float = 5.0,
+        enabled: Optional[bool] = None,
     ) -> None:
         self.username = (
             username
@@ -84,6 +114,12 @@ class DiscogsClient:
                 "DISCOGS_TOKEN_FILE",
                 DEFAULT_DISCOGS_SECRET_PATH,
             )
+        )
+        env_enabled = _parse_bool_env("MUSIC_DISCOGS_ENABLED")
+        self.enabled: bool = (
+            enabled
+            if enabled is not None
+            else (True if env_enabled is None else env_enabled)
         )
         self.base_url = base_url.rstrip("/")
         self.user_agent = user_agent
@@ -123,8 +159,39 @@ class DiscogsClient:
         resp.raise_for_status()
         return resp.json()
 
+    async def _put_json(
+        self,
+        path: str,
+        payload: Optional[dict[str, Any]] = None,
+    ) -> Any:
+        url = f"{self.base_url}/{path.lstrip('/')}"
+        if self._http_client is not None:
+            resp = await self._http_client.put(
+                url,
+                json=payload,
+                headers=self._headers(),
+                timeout=self.timeout,
+            )
+        else:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                resp = await client.put(
+                    url,
+                    json=payload,
+                    headers=self._headers(),
+                )
+        resp.raise_for_status()
+        return resp.json() if resp.content else {}
+
     async def get_wantlist(self, page: int = 1, per_page: int = 25) -> dict[str, Any]:
         """Fetch the configured user's Discogs wantlist, failing soft on error."""
+        if not self.enabled:
+            return {
+                "status": "disabled",
+                "configured": self.is_configured,
+                "username": self.username or None,
+                "wantlist": [],
+                "error": "Discogs integration is disabled",
+            }
         if not self.username:
             return {
                 "status": "unconfigured",
@@ -161,6 +228,67 @@ class DiscogsClient:
                 "error": str(exc),
             }
 
+    async def add_to_wantlist(
+        self,
+        release_id: int,
+        *,
+        notes: Optional[str] = None,
+        rating: Optional[int] = None,
+    ) -> dict[str, Any]:
+        """Idempotently add/update a release in the user's Discogs wantlist."""
+        if not self.enabled:
+            return {
+                "status": "disabled",
+                "configured": self.is_configured,
+                "username": self.username or None,
+                "release_id": release_id,
+                "added": False,
+                "error": "Discogs integration is disabled",
+            }
+        if not self.username or not self.token:
+            return {
+                "status": "unconfigured",
+                "configured": False,
+                "username": self.username or None,
+                "release_id": release_id,
+                "added": False,
+                "error": "DISCOGS_USERNAME and DISCOGS_TOKEN are required",
+            }
+        payload: dict[str, Any] = {}
+        if notes is not None:
+            payload["notes"] = notes
+        if rating is not None:
+            payload["rating"] = rating
+        try:
+            want_data = await self._put_json(
+                f"users/{self.username}/wants/{release_id}",
+                payload=payload or None,
+            )
+            return {
+                "status": "ok",
+                "configured": True,
+                "username": self.username,
+                "release_id": release_id,
+                "added": True,
+                "want": want_data,
+                "error": None,
+            }
+        except (httpx.HTTPError, ValueError, TypeError) as exc:
+            logger.warning(
+                "Discogs wantlist PUT failed for %s release %s: %s",
+                self.username,
+                release_id,
+                exc,
+            )
+            return {
+                "status": "unavailable",
+                "configured": True,
+                "username": self.username,
+                "release_id": release_id,
+                "added": False,
+                "error": str(exc),
+            }
+
     async def find_similar_releases(
         self,
         *,
@@ -169,6 +297,13 @@ class DiscogsClient:
         limit: int = 10,
     ) -> dict[str, Any]:
         """Find similar releases by ``release_id`` metadata or free-text ``query``."""
+        if not self.enabled:
+            return {
+                "status": "disabled",
+                "configured": self.is_configured,
+                "similar_releases": [],
+                "error": "Discogs integration is disabled",
+            }
         if not self.token:
             return {
                 "status": "unconfigured",
@@ -235,6 +370,15 @@ class DiscogsClient:
         limit: int = 25,
     ) -> dict[str, Any]:
         """Fetch wantlist and optional similar-release suggestions in parallel."""
+        if not self.enabled:
+            return {
+                "status": "disabled",
+                "configured": self.is_configured,
+                "username": self.username or None,
+                "wantlist": [],
+                "similar_releases": [],
+                "error": "Discogs integration is disabled",
+            }
         if not self.is_configured:
             return {
                 "status": "unconfigured",
@@ -270,3 +414,94 @@ class DiscogsClient:
             "similar_releases": similar_res["similar_releases"],
             "error": "; ".join(errors) if errors else None,
         }
+
+
+async def find_paired_recommendations(
+    listenbrainz_client: ListenBrainzClient,
+    discogs_client: DiscogsClient,
+    *,
+    count: int = 10,
+    limit: int = 10,
+) -> dict[str, Any]:
+    """Pair ListenBrainz listens/CF recommendations with Discogs vinyl/CD searches."""
+    lbz_res = await listenbrainz_client.get_discovery(count=count)
+    listens = lbz_res.get("listens") or []
+    recommendations = lbz_res.get("recommendations") or []
+
+    seeds: list[str] = []
+    seen_seeds: set[str] = set()
+    for listen in listens:
+        artist = (listen.get("artist_name") or "").strip()
+        release = (listen.get("release_name") or "").strip()
+        seed = f"{artist} {release}".strip() if artist and release else artist or release
+        if seed and seed.lower() not in seen_seeds:
+            seen_seeds.add(seed.lower())
+            seeds.append(seed)
+    for rec in recommendations:
+        mbid = (rec.get("recording_mbid") or "").strip()
+        if mbid and mbid.lower() not in seen_seeds and len(seeds) < 3:
+            seen_seeds.add(mbid.lower())
+            seeds.append(mbid)
+
+    paired_releases: list[dict[str, Any]] = []
+    seen_release_ids: set[Any] = set()
+    errors: list[str] = []
+    if lbz_res.get("error"):
+        errors.append(lbz_res["error"])
+
+    dsc_status = "ok"
+    if not discogs_client.enabled:
+        dsc_status = "disabled"
+        errors.append("Discogs integration is disabled")
+    elif not discogs_client.token:
+        dsc_status = "unconfigured"
+        errors.append("DISCOGS_TOKEN is not configured")
+    elif seeds:
+        search_results = await asyncio.gather(
+            *[
+                discogs_client.find_similar_releases(query=seed, limit=limit)
+                for seed in seeds[:3]
+            ]
+        )
+        statuses = {res["status"] for res in search_results}
+        if statuses == {"unavailable"}:
+            dsc_status = "unavailable"
+        elif "unavailable" in statuses:
+            dsc_status = "degraded"
+        for seed, res in zip(seeds[:3], search_results):
+            if res.get("error"):
+                errors.append(res["error"])
+            for rel in res.get("similar_releases") or []:
+                rel_id = rel.get("id")
+                if rel_id in seen_release_ids:
+                    continue
+                seen_release_ids.add(rel_id)
+                paired_releases.append({**rel, "paired_from": seed})
+                if len(paired_releases) >= limit:
+                    break
+            if len(paired_releases) >= limit:
+                break
+
+    lbz_status = lbz_res.get("status", "unavailable")
+    if lbz_status == "disabled" and dsc_status == "disabled":
+        overall_status = "disabled"
+    elif lbz_status == "ok" and dsc_status == "ok":
+        overall_status = "ok"
+    elif lbz_status in {"unavailable", "unconfigured", "disabled"} and dsc_status in {
+        "unavailable",
+        "unconfigured",
+        "disabled",
+    }:
+        overall_status = dsc_status if lbz_status == dsc_status else "degraded"
+    else:
+        overall_status = "degraded"
+
+    return {
+        "status": overall_status,
+        "listenbrainz_status": lbz_status,
+        "discogs_status": dsc_status,
+        "listens": listens,
+        "recommendations": recommendations,
+        "paired_releases": paired_releases,
+        "error": "; ".join(dict.fromkeys(errors)) if errors else None,
+    }

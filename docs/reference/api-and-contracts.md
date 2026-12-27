@@ -1,7 +1,7 @@
 # Sentinel API and contracts reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.56.1`, Discord interface `v0.5.0`, Pathfinder module `v1.2.0`, Music module `v0.4.0`, Shared `v0.1.0`
+**Version audit:** Sentinel Core `v0.56.1`, Discord interface `v0.5.0`, Pathfinder module `v1.2.0`, Music module `v0.6.0`, Shared `v0.1.0`
 **Scope:** HTTP APIs, message envelopes, module registration, container contracts, deployment files, and route inventory.
 
 For rationale, see [Architecture](../explanation/architecture.md). For vault paths, see [Obsidian Vault Layout](obsidian-vault.md). For environment variables, see [Configuration](configuration.md). For feature coverage, see [Feature Reference](features.md).
@@ -31,7 +31,7 @@ Interfaces call `POST /message` with:
   "source": "discord",
   "channel_id": "channel-or-thread-id",
   "workspace_id": "guild-or-workspace-id",
-  "thread_id": "thread-id"
+  "thread_id": "optional-thread-id"
 }
 ```
 
@@ -52,7 +52,7 @@ Response (`ResponseEnvelope`):
 {
   "content": "assistant response",
   "model": "model-id",
-  "domain_id": "general",
+  "domain_id": "second_brain",
   "persona_id": "sentinel-default",
   "display_name": "Sentinel",
   "avatar_url": null
@@ -77,7 +77,7 @@ Memtrace maps the HTTP endpoints across the repository, including Core and Pathf
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | `GET` | `/health` | no | Container health and non-blocking runtime probes |
-| `POST` | `/message` | yes | Process a standard message envelope |
+| `POST` | `/message` | yes | Process a standard message envelope (`ChannelGateway` + `SpaceScope`) |
 | `POST` | `/embeddings` | yes | Embeddings gateway accepting optional `purpose` (`"document" \| "query" \| "raw"`, default `"raw"`) and returning `{embeddings, model, dimensions}` |
 | `POST` | `/provider/complete` | yes | Narrow chat-completion gateway used by modules |
 | `POST` | `/provider/judge` | yes | BYOC binary criteria evaluation gateway (`JudgeRequest` → `JudgeVerdict`; returns `200` with `status="unavailable"` when judge unconfigured/offline) |
@@ -112,14 +112,14 @@ Memtrace maps the HTTP endpoints across the repository, including Core and Pathf
 
 The message route:
 
-1. Validates the API key and envelope.
-2. Assembles recall context from persona/self context, recent sessions, and warm semantic recall.
-3. Applies prompt-injection filtering before provider calls.
-4. Enforces context-window limits through the model registry and token guard.
-5. Calls the configured LiteLLM provider path.
-6. Scans the output before returning.
-7. Schedules a session summary write.
-8. Schedules best-effort note filing for substantive chat content.
+1. Validates the API key and envelope (`source`, `channel_id`, `workspace_id`, `thread_id`).
+2. Resolves the channel's `ChannelBinding` and `SpaceScope` (`second_brain`, `pathfinder`, `music`, or `general`) via `ChannelGateway`.
+3. Assembles recall context strictly within `SpaceScope` (owner `self/`, `ops/sessions/`, and `notes/` semantic recall only when `second_brain` + owner-authorized) and composes `[DomainMethodology] + [PersonaIdentityProse]` via `PersonalityEngine`.
+4. Applies prompt-injection filtering before provider calls.
+5. Enforces context-window limits through the model registry and token guard.
+6. Calls the configured `ModelRuntime` (`OpenAIWirePort` / `LiteLLMCloudAdapter`) path.
+7. Scans the output before returning `ResponseEnvelope` with resolved persona metadata.
+8. Schedules session summary writes and best-effort note filing **only** when `SpaceScope` permits (`second_brain`).
 
 ### Note intake request formats
 
@@ -331,14 +331,78 @@ The Discord command reference maps these routes to `:pf` commands.
 
 ## Music Module Endpoints
 
-The `music-module` container (`v0.2.0`) registers as `music` and exposes:
+The `music-module` container (`v0.6.0`) registers as `music` and exposes 28 routes (all proxied under `/modules/music/...`):
+
+### Health
 
 | Method | Module path | Proxied path | Purpose |
 |---|---|---|---|
 | `GET` | `/healthz` | `GET /modules/music/healthz` | Module health check |
+
+### Practice, Lesson & Idea Logging
+
+| Method | Module path | Proxied path | Purpose |
+|---|---|---|---|
 | `POST` | `/practice/log` | `POST /modules/music/practice/log` | Log a practice session note under `music/practice-log/` |
 | `POST` | `/lesson/log` | `POST /modules/music/lesson/log` | Log a music lesson note under `music/lessons/` |
 | `POST` | `/idea/capture` | `POST /modules/music/idea/capture` | Capture a musical idea note under `music/ideas/` |
+
+### History & Streaks
+
+| Method | Module path | Proxied path | Purpose |
+|---|---|---|---|
+| `POST` | `/history/piece` | `POST /modules/music/history/piece` | Practice history and BPM progression for a piece |
+| `POST` | `/history/window` | `POST /modules/music/history/window` | Practice history within a date window |
+| `GET` | `/history/summary` | `GET /modules/music/history/summary` | Overall practice summary and streak metrics |
+
+### Routines & Plans
+
+| Method | Module path | Proxied path | Purpose |
+|---|---|---|---|
+| `POST` | `/routine/build` | `POST /modules/music/routine/build` | Build a history-aware practice routine |
+| `POST` | `/routine/plan` | `POST /modules/music/routine/plan` | Generate a multi-week progressive practice plan |
+| `GET` | `/routine/list` | `GET /modules/music/routine/list` | List saved practice routines |
+| `POST` | `/routine/feedback` | `POST /modules/music/routine/feedback` | Record feedback and rating for a practice routine |
+
+### Discovery (ListenBrainz & Discogs)
+
+| Method | Module path | Proxied path | Purpose |
+|---|---|---|---|
+| `GET` | `/discovery/listenbrainz` | `GET /modules/music/discovery/listenbrainz` | Recent listens and recommendations from ListenBrainz |
+| `POST` | `/discovery/listenbrainz` | `POST /modules/music/discovery/listenbrainz` | Query ListenBrainz discovery with request body options |
+| `POST` | `/discovery/listenbrainz/enrich` | `POST /modules/music/discovery/listenbrainz/enrich` | Enrich a vault note with ListenBrainz listens |
+| `GET` | `/discovery/discogs` | `GET /modules/music/discovery/discogs` | Discogs wantlist and similar release recommendations |
+| `POST` | `/discovery/discogs` | `POST /modules/music/discovery/discogs` | Query Discogs discovery with request body options |
+| `POST` | `/discovery/discogs/wantlist` | `POST /modules/music/discovery/discogs/wantlist` | Add a Discogs release to wantlist and enrich an idea note |
+| `POST` | `/discovery/recommendations` | `POST /modules/music/discovery/recommendations` | Paired ListenBrainz and Discogs recommendations |
+
+### Audio, Metronome, Tuner & Transcription
+
+| Method | Module path | Proxied path | Purpose |
+|---|---|---|---|
+| `POST` | `/audio/metronome/grid` | `POST /modules/music/audio/metronome/grid` | Generate a deterministic metronome click grid |
+| `POST` | `/audio/metronome/tap` | `POST /modules/music/audio/metronome/tap` | Calculate BPM from tap-tempo timestamps |
+| `POST` | `/audio/tuner/analyze` | `POST /modules/music/audio/tuner/analyze` | Analyze a pitch frequency against a tuning preset |
+| `GET` | `/audio/tuner/presets` | `GET /modules/music/audio/tuner/presets` | List built-in instrument tuning presets |
+| `POST` | `/audio/analyze` | `POST /modules/music/audio/analyze` | Analyze WAV audio DSP metrics and optionally attach to a note |
+| `POST` | `/audio/transcribe` | `POST /modules/music/audio/transcribe` | Transcribe WAV audio to key, chords, melody, and ABC notation |
+
+### DAW Integration
+
+| Method | Module path | Proxied path | Purpose |
+|---|---|---|---|
+| `POST` | `/daw/parse` | `POST /modules/music/daw/parse` | Parse Ableton, FL Studio, or REAPER project metadata |
+| `POST` | `/daw/link` | `POST /modules/music/daw/link` | Link parsed DAW project metadata to a vault note |
+
+### Gamification & Goals
+
+| Method | Module path | Proxied path | Purpose |
+|---|---|---|---|
+| `GET` | `/gamification/report` | `GET /modules/music/gamification/report` | Practice streak, XP, level, and challenge summary |
+| `GET` | `/gamification/badges` | `GET /modules/music/gamification/badges` | List earned and locked practice achievement badges |
+| `GET` | `/gamification/goals` | `GET /modules/music/gamification/goals` | List practice goals under `music/goals/` |
+| `POST` | `/gamification/goals` | `POST /modules/music/gamification/goals` | Create or overwrite a practice goal note |
+| `POST` | `/gamification/goals/update` | `POST /modules/music/gamification/goals/update` | Update status or target of an existing practice goal |
 
 ---
 
@@ -399,6 +463,7 @@ The vault mount is read-write for import flows that need filesystem locks, marke
 | Internal port | `8000` |
 | Health | `GET /healthz` |
 | Obsidian access | Direct HTTP via `ObsidianClient` (`OBSIDIAN_BASE_URL`) |
+| Optional secrets | `listenbrainz_token`, `discogs_token` |
 
 ---
 

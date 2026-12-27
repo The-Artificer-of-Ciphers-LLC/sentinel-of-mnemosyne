@@ -322,3 +322,50 @@ class TestSafetyGuardrails:
         result = validate_routine_guardrails(routine)
         assert result.valid is True
         assert any("Warmup duration" in w for w in result.warnings)
+
+
+class TestRatingsFeedbackAdaptation:
+    def test_compute_tempo_progression_adapts_to_low_and_high_ratings(self) -> None:
+        baseline = compute_tempo_progression(80, 120, skill_level=SkillLevel.INTERMEDIATE)
+        assert baseline.increment_bpm == 3
+        assert baseline.clean_reps_required == 3
+
+        low = compute_tempo_progression(
+            80, 120, skill_level=SkillLevel.INTERMEDIATE, recent_ratings_avg=2.5
+        )
+        assert low.increment_bpm == 2
+        assert low.clean_reps_required == 4
+
+        high = compute_tempo_progression(
+            80, 120, skill_level=SkillLevel.INTERMEDIATE, recent_ratings_avg=4.2
+        )
+        assert high.increment_bpm == 4
+        assert high.clean_reps_required == 3
+
+        capped = compute_tempo_progression(
+            80,
+            120,
+            skill_level=SkillLevel.ADVANCED,
+            increment_bpm=10,
+            recent_ratings_avg=4.8,
+        )
+        assert capped.increment_bpm == 10
+
+        neutral = compute_tempo_progression(
+            80, 120, skill_level=SkillLevel.INTERMEDIATE, recent_ratings_avg=3.5
+        )
+        assert neutral.increment_bpm == 3
+        assert neutral.clean_reps_required == 3
+
+    def test_allocate_time_budget_low_rating_boosts_repertoire_and_ear_training(self) -> None:
+        baseline = allocate_time_budget(InstrumentType.ELECTRIC_GUITAR, 60)
+        low_rated = allocate_time_budget(
+            InstrumentType.ELECTRIC_GUITAR,
+            60,
+            history=HistorySummaryInput(recent_ratings_avg=2.0),
+        )
+        assert sum(low_rated.values()) == 60
+        assert (
+            low_rated[SkillCategory.REPERTOIRE] + low_rated[SkillCategory.EAR_TRAINING]
+            >= baseline[SkillCategory.REPERTOIRE] + baseline[SkillCategory.EAR_TRAINING]
+        )

@@ -1,35 +1,34 @@
 # Music Module (`music-module`)
 
-Music Lesson Tracker module (`v0.1.0`, Phase 48 scaffold) for the Sentinel of Mnemosyne.
+Music Lesson Tracker module (`v0.6.0`, Phases 48–57) for the Sentinel of Mnemosyne.
 
-For full documentation, see [docs/index.md](../../docs/index.md), [API and contracts reference](../../docs/reference/api-and-contracts.md), and [Obsidian vault reference](../../docs/reference/obsidian-vault.md).
+`music-module` is a standalone FastAPI service (`profiles: ["music"]`) that registers with Sentinel Core on startup (`POST /modules/register` with a 30s heartbeat) and persists practice logs, lesson notes, song ideas, routines, DAW links, and goals directly under `music/` in the Obsidian vault.
 
-## Current Scope (Phase 48)
+## Documentation (Diátaxis)
 
-- FastAPI service (`music-module`) registering as `music` with Sentinel Core on startup and maintaining a 30-second re-registration heartbeat.
-- `GET /healthz` health check (proxied by Core at `GET /modules/music/healthz`).
-- Direct `ObsidianClient` (`sentinel-shared`) seeding a zero-orphan 4-note `_schema` hub mesh under `music/` (`music/index.md`, `music/lessons/lessons-index.md`, `music/practice-log/practice-log-index.md`, `music/ideas/ideas-index.md`).
+Full guides, specifications, and architectural background live under [`docs/`](../../docs/index.md):
 
-Practice logging, idea capture, history queries, and routine-building routes arrive in `v0.6.0` (Phases 49–57).
+- **Tutorial (learning by doing):** [Your first music practice workflow](../../docs/tutorial/music-first-practice-workflow.md) · [Full Installation Walkthrough](../../docs/tutorial/full-install-walkthrough.md)
+- **How-to guides (working to a goal):** [How to use Music integrations and tools](../../docs/how-to/use-music-integrations-and-tools.md)
+- **Reference (facts while working):** [API and contracts reference](../../docs/reference/api-and-contracts.md) (HTTP routes) · [Discord Command Reference](../../docs/reference/discord-commands.md) (`:music` commands) · [Configuration reference](../../docs/reference/configuration.md) (env vars & feature flags) · [Obsidian vault reference](../../docs/reference/obsidian-vault.md) (`music/` schema & sweep protection)
+- **Explanation (understanding why):** [About the Music module architecture](../../docs/explanation/music-module-architecture.md)
 
 ## Quick Start
 
 ```bash
-# Regenerate sweep protection env vars so music/ is excluded from Core's vault sweeper:
-cd modules/music && .venv/bin/python scripts/gen_sweep_protection_env.py
-
-# Start Core + Music module:
+# Start Sentinel Core + Music module:
 ./sentinel.sh --music up -d
 
-# Verify registration and health:
-SENTINEL_KEY=$(cat secrets/sentinel_api_key)
-curl -s -H "X-Sentinel-Key: $SENTINEL_KEY" http://localhost:8000/modules/music/healthz
+# Check module health directly or through Sentinel Core's proxy:
+curl -s http://localhost:8000/modules/music/healthz
 ```
 
-## Development
+## Tests
 
 ```bash
-cd modules/music
-uv sync
-uv run pytest tests/ -q
+# Run music-module unit + E2E smoke suite:
+(cd modules/music && PYTHONPATH=.:../../shared ../../sentinel-core/.venv/bin/pytest -q)
+
+# Run Discord :music command & AST contract-parity suite:
+(cd interfaces/discord && .venv/bin/python -m pytest tests/test_music_commands.py tests/test_music_contracts_parity.py -q)
 ```
