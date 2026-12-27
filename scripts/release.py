@@ -127,9 +127,13 @@ def get_component_version(component_cfg: dict[str, Any], repo_root: Path) -> str
 def resolve_tag(
     tag: str, manifest: dict[str, Any]
 ) -> dict[str, Any]:
-    """Resolve a git release tag to its component id and semantic version."""
-    components = manifest["components"]
+    """Resolve a git release tag to its component id (or 'solution') and semantic version."""
+    solution = manifest.get("solution")
     candidates: list[tuple[str, str, bool]] = []
+    if isinstance(solution, dict) and solution.get("tag_prefix"):
+        candidates.append((solution["tag_prefix"], "solution", False))
+
+    components = manifest["components"]
     for comp_id, cfg in components.items():
         candidates.append((cfg["tag_prefix"], comp_id, False))
         for legacy_prefix in cfg.get("legacy_tag_prefixes", []):
@@ -166,9 +170,17 @@ def check_components(
     component_id: str | None = None,
     expected_version: str | None = None,
 ) -> tuple[bool, list[str]]:
-    """Validate version alignment and required files for components."""
+    """Validate version alignment and required files for components and solution."""
     components = manifest["components"]
-    if component_id is not None:
+    solution = manifest.get("solution")
+    check_solution = False
+
+    if component_id == "solution":
+        if not isinstance(solution, dict):
+            return False, ["Manifest missing 'solution' block"]
+        targets: dict[str, Any] = {}
+        check_solution = True
+    elif component_id is not None:
         if component_id not in components:
             return False, [f"Unknown component: {component_id}"]
         targets = {component_id: components[component_id]}
@@ -176,8 +188,24 @@ def check_components(
         if expected_version is not None:
             return False, ["--expected-version requires --component"]
         targets = components
+        check_solution = isinstance(solution, dict)
 
     errors: list[str] = []
+
+    if check_solution and isinstance(solution, dict):
+        sol_ver = solution.get("version", "")
+        try:
+            parse_semver(sol_ver)
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"[solution] version {sol_ver!r}: {exc}")
+        if expected_version is not None and sol_ver != expected_version:
+            errors.append(f"[solution] version {sol_ver!r} != expected {expected_version!r}")
+        sol_changelog = solution.get("changelog")
+        if sol_changelog and not (repo_root / sol_changelog).is_file():
+            errors.append(f"[solution] missing changelog: {sol_changelog}")
+        for asset in solution.get("deploy_assets", []):
+            if not (repo_root / asset).is_file():
+                errors.append(f"[solution] missing deploy asset: {asset}")
     for comp_id, cfg in targets.items():
         versions: dict[str, str] = {}
         for vf in cfg.get("version_files", []):
@@ -366,6 +394,28 @@ def cmd_check(args: argparse.Namespace, manifest: dict[str, Any], repo_root: Pat
 
 
 def cmd_bump(args: argparse.Namespace, manifest: dict[str, Any], repo_root: Path) -> int:
+    if args.component == "solution":
+        solution = manifest.get("solution")
+        if not isinstance(solution, dict):
+            print("ERROR: Manifest missing 'solution' block", file=sys.stderr)
+            return 1
+        ok, errors = check_components(manifest, repo_root, component_id="solution")
+        if not ok:
+            for err in errors:
+                print(f"ERROR: {err}", file=sys.stderr)
+            return 1
+        current = solution["version"]
+        new_version = compute_next_version(current, args.target)
+        mode = "[dry-run] " if args.dry_run else ""
+        print(f"{mode}solution: {current} -> {new_version}")
+        if not args.dry_run:
+            solution["version"] = new_version
+            manifest_path = repo_root / "release-components.json"
+            manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        tag_name = f"{solution['tag_prefix']}{new_version}"
+        print(f"Next: update {solution['changelog']}, commit, and tag {tag_name}")
+        return 0
+
     components = manifest["components"]
     if args.component not in components:
         print(f"ERROR: Unknown component: {args.component}", file=sys.stderr)
@@ -417,6 +467,116 @@ def cmd_affected(args: argparse.Namespace, manifest: dict[str, Any], repo_root: 
     return 0
 
 
+def cmd_bundle_manifest(
+    args: argparse.Namespace, manifest: dict[str, Any], repo_root: Path
+) -> int:
+    import shutil
+
+    solution = manifest.get("solution")
+    if not isinstance(solution, dict):
+        print("ERROR: Manifest missing 'solution' block", file=sys.stderr)
+        return 1
+
+    sol_version = args.version or solution["version"]
+    parse_semver(sol_version)
+    sol_tag = f"{solution['tag_prefix']}{sol_version}"
+
+    out_dir = Path(args.out)
+    if not out_dir.is_absolute():
+        out_dir = repo_root / out_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    comp_bom: dict[str, Any] = {}
+    table_rows: list[str] = []
+    image_lines: list[str] = []
+    asset_names: list[str] = []
+
+    for comp_id, cfg in manifest["components"].items():
+        ver = get_component_version(cfg, repo_root)
+        comp_tag = f"{cfg['tag_prefix']}{ver}"
+        docker_cfg = cfg.get("docker")
+        docker_image = docker_cfg["image"] if docker_cfg else None
+        docker_tags = [ver, sol_tag, "latest"] if docker_image else []
+        comp_bom[comp_id] = {
+            "display_name": cfg["display_name"],
+            "version": ver,
+            "tag": comp_tag,
+            "docker_image": docker_image,
+            "docker_tags": docker_tags,
+        }
+        img_col = f"`{docker_image}:{sol_tag}`" if docker_image else "Wheel / sdist attached"
+        table_rows.append(
+            f"| {cfg['display_name']} (`{comp_id}`) | `{ver}` | `{comp_tag}` | {img_col} |"
+        )
+        if docker_image:
+            image_lines.append(f"- `{docker_image}:{sol_tag}` (also `:latest` and `:{ver}`)")
+
+        for asset_rel in cfg.get("release_assets", []):
+            src = repo_root / asset_rel
+            if src.is_file():
+                shutil.copy2(src, out_dir / src.name)
+                asset_names.append(src.name)
+
+    for deploy_rel in solution.get("deploy_assets", []):
+        src = repo_root / deploy_rel
+        if not src.is_file():
+            print(f"ERROR: Missing deploy asset: {deploy_rel}", file=sys.stderr)
+            return 1
+        if src.name == "docker-compose.ghcr.yml":
+            compose_text = src.read_text(encoding="utf-8")
+            pinned_text = re.sub(
+                r"(ghcr\.io/the-artificer-of-ciphers-llc/sentinel-[a-z0-9-]+):latest",
+                rf"\1:{sol_tag}",
+                compose_text,
+            )
+            (out_dir / src.name).write_text(pinned_text, encoding="utf-8")
+        else:
+            shutil.copy2(src, out_dir / src.name)
+        asset_names.append(src.name)
+
+    bom = {
+        "schema_version": 1,
+        "solution_version": sol_version,
+        "solution_tag": sol_tag,
+        "components": comp_bom,
+    }
+    (out_dir / "release-bom.json").write_text(
+        json.dumps(bom, indent=2) + "\n", encoding="utf-8"
+    )
+    asset_names.append("release-bom.json")
+
+    notes = "\n".join(
+        [
+            f"# {solution['display_name']} {sol_version} (`{sol_tag}`)",
+            "",
+            "Unified solution release bundling all container images, `sentinel-shared` wheel/sdist packages, and pinned deployment templates.",
+            "",
+            "## Component Versions",
+            "",
+            "| Component | Version | Component Tag | Distribution |",
+            "|---|---|---|---|",
+            *table_rows,
+            "",
+            "## Container Images",
+            "",
+            *image_lines,
+            "",
+            "## Attached Assets",
+            "",
+            *[f"- `{name}`" for name in sorted(set(asset_names))],
+            "- `sentinel_shared-<version>-py3-none-any.whl` and `.tar.gz` (when built in release CI)",
+            "",
+            "## Quick Deploy",
+            "",
+            "See the [Full Installation Walkthrough](https://github.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne/blob/main/docs/tutorial/full-install-walkthrough.md) and [How to install and run Sentinel](https://github.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne/blob/main/docs/how-to/install.md).",
+            "",
+        ]
+    )
+    (out_dir / "release-notes.md").write_text(notes, encoding="utf-8")
+    print(f"Generated solution release bundle in {out_dir} for {sol_tag}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Component-scoped release manager for Sentinel of Mnemosyne."
@@ -444,6 +604,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_affected.add_argument("--base", required=True, help="Base git SHA/ref.")
     p_affected.add_argument("--head", required=True, help="Head git SHA/ref.")
 
+    p_bundle = sub.add_parser(
+        "bundle-manifest",
+        help="Generate release-bom.json, pinned docker-compose.ghcr.yml, and release-notes.md.",
+    )
+    p_bundle.add_argument("--version", help="Solution version (defaults to manifest solution.version).")
+    p_bundle.add_argument("--out", required=True, help="Output directory for bundle assets.")
+
     return parser
 
 
@@ -462,6 +629,8 @@ def main(argv: list[str] | None = None, repo_root: Path = REPO_ROOT) -> int:
         return cmd_resolve_tag(args, manifest)
     if args.command == "affected":
         return cmd_affected(args, manifest, repo_root)
+    if args.command == "bundle-manifest":
+        return cmd_bundle_manifest(args, manifest, repo_root)
 
     parser.print_help()
     return 2

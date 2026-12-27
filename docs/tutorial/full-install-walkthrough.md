@@ -2,12 +2,14 @@
 
 In this tutorial, you will take Sentinel of Mnemosyne from an empty folder to a working personal AI assistant with Discord chat, Obsidian vault memory, the Pathfinder 2e DM co-pilot, and the Music Lesson Tracker. At each step, you will run a command and check the exact output before moving on.
 
-**What you will set up:**
+**What you will set up (Unified Release `sentinel-v0.58.0`):**
 
-- **Sentinel Core** (`v0.56.1`, powered by **Shared** `v0.1.0`) — routing, recall, `VaultJobs`, and Obsidian vault writes
-- **Discord Interface** (`v0.5.0`) — `/sen`, `/vault`, `/music`, `/pf` slash commands, context menus, Modals V2, and optional `:command` compatibility
-- **Pathfinder 2e Module** (`v1.2.0`) — rules lookup, NPC attribution, session notes, and Foundry VTT search/summarization
-- **Music Module** (`v0.4.0`) — practice logs, lessons, ideas, history, routines, and ListenBrainz/Discogs discovery
+- **Sentinel Core** (`v0.57.2`, with `sentinel-shared` `v0.2.1` installed) — routing, recall, `VaultJobs`, OpenAI-first local runtime, BYOC judge, and Obsidian vault writes
+- **Discord Interface** (`v0.6.1`, with `sentinel-shared` `v0.2.1` installed) — `/sen`, `/vault`, `/music`, `/pf` slash commands, context menus, Modals V2, and optional `:command` compatibility
+- **Pathfinder 2e Module** (`v1.3.1`, with `sentinel-shared` `v0.2.1` installed) — rules lookup, BYOC multi-rule Decision Matrix, NPC attribution, session notes, and Foundry VTT search/summarization
+- **Music Module** (`v0.4.2`, with `sentinel-shared` `v0.2.1` installed) — practice logs, lessons, ideas, history, routines, and ListenBrainz/Discogs discovery
+- *(Optional profile)* **Containerized Obsidian (`--profile obsidian --profile obsidian-proxy`)** — headless Selkies Obsidian UI + Local REST API proxy for Linux/NAS hosts without desktop Obsidian
+- *(Optional profile)* **Portable CPU Embeddings (`--profile embeddings`)** — multi-arch `llama.cpp` sidecar (`nomic-embed-text-v1.5`) when your chat server only serves chat models
 - *(Optional Tier-2)* **macOS iMessage Bridge** — runs natively on macOS via `interfaces/imessage/launch.sh` (not in Docker)
 
 > [!NOTE]
@@ -43,16 +45,16 @@ Docker Compose version v2.20.0 (or newer)
 
 ---
 
-## Step 2 — Create your deploy directory and download templates
+## Step 2 — Create your deploy directory and download release templates
 
-Create a clean workspace directory with `secrets/` and `vault/` subdirectories, then download the GHCR compose file and sample environment file:
+Create a clean workspace directory with `secrets/` and `vault/` subdirectories, then download the pinned deployment bundle from the latest `sentinel-v*` GitHub Release (or from `main`):
 
 ```bash
 mkdir -p sentinel-deploy/secrets sentinel-deploy/vault
 cd sentinel-deploy
 
-curl -fsSLO https://raw.githubusercontent.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne/main/docs/deploy/docker-compose.ghcr.yml
-curl -fsSLo .env https://raw.githubusercontent.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne/main/docs/deploy/.env.sample
+curl -fsSLO https://github.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne/releases/latest/download/docker-compose.ghcr.yml
+curl -fsSLo .env https://github.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne/releases/latest/download/.env.sample
 ```
 
 Verify the files are present:
@@ -130,7 +132,9 @@ Open `.env` in your editor and set:
 Next, configure your inference backend in `.env`:
 
 - **Plug-and-play (recommended):** Leave `AI_BASE_URL` unset. Sentinel Core automatically probes standard local OpenAI-compatible ports (LM Studio `:1234/v1`, Ollama `:11434/v1`, `mlx-serve` `:11234/v1`, `llama.cpp` `:8080/v1`), discovers your loaded chat and embedding models, and assigns roles automatically.
-- **Explicit URL:** Set `AI_BASE_URL=http://host.docker.internal:<port>/v1` (or your LAN server's `/v1` URL).
+- **Explicit URL (LAN / multi-host):** Set `AI_BASE_URL=http://<ai-host>:<port>/v1` (for example, an `mlx-serve` Mac or a `llama.cpp` server on your LAN) and, if embeddings live on a different host, set `EMBEDDING_BASE_URL=http://<embed-host>:<port>/v1`.
+- **Portable CPU embeddings sidecar:** If your local chat server does not serve an embedding model, start with `--profile embeddings` in Step 6 so `EMBEDDINGS_SIDECAR_URL=http://sentinel-embeddings:8081/v1` handles embeddings automatically.
+- **Optional BYOC Judge:** Set `JUDGE_BASE_URL=http://<judge-host>:<port>/v1` if you run Granite Guardian 4.1 for multi-rule verification.
 - **Optional cloud fallback:** Put your Anthropic key in `secrets/anthropic_api_key` to enable automatic Claude fallback when your local server is offline.
 
 See [How to configure AI providers and models](../how-to/configure-ai-providers-and-models.md) for split embeddings and power-user overrides, and [Configuration reference](../reference/configuration.md) for every variable and default.
@@ -155,7 +159,7 @@ the user asks for them.
 
 ## Step 6 — Pull images and start the full stack
 
-Pull the pre-built images and start Sentinel Core, the Discord bot, Pathfinder 2e, and the Music module (using `--profile music`):
+Pull the pre-built images and start Sentinel Core, the Discord bot, Pathfinder 2e, and the Music module (using `--profile music`; add `--profile obsidian --profile obsidian-proxy` if running Obsidian in Docker, or `--profile embeddings` for the CPU embeddings sidecar):
 
 ```bash
 docker compose -f docker-compose.ghcr.yml --profile music pull
@@ -228,7 +232,7 @@ In an allowed Discord channel (`DISCORD_ALLOWED_CHANNELS`), send:
 
 The bot responds with a Components V2 message and an inline **Reply** button.
 
-Next, test **Pathfinder 2e** (`v1.2.0` — rules, NPC attribution, and Foundry search):
+Next, test **Pathfinder 2e** (`v1.3.1` — rules, BYOC multi-rule Decision Matrix, NPC attribution, and Foundry search):
 
 ```text
 /pf rule list
@@ -238,7 +242,7 @@ Next, test **Pathfinder 2e** (`v1.2.0` — rules, NPC attribution, and Foundry s
 
 - `/pf rule list` lists loaded rules corpora or confirms rules lookup is ready.
 
-Next, test the **Music Module** (`v0.4.0` — practice, lesson, idea, history, routine, discovery):
+Next, test the **Music Module** (`v0.4.2` — practice, lesson, idea, history, routine, discovery):
 
 ```text
 /music status

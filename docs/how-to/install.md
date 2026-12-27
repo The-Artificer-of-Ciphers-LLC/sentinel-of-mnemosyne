@@ -11,9 +11,9 @@ For a step-by-step learning walkthrough with expected outputs, see [Full Install
 ## Prerequisites
 
 - Docker Desktop (macOS) or Docker Engine with Docker Compose v2.20+ (Linux)
-- An AI backend: LM Studio (default, port `1234`), `mlx-serve` (port `11234`), `llama.cpp` (port `8080`), Claude API, or Ollama (port `11434`)
+- An OpenAI-compatible AI backend: LM Studio (`:1234`), Ollama (`:11434`), `mlx-serve` (`:11234`), `llama.cpp` (`:8080`), or Claude API
 - Obsidian with the Local REST API community plugin enabled in HTTP mode on port `27123` (for headless Linux/server deployments, see [How to run Obsidian in Docker](run-obsidian-in-docker.md))
-- A Discord bot token (with Message Content Intent enabled)
+- A Discord bot token (`Message Content Intent` is optional — zero-intent `/sen`, `/vault`, `/music`, `/pf` Interactions work without it)
 
 ---
 
@@ -25,13 +25,16 @@ For a step-by-step learning walkthrough with expected outputs, see [Full Install
 mkdir -p sentinel-deploy/secrets sentinel-deploy/vault
 cd sentinel-deploy
 
-curl -fsSLO https://raw.githubusercontent.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne/main/docs/deploy/docker-compose.ghcr.yml
-curl -fsSLo .env https://raw.githubusercontent.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne/main/docs/deploy/.env.sample
+# Pinned unified release bundle (recommended):
+curl -fsSLO https://github.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne/releases/latest/download/docker-compose.ghcr.yml
+curl -fsSLo .env https://github.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne/releases/latest/download/.env.sample
 ```
+
+*(To track rolling `main` instead, download `docs/deploy/docker-compose.ghcr.yml` and `docs/deploy/.env.sample` from `raw.githubusercontent.com`.)*
 
 ### 2. Configure `.env` and `secrets/`
 
-Edit `.env` to set `OBSIDIAN_VAULT_PATH`, `DISCORD_ALLOWED_CHANNELS`, `SENTINEL_ADMIN_USER_IDS`, and your chosen AI provider (`AI_PROVIDER`, `MODEL_NAME`, etc.). See [Configuration reference](../reference/configuration.md).
+Edit `.env` to set `OBSIDIAN_VAULT_PATH`, `DISCORD_ALLOWED_CHANNELS`, `SENTINEL_ADMIN_USER_IDS`, and your AI endpoints (`AI_BASE_URL` or leave unset for zero-config auto-probing; optionally `EMBEDDING_BASE_URL` and `JUDGE_BASE_URL`). See [How to configure AI providers and models](configure-ai-providers-and-models.md) and [Configuration reference](../reference/configuration.md).
 
 Create the 9 secret files declared in `docker-compose.ghcr.yml`:
 
@@ -61,11 +64,18 @@ docker compose -f docker-compose.ghcr.yml pull
 docker compose -f docker-compose.ghcr.yml up -d
 ```
 
-Include the opt-in Music module (`--profile music`):
+Include optional profiles as needed (`--profile music`, `--profile obsidian --profile obsidian-proxy`, `--profile embeddings`):
 
 ```bash
 docker compose -f docker-compose.ghcr.yml --profile music pull
 docker compose -f docker-compose.ghcr.yml --profile music up -d
+```
+
+For headless Linux servers running Obsidian in Docker with the CPU embeddings sidecar:
+
+```bash
+docker compose -f docker-compose.ghcr.yml --profile obsidian --profile obsidian-proxy --profile embeddings --profile music pull
+docker compose -f docker-compose.ghcr.yml --profile obsidian --profile obsidian-proxy --profile embeddings --profile music up -d
 ```
 
 Update to latest images:
@@ -179,7 +189,7 @@ Common issues:
 | `/status` returns `degraded` | Obsidian Local REST API URL (`http://host.docker.internal:27123`), key, and plugin state |
 | Pathfinder missing from `/modules` | `pf2e-module` logs; ensure `RULES_EMBEDDING_MODEL` is loaded |
 | Music missing from `/modules` | Start with `--profile music` (GHCR) or `--music` (source) and check `music-module` logs |
-| Discord bot is silent | `secrets/discord_bot_token`, `DISCORD_ALLOWED_CHANNELS`, Message Content Intent, and `discord`/`discord-bot` logs |
+| Discord bot is silent | `secrets/discord_bot_token`, `DISCORD_ALLOWED_CHANNELS`, `DISCORD_MESSAGE_CONTENT=auto`, `DISCORD_DEV_GUILD_ID`, and `discord`/`discord-bot` logs |
 | Foundry import cannot read archive files | `OBSIDIAN_VAULT_PATH` must point to your host vault directory mounted at `/vault` |
 
 Further guides:

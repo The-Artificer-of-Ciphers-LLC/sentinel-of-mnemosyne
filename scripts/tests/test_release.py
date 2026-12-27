@@ -214,9 +214,9 @@ def test_compute_affected_propagation() -> None:
     assert release.compute_affected(["interfaces/discord/bot.py"], manifest) == ["discord"]
     assert release.compute_affected(["modules/music/app/main.py"], manifest) == ["music"]
 
-    # shared/ changes must propagate to core, pathfinder, music (not discord)
+    # shared/ changes must propagate to core, discord, pathfinder, music
     affected_shared = release.compute_affected(["shared/sentinel_shared/obsidian.py"], manifest)
-    assert set(affected_shared) == {"core", "shared", "pathfinder", "music"}
+    assert set(affected_shared) == {"core", "shared", "discord", "pathfinder", "music"}
 
     # workflow/manifest changes must trigger all components
     affected_ci = release.compute_affected([".github/workflows/ci.yml"], manifest)
@@ -234,3 +234,42 @@ def test_build_affected_payload() -> None:
     assert len(payload["docker_matrix"]) == 1
     assert payload["docker_matrix"][0]["component"] == "music"
     assert payload["docker_matrix"][0]["build_contexts"] == "shared=./shared"
+
+
+def test_resolve_solution_tag() -> None:
+    manifest = release.load_manifest(REPO_ROOT / "release-components.json")
+    resolved = release.resolve_tag("sentinel-v0.58.0", manifest)
+    assert resolved["component"] == "solution"
+    assert resolved["version"] == "0.58.0"
+    assert resolved["tag_prefix"] == "sentinel-v"
+    assert resolved["legacy"] is False
+
+
+def test_solution_check_and_bundle_manifest(tmp_path: Path) -> None:
+    manifest = release.load_manifest(REPO_ROOT / "release-components.json")
+    ok, errors = release.check_components(
+        manifest,
+        REPO_ROOT,
+        component_id="solution",
+        expected_version=manifest["solution"]["version"],
+    )
+    assert ok, f"Unexpected solution check errors: {errors}"
+
+    out_dir = tmp_path / "dist"
+    rc = release.main(
+        ["bundle-manifest", "--version", "0.58.0", "--out", str(out_dir)],
+        repo_root=REPO_ROOT,
+    )
+    assert rc == 0
+    bom = json.loads((out_dir / "release-bom.json").read_text(encoding="utf-8"))
+    assert bom["solution_tag"] == "sentinel-v0.58.0"
+    assert set(bom["components"].keys()) == {"core", "shared", "discord", "pathfinder", "music"}
+    pinned = (out_dir / "docker-compose.ghcr.yml").read_text(encoding="utf-8")
+    assert "sentinel-core:sentinel-v0.58.0" in pinned
+    assert "sentinel-discord:sentinel-v0.58.0" in pinned
+    assert "sentinel-pathfinder:sentinel-v0.58.0" in pinned
+    assert "sentinel-music:sentinel-v0.58.0" in pinned
+    for img in ("sentinel-core", "sentinel-discord", "sentinel-pathfinder", "sentinel-music"):
+        assert f"{img}:latest" not in pinned
+    notes = (out_dir / "release-notes.md").read_text(encoding="utf-8")
+    assert "Sentinel of Mnemosyne 0.58.0" in notes

@@ -15,9 +15,15 @@ Each component therefore declares its own semantic version and tag prefix (`core
 
 ---
 
-## Why `shared/` propagates across CI
+## Why `shared/` is packaged and propagates across CI
 
-`sentinel-shared` is copied into the Docker build contexts of `sentinel-core`, `pf2e-module`, and `music-module` rather than published to PyPI. Because a change in `shared/` can affect any consumer at build or test time, `scripts/release.py affected` automatically fans out `shared/` diffs to `core`, `pathfinder`, and `music` in CI (`ci.yml` and `publish-images.yml`). Changes to root compose or workflow files fan out to all components.
+`sentinel-shared` is packaged as an installable Python distribution (`shared/pyproject.toml` via `setuptools`) and installed into `sentinel-core`, `sentinel-discord`, `pf2e-module`, and `music-module` during Docker image builds, as well as built as `.whl` and `.tar.gz` assets in releases. Because a change in `shared/` can affect any consumer at build or test time, `scripts/release.py affected` automatically fans out `shared/` diffs to `core`, `discord`, `pathfinder`, and `music` in CI (`ci.yml` and `publish-images.yml`). Changes to root compose or workflow files fan out to all components.
+
+---
+
+## Why unified `sentinel-v*` releases complement per-component releases
+
+Per-component tags (`core-v*`, `discord-v*`, `pathfinder-v*`, `music-v*`, `shared-v*`) remain ideal for targeted patches. When rolling out coordinated platform milestones or installing Sentinel on a new host, a unified `sentinel-v*` solution release rebuilds all four container images under one shared tag, attaches `sentinel-shared` wheel/sdist packages, and attaches a pinned `docker-compose.ghcr.yml` + `release-bom.json` so operators deploy a single tested snapshot.
 
 ---
 

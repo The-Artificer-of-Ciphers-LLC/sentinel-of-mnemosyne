@@ -56,3 +56,20 @@ git push origin <component>-v<X.Y.Z>
 ```
 
 The `Release` workflow runs `preflight` → `build` → `stage-draft` → `publish`, pushes the component image to GHCR (if containerized), and publishes the GitHub Release.
+
+---
+
+## 5. Publish a unified solution release (`sentinel-v<X.Y.Z>`)
+
+To rebuild all 4 container images (`sentinel-core`, `sentinel-discord`, `sentinel-pathfinder`, `sentinel-music`), package `sentinel-shared` wheel/sdist artifacts, and attach pinned deployment templates (`docker-compose.ghcr.yml`, `docker-compose.obsidian-volumes.yml`, `.env.sample`, `release-bom.json`, `sentinel-connector.zip`) to one `Latest` GitHub Release:
+
+1. Bump any updated components and `solution` (`python3 scripts/release.py bump solution <patch|minor|major|X.Y.Z>`), update changelogs (`CHANGELOG.md` + component changelogs), verify `python3 scripts/release.py check`, and merge via PR.
+2. *(Optional)* Run `Release` (`release.yml`) via `workflow_dispatch` with `component=solution`, `version=<X.Y.Z>`, and `dry_run=true`.
+3. Tag and push from `main`:
+
+   ```bash
+   git checkout main
+   git pull --ff-only origin main
+   git tag -a sentinel-v<X.Y.Z> -m "Release Sentinel of Mnemosyne <X.Y.Z>"
+   git push origin sentinel-v<X.Y.Z>
+   ```
