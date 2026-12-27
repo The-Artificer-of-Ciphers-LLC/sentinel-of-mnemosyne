@@ -88,8 +88,8 @@ def _build_litellm_response(content: str):
 async def test_user_topic_bypasses_llm():
     """user_topic in closed vocab → no LLM call."""
     with patch(
-        "app.services.note_classifier.acompletion_with_profile",
-        new=AsyncMock(return_value=_build_litellm_response('{"topic":"reference"}')),
+        "app.services.note_classifier.structured_complete",
+        new=AsyncMock(return_value='{"topic":"reference"}'),
     ) as mock_llm:
         result = await classify_note("Finished course X", user_topic="learning")
     assert result.topic == "learning"
@@ -101,14 +101,9 @@ async def test_user_topic_bypasses_llm():
 async def test_classify_happy_path():
     """Mocked LLM returns clean JSON → result reflects values."""
     with patch(
-        "app.services.note_classifier.structured_profile",
-        new=AsyncMock(return_value=_profile()),
-    ), patch(
-        "app.services.note_classifier.acompletion_with_profile",
+        "app.services.note_classifier.structured_complete",
         new=AsyncMock(
-            return_value=_build_litellm_response(
-                '{"topic":"reference","confidence":0.91,"title_slug":"some-fact","reasoning":"discrete"}'
-            )
+            return_value='{"topic":"reference","confidence":0.91,"title_slug":"some-fact","reasoning":"discrete"}'
         ),
     ):
         result = await classify_note(
@@ -124,11 +119,8 @@ async def test_classify_happy_path():
 async def test_classify_malformed_json_salvages_to_unsure():
     """JSON parse fail → unsure / confidence 0.0."""
     with patch(
-        "app.services.note_classifier.structured_profile",
-        new=AsyncMock(return_value=_profile()),
-    ), patch(
-        "app.services.note_classifier.acompletion_with_profile",
-        new=AsyncMock(return_value=_build_litellm_response("not json at all {{{")),
+        "app.services.note_classifier.structured_complete",
+        new=AsyncMock(return_value="not json at all {{{"),
     ):
         result = await classify_note(
             "real content here that survives filter, not too short to pass", user_topic=None
@@ -142,14 +134,9 @@ async def test_classify_malformed_json_salvages_to_unsure():
 async def test_classify_unknown_topic_coerces_to_unsure():
     """Topic outside closed vocab → unsure / 0.0."""
     with patch(
-        "app.services.note_classifier.structured_profile",
-        new=AsyncMock(return_value=_profile()),
-    ), patch(
-        "app.services.note_classifier.acompletion_with_profile",
+        "app.services.note_classifier.structured_complete",
         new=AsyncMock(
-            return_value=_build_litellm_response(
-                '{"topic":"garbled-not-in-vocab","confidence":0.7,"title_slug":"x","reasoning":"y"}'
-            )
+            return_value='{"topic":"garbled-not-in-vocab","confidence":0.7,"title_slug":"x","reasoning":"y"}'
         ),
     ):
         result = await classify_note(
@@ -163,14 +150,9 @@ async def test_classify_unknown_topic_coerces_to_unsure():
 async def test_classify_confidence_rounded_one_decimal():
     """0.853 should round to 0.9."""
     with patch(
-        "app.services.note_classifier.structured_profile",
-        new=AsyncMock(return_value=_profile()),
-    ), patch(
-        "app.services.note_classifier.acompletion_with_profile",
+        "app.services.note_classifier.structured_complete",
         new=AsyncMock(
-            return_value=_build_litellm_response(
-                '{"topic":"learning","confidence":0.853,"title_slug":"x","reasoning":"y"}'
-            )
+            return_value='{"topic":"learning","confidence":0.853,"title_slug":"x","reasoning":"y"}'
         ),
     ):
         result = await classify_note(
@@ -204,7 +186,7 @@ async def test_classify_note_coerces_to_unsure_when_the_backend_is_unreachable()
     set_structured_active_model(await unreachable_structured_seam())
 
     with patch(
-        "app.services.note_classifier.acompletion_with_profile",
+        "sentinel_shared.llm_call.acompletion_with_profile",
         new=AsyncMock(side_effect=RuntimeError("LM Studio unreachable")),
     ):
         result = await classify_note(
@@ -230,7 +212,7 @@ async def test_classify_note_propagates_an_ambiguous_live_backend():
 
     completion = AsyncMock()
     with patch(
-        "app.services.note_classifier.acompletion_with_profile", new=completion
+        "sentinel_shared.llm_call.acompletion_with_profile", new=completion
     ):
         with pytest.raises(ModelSelectorError):
             await classify_note(

@@ -249,7 +249,6 @@ async def test_default_readiness_probe_fails_closed_and_routes_providers():
             args, kwargs = clf_probe.await_args
             assert args[1] == expected_url
             assert kwargs["model_name"] == expected_model
-            assert kwargs["provider"] == provider
             assert kwargs["api_key"] == expected_key
 
         with patch("app.services.vault_jobs.probe_embedding_model_loaded", new=AsyncMock(side_effect=RuntimeError("down"))):

@@ -173,7 +173,7 @@ async def test_reflect_completion_resolves_through_the_seam_when_backend_unreach
     set_structured_active_model(await unreachable_structured_seam())
 
     with patch(
-        "app.services.six_rs.reflect.acompletion_with_profile",
+        "sentinel_shared.llm_call.acompletion_with_profile",
         new=AsyncMock(return_value={"choices": [{"message": {"content": "{}"}}]}),
     ) as completion:
         await _default_completion_fn(messages=[], response_format={})
@@ -201,7 +201,7 @@ async def test_reflect_completion_refuses_an_ambiguous_live_backend():
 
     completion = AsyncMock()
     with patch(
-        "app.services.six_rs.reflect.acompletion_with_profile", new=completion
+        "sentinel_shared.llm_call.acompletion_with_profile", new=completion
     ):
         with pytest.raises(ModelSelectorError):
             await _default_completion_fn(messages=[], response_format={})

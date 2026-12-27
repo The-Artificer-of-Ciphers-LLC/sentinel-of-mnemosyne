@@ -126,15 +126,35 @@ async def health(request: Request) -> JSONResponse:
         include_embedding_probe=False,
     )
 
+    route_ctx = getattr(request.app.state, "route_ctx", None)
+    setup_report = None
     embedding_loaded = False
-    try:
-        embedding_loaded = await probe_embedding_model_loaded(
-            http_client,
-            settings.embedding_base_url,
-            settings.embedding_model,
-        )
-    except Exception:
-        pass
+    if route_ctx is not None and getattr(route_ctx, "active_model", None) is not None and hasattr(
+        route_ctx.active_model, "setup_report"
+    ):
+        try:
+            setup_report = await route_ctx.active_model.setup_report(refresh=False)
+            embedding_loaded = setup_report.embeddings.status == "ready"
+        except Exception:
+            pass
+    else:
+        try:
+            resolved = settings.resolve_runtime_endpoints() if hasattr(settings, "resolve_runtime_endpoints") else {}
+            emb_url = resolved.get("embedding_base_url") or resolved.get("ai_base_url") or settings.embedding_base_url
+            emb_model = resolved.get("embedding_model") or settings.embedding_model
+            emb_kwargs = (
+                {"api_key": resolved["embedding_api_key"]}
+                if resolved.get("embedding_api_key")
+                else {}
+            )
+            embedding_loaded = await probe_embedding_model_loaded(
+                http_client,
+                emb_url,
+                emb_model,
+                **emb_kwargs,
+            )
+        except Exception:
+            pass
 
     # Onboarding (GH #38): report profile completeness as a non-blocking
     # /health field, same graceful-degrade posture as the embedding probe
@@ -148,4 +168,11 @@ async def health(request: Request) -> JSONResponse:
         except Exception:
             pass
 
-    return JSONResponse(build_health_payload(snapshot, embedding_loaded, profile_complete))
+    return JSONResponse(
+        build_health_payload(
+            snapshot,
+            embedding_loaded,
+            profile_complete,
+            setup_report=setup_report,
+        )
+    )

@@ -42,8 +42,8 @@ async def test_rethink_triage_dispositions():
     fake_response = {"choices": [{"message": {"content": json.dumps(canned)}}]}
 
     with patch(
-        "app.services.six_rs.rethink.acompletion_with_profile",
-        new=AsyncMock(return_value=fake_response),
+        "app.services.six_rs.rethink.structured_complete",
+        new=AsyncMock(return_value=json.dumps(canned)),
     ):
         results = await triage_observations(vault)
 
@@ -72,8 +72,8 @@ async def test_rethink_tolerates_absent_tensions_dir():
     fake_response = {"choices": [{"message": {"content": json.dumps(canned)}}]}
 
     with patch(
-        "app.services.six_rs.rethink.acompletion_with_profile",
-        new=AsyncMock(return_value=fake_response),
+        "app.services.six_rs.rethink.structured_complete",
+        new=AsyncMock(return_value=json.dumps(canned)),
     ):
         results = await triage_observations(vault)  # must not raise
 
@@ -109,15 +109,15 @@ async def test_rethink_coerces_malformed_completion_to_keep():
         bad_path: {"choices": [{"message": {"content": "not-json{{{"}}]},
     }
 
-    async def _fake_completion(*, messages, **_kwargs):
+    async def _fake_completion(messages, **_kwargs):
         item_text = messages[-1]["content"]
         for path, body in vault.notes.items():
             if body == item_text:
-                return responses[path]
+                return responses[path]["choices"][0]["message"]["content"]
         raise AssertionError(f"unexpected item text: {item_text!r}")
 
     with patch(
-        "app.services.six_rs.rethink.acompletion_with_profile",
+        "app.services.six_rs.rethink.structured_complete",
         new=AsyncMock(side_effect=_fake_completion),
     ):
         results = await triage_observations(vault)  # must not raise
@@ -148,7 +148,7 @@ async def test_rethink_triages_against_the_static_profile_when_backend_unreachab
 
     canned = {"disposition": "PROMOTE", "reasoning": "durable knowledge"}
     with patch(
-        "app.services.six_rs.rethink.acompletion_with_profile",
+        "sentinel_shared.llm_call.acompletion_with_profile",
         new=AsyncMock(
             return_value={"choices": [{"message": {"content": json.dumps(canned)}}]}
         ),
@@ -182,7 +182,7 @@ async def test_rethink_coerces_to_keep_without_completing_on_an_ambiguous_backen
     vault.dirs["ops/observations"] = ["2026-07-06-observation.md"]
 
     completion = AsyncMock()
-    with patch("app.services.six_rs.rethink.acompletion_with_profile", new=completion):
+    with patch("sentinel_shared.llm_call.acompletion_with_profile", new=completion):
         results = await triage_observations(vault)  # must not raise
 
     assert completion.await_count == 0

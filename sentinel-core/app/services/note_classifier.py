@@ -25,11 +25,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.services.structured_model import structured_profile
-from sentinel_shared.llm_call import (
-    acompletion_with_profile,
-    extract_completion_text,
-)
+from app.errors import ModelSelectorError
+from app.services.structured_model import structured_complete
 
 logger = logging.getLogger(__name__)
 
@@ -237,22 +234,14 @@ async def classify_note(
         )
 
     # 3. LLM classification
-    profile = await structured_profile()
-
     messages = [
         {"role": "system", "content": _CLASSIFIER_SYSTEM_PROMPT},
         {"role": "user", "content": text},
     ]
 
     try:
-        response = await acompletion_with_profile(
-            model=profile.litellm_model,
-            messages=messages,
-            profile=profile,
-            api_base=profile.api_base,
-            api_key="lmstudio",  # LM Studio dummy key — litellm requires this even though LM Studio ignores it
-            # LM Studio's OpenAI-compatible API rejects {"type": "json_object"};
-            # use json_schema with explicit shape instead. Falls back to JSON parse + coerce-to-unsure.
+        raw_content = await structured_complete(
+            messages,
             response_format={
                 "type": "json_schema",
                 "json_schema": {
@@ -276,6 +265,8 @@ async def classify_note(
             },
             temperature=0.0,
         )
+    except ModelSelectorError:
+        raise
     except Exception as exc:
         logger.warning("note_classifier: LLM call failed: %s", exc)
         return ClassificationResult(
@@ -285,15 +276,10 @@ async def classify_note(
             reasoning="classifier LLM call failed",
         )
 
-    # ADR-0007 step 3: one shared extractor, beside the
-    # `acompletion_with_profile` above that produced this raw response. It keeps
-    # the bug #1773 behaviour this call site depends on — with a json_schema
-    # response format, LM Studio plus a Qwen3 thinking-mode model puts the JSON
-    # in reasoning_content and leaves content empty.
-    raw_content: str = extract_completion_text(response)
-
     try:
         parsed = json.loads(raw_content) if raw_content else {}
+    except ModelSelectorError:
+        raise
     except Exception as exc:
         logger.warning("note_classifier: JSON parse failed: %s; raw=%r", exc, raw_content[:200])
         return ClassificationResult(

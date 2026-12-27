@@ -31,39 +31,35 @@ For setup steps, see [How to install and run Sentinel](../how-to/install.md) and
 
 Defined in `sentinel-core/app/config.py` (`Settings`).
 
-### AI provider and model selection
+### AI server and model selection (ADR-0009)
 
 | Variable | Default | Notes |
 |---|---|---|
-| `AI_PROVIDER` | `lmstudio` | Allowed: `lmstudio`, `claude`, `ollama`, `llamacpp`, `mlx-serve`. Invalid values fail startup |
-| `AI_FALLBACK_PROVIDER` | `none` | Allowed: `lmstudio`, `claude`, `ollama`, `llamacpp`, `mlx-serve`, `none` |
-| `LMSTUDIO_BASE_URL` | `http://host.docker.internal:1234/v1` | OpenAI-compatible LM Studio base URL |
-| `MODEL_NAME` | `google/gemma-4-31b` | Default chat model id (no `openai/` prefix) |
-| `CLAUDE_MODEL` | `claude-haiku-4-5` | Anthropic model id when using Claude |
-| `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama endpoint |
-| `OLLAMA_MODEL` | `qwen2.5:14b` | Ollama model id |
-| `LLAMACPP_BASE_URL` | `http://host.docker.internal:8080/v1` | llama.cpp (`llama-server`) OpenAI-compatible base URL |
-| `LLAMACPP_MODEL` | `local-model` | llama.cpp fallback model id |
-| `LLAMACPP_API_KEY` | `""` | Optional bearer token for `llama-server` (or `secrets/llamacpp_api_key`) |
-| `MLX_SERVE_BASE_URL` | `http://host.docker.internal:11234/v1` | `mlx-serve` OpenAI-compatible base URL |
-| `MLX_SERVE_MODEL` | `local-model` | `mlx-serve` fallback model id |
-| `MLX_SERVE_API_KEY` | `""` | Optional bearer token for `mlx-serve` (or `secrets/mlx_serve_api_key`) |
-| `MODEL_AUTO_DISCOVER` | `true` | Enable runtime model discovery |
-| `MODEL_PREFERRED` | unset | Preferred model id override |
+| `AI_BASE_URL` | unset *(auto-probe)* | Single OpenAI-compatible `/v1` URL. When unset, Sentinel probes `:1234/v1`, `:11434/v1`, `:11234/v1`, `:8000/v1`, `:8080/v1` |
+| `AI_API_KEY` | `""` | Optional bearer token (or `secrets/ai_api_key`) |
+| `AI_MODEL` | unset *(auto-pick)* | Optional preferred chat model ID |
+| `AI_FALLBACK_BASE_URL` | unset | Optional second OpenAI-compatible URL for fallback |
+| `AI_FALLBACK_API_KEY` | `""` | Optional fallback bearer token (or `secrets/ai_fallback_api_key`) |
+| `AI_FALLBACK_MODEL` | unset | Model ID for `AI_FALLBACK_BASE_URL` |
+| `CLOUD_FALLBACK` | `true` | Enables automatic fallback when `ANTHROPIC_API_KEY` or `AI_FALLBACK_BASE_URL` is configured |
+| `CLAUDE_MODEL` | `claude-haiku-4-5` | Anthropic model id when using Claude fallback |
+| `MODEL_AUTO_DISCOVER` | `true` | Enable live `/v1/models` discovery |
+| `MODEL_STRICT_DISAMBIGUITY` | `false` | When `true`, raises if >1 unpinned chat models exist instead of auto-assigning |
+| `MODEL_PREFERRED` | unset | Legacy preferred model id override |
 | `MODEL_TASK_CHAT` | unset | Task-specific override for `chat` |
 | `MODEL_TASK_STRUCTURED` | unset | Task-specific override for `structured` |
 | `MODEL_TASK_FAST` | unset | Task-specific override for `fast` |
-| `MODEL_CONTEXT_CAP` | unset | Upper bound on resolved context window (ADR-0007) |
-| `MODEL_TTL_SECONDS` | `60.0` | `ActiveModel` cache TTL in seconds |
+| `MODEL_CONTEXT_CAP` | unset | Upper bound on resolved context window (ADR-0007 / ADR-0009) |
+| `MODEL_TTL_SECONDS` | `60.0` | `ModelRuntime` discovery cache TTL in seconds |
+
+*(Legacy vendor variables `AI_PROVIDER`, `AI_FALLBACK_PROVIDER`, `LMSTUDIO_*`, `OLLAMA_*`, `LLAMACPP_*`, `MLX_SERVE_*`, and `MODEL_NAME` remain supported for existing `.env` files with a deprecation warning.)*
 
 ### Embeddings
 
-Embeddings are configured independently of `AI_PROVIDER`.
-
 | Variable | Default | Notes |
 |---|---|---|
-| `EMBEDDING_BASE_URL` | `http://host.docker.internal:1234/v1` | OpenAI-compatible embeddings endpoint |
-| `EMBEDDING_MODEL` | `text-embedding-nomic-embed-text-v1.5` | Bare embedding model id |
+| `EMBEDDING_BASE_URL` | `""` *(inherits `AI_BASE_URL`)* | Optional separate OpenAI-compatible embeddings URL |
+| `EMBEDDING_MODEL` | `""` *(auto-pick & lock)* | Optional explicit embedding model anchor |
 | `EMBEDDING_API_KEY` | `""` | Optional bearer token for embeddings backend |
 
 ### Obsidian, recall, and vault safety

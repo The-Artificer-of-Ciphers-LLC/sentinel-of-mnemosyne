@@ -20,7 +20,7 @@ import logging
 from typing import Any
 
 from app.services.graph_analysis import NOTES_ROOT
-from app.services.structured_model import structured_profile
+from app.services.structured_model import structured_complete
 from app.services.moc_maintenance import (
     add_hub_backlink_to_member,
     attach_to_hub,
@@ -67,16 +67,12 @@ async def _default_completion_fn(*, messages: list[dict], response_format: dict)
     ``find_and_attach_hub``'s caller absorbs as "no hub named". The two are
     deliberately not conflated (ADR-0007 decision 4 as amended).
     """
-    profile = await structured_profile()
-    return await acompletion_with_profile(
-        model=profile.litellm_model,
-        messages=messages,
-        profile=profile,
-        api_base=profile.api_base,
-        api_key="lmstudio",
+    content = await structured_complete(
+        messages,
         response_format=response_format,
         temperature=0.0,
     )
+    return {"choices": [{"message": {"content": content}}]}
 
 
 async def find_and_attach_hub(

@@ -45,8 +45,8 @@ async def test_reduce_extracts_claim_and_schema_draft():
     }
 
     with patch(
-        "app.services.six_rs.reduce.acompletion_with_profile",
-        new=AsyncMock(return_value=fake_response),
+        "app.services.six_rs.reduce.structured_complete",
+        new=AsyncMock(return_value=json.dumps(canned)),
     ):
         result = await reduce_entry("raw captured text about the hub cosine floor")
 
@@ -80,8 +80,8 @@ async def test_reduce_malformed_completion_still_filed_as_draft():
     }
 
     with patch(
-        "app.services.six_rs.reduce.acompletion_with_profile",
-        new=AsyncMock(return_value=garbage_response),
+        "app.services.six_rs.reduce.structured_complete",
+        new=AsyncMock(return_value="not json at all { garbage"),
     ):
         result = await reduce_entry("some raw inbox text that produced a bad completion")
 
@@ -119,8 +119,8 @@ async def test_reduce_completion_durable_false_parses_through():
     fake_response = {"choices": [{"message": {"content": json.dumps(canned)}}]}
 
     with patch(
-        "app.services.six_rs.reduce.acompletion_with_profile",
-        new=AsyncMock(return_value=fake_response),
+        "app.services.six_rs.reduce.structured_complete",
+        new=AsyncMock(return_value=json.dumps(canned)),
     ):
         result = await reduce_entry("what's the deal with your knowledge cutoff?")
 
@@ -144,8 +144,8 @@ async def test_reduce_completion_durable_true_files_as_before():
     fake_response = {"choices": [{"message": {"content": json.dumps(canned)}}]}
 
     with patch(
-        "app.services.six_rs.reduce.acompletion_with_profile",
-        new=AsyncMock(return_value=fake_response),
+        "app.services.six_rs.reduce.structured_complete",
+        new=AsyncMock(return_value=json.dumps(canned)),
     ):
         result = await reduce_entry("raw captured text about the hub cosine floor")
 
@@ -203,7 +203,7 @@ async def test_reduce_completes_against_the_static_profile_when_backend_unreacha
         "durable": True,
     }
     with patch(
-        "app.services.six_rs.reduce.acompletion_with_profile",
+        "sentinel_shared.llm_call.acompletion_with_profile",
         new=AsyncMock(
             return_value={"choices": [{"message": {"content": json.dumps(canned)}}]}
         ),
@@ -233,7 +233,7 @@ async def test_reduce_falls_back_without_completing_on_an_ambiguous_live_backend
     set_structured_active_model(ambiguous_structured_seam())
 
     completion = AsyncMock()
-    with patch("app.services.six_rs.reduce.acompletion_with_profile", new=completion):
+    with patch("sentinel_shared.llm_call.acompletion_with_profile", new=completion):
         result = await reduce_entry("raw captured text")
 
     assert completion.await_count == 0, (

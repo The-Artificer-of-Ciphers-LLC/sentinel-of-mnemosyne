@@ -12,7 +12,6 @@ os.environ.setdefault("SENTINEL_API_KEY", "test-key-for-pytest")
 
 from app.model import (  # noqa: E402
     ActiveModel,
-    LMStudioModelSource,
     ModelProfile,
     StaticModelSource,
     static_model_source,
@@ -212,10 +211,27 @@ def ambiguous_structured_seam() -> ActiveModel:
             },
         )
 
-    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    return ActiveModel(
-        [LMStudioModelSource(client, "http://lmstudio.test/v1")],
-        SimpleNamespace(model_name="", model_preferred=None),
+    from app.clients.openai_wire import StaticOpenAIWireAdapter
+    from app.model_policy import CAPABILITY_TOOL_USE, PolicyConfig, WireMetadata
+    from app.model_runtime import ModelRuntime
+
+    meta = {
+        name: WireMetadata(
+            loaded=True,
+            max_context_length=32768,
+            capabilities=frozenset({CAPABILITY_TOOL_USE}),
+            capabilities_observed=True,
+        )
+        for name in ("first/capable", "second/capable")
+    }
+    return ModelRuntime(
+        StaticOpenAIWireAdapter(
+            ["first/capable", "second/capable"],
+            base_url="http://lmstudio.test/v1",
+            metadata=meta,
+            live=True,
+        ),
+        PolicyConfig(strict_disambiguation=True),
     )
 
 

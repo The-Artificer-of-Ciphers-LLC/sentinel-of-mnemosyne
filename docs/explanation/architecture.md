@@ -173,19 +173,15 @@ docker compose up
 
 ---
 
-### ADR-006: LiteLLM as Multi-Provider AI Abstraction
+### ADR-006 / ADR-0009: Standard OpenAI Local Wire + LiteLLM Cloud Fallback
 
-**Status:** Accepted
-**Decision:** Use [LiteLLM](https://github.com/BerriAI/litellm) as the unified interface for all AI provider calls in Sentinel Core.
+**Status:** Accepted ([ADR-0009](../adr/0009-openai-standard-local-model-runtime.md))
+**Decision:** Route all local OpenAI-compatible servers (LM Studio, Ollama, `llama.cpp`, `mlx-serve`, vLLM) directly over `httpx` through `HttpOpenAIWireAdapter` and `ModelRuntime` (`sentinel-core/app/model_runtime.py`), confining `LiteLLM` (`LiteLLMCloudAdapter`) strictly to non-OpenAI cloud fallback (Anthropic Claude).
 
-**What LiteLLM gives us:**
-- Single `acompletion()` call works across LM Studio, mlx-serve, llama.cpp, Claude, and Ollama
-- Consistent error types regardless of backend
-- Built-in timeout and retry support
-
-**Consequences:**
-- `litellm` is a large dependency — acceptable for a server-side container
-- For the supply-chain pinning requirement, see the LiteLLMProvider section in [`../reference/api-and-contracts.md`](../reference/api-and-contracts.md).
+**What this gives us:**
+- Zero-config plug-and-play port auto-probing (`:1234`, `:11434`, `:11234`, `:8000`, `:8080`) or single-URL `AI_BASE_URL` setup
+- Automatic model discovery, chat/embedding partitioning, and curated preferred-model tie-breaking without hardcoded vendor switches
+- Fail-closed embedding drift protection and vendor-agnostic destructive-sweep readiness checks
 
 ---
 

@@ -30,11 +30,7 @@ import logging
 import yaml
 from pydantic import BaseModel
 
-from app.services.structured_model import structured_profile
-from sentinel_shared.llm_call import (
-    acompletion_with_profile,
-    extract_completion_text,
-)
+from app.services.structured_model import structured_complete
 
 logger = logging.getLogger(__name__)
 
@@ -161,34 +157,20 @@ async def reduce_entry(entry_text: str) -> ReduceResult:
     and the completion is attempted, while an AMBIGUOUS LIVE backend raises at
     resolution and no completion is issued at all.
     """
-    try:
-        profile = await structured_profile()
-    except Exception as exc:
-        logger.warning("reduce_entry: model resolution failed: %s", exc)
-        return _fallback_result(entry_text)
-
     messages = [
         {"role": "system", "content": _REDUCE_SYSTEM_PROMPT},
         {"role": "user", "content": entry_text or ""},
     ]
 
     try:
-        response = await acompletion_with_profile(
-            model=profile.litellm_model,
-            messages=messages,
-            profile=profile,
-            api_base=profile.api_base,
-            # LM Studio dummy key — litellm requires this even though LM
-            # Studio itself ignores it (mirrors note_classifier.classify_note).
-            api_key="lmstudio",
+        raw_content = await structured_complete(
+            messages,
             response_format={"type": "json_schema", "json_schema": _REDUCE_SCHEMA},
             temperature=0.0,
         )
     except Exception as exc:
         logger.warning("reduce_entry: completion call failed: %s", exc)
         return _fallback_result(entry_text)
-
-    raw_content = extract_completion_text(response)
     try:
         parsed = json.loads(raw_content) if raw_content else {}
     except Exception as exc:
