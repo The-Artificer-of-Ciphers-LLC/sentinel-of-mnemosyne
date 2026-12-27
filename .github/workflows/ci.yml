@@ -235,12 +235,12 @@ jobs:
 
           docker exec -d sentinel-obsidian python3 -m http.server 27123 --bind 127.0.0.1 --directory /vaults/Mnemosyne
           for i in $(seq 1 15); do
-            if curl -fsS http://127.0.0.1:27123/sentinel/persona.md | grep -q "Smoke Persona OK"; then
+            if docker exec sentinel-obsidian curl -fsS http://127.0.0.1:27123/sentinel/persona.md | grep -q "Smoke Persona OK"; then
               break
             fi
             sleep 1
           done
-          curl -fsS http://127.0.0.1:27123/sentinel/persona.md | grep -q "Smoke Persona OK"
+          docker exec sentinel-obsidian curl -fsS http://127.0.0.1:27123/sentinel/persona.md | grep -q "Smoke Persona OK"
 
           NET=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' sentinel-obsidian)
           echo "Checking obsidian-api-proxy on network: $NET"
