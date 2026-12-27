@@ -28,21 +28,21 @@ For architectural rationale and ADRs, see [Architecture](docs/explanation/archit
 
 ## Quick Start
 
-- **New to Sentinel?** Follow the step-by-step [Full Installation Walkthrough](docs/tutorial/full-install-walkthrough.md) (Tutorial) to deploy the unified `sentinel-v0.58.1` release and verify every endpoint.
+- **New to Sentinel?** Follow the step-by-step [Full Installation Walkthrough](docs/tutorial/full-install-walkthrough.md) (Tutorial) to deploy the unified `sentinel-v0.58.2` release and verify every endpoint.
 - **Operator checklist?** Use [How to install and run Sentinel](docs/how-to/install.md) (How-to) for GHCR (`docker-compose.ghcr.yml`) or source (`./sentinel.sh`) commands.
 - **No desktop Obsidian?** Follow [How to run Obsidian in Docker](docs/how-to/run-obsidian-in-docker.md).
 - **Upgrading an older Discord bot?** Follow [How to set up and migrate the Discord bot](docs/how-to/setup-and-migrate-discord.md).
 
 ---
 
-## Components & Current Release (`sentinel-v0.58.1`)
+## Components & Current Release (`sentinel-v0.58.2`)
 
 | Component | Version | Purpose | Status |
 |---|---|---|---|
 | `core` (`sentinel-core`) | `0.57.3` | Routing, Recall, `VaultJobs`, OpenAI runtime, BYOC judge, Obsidian writes | Shipped |
 | `discord` (`interfaces/discord`) | `0.6.2` | `/sen`, `/vault`, `/music`, `/pf` slash roots, context menus, Components V2 / Modals V2 | Shipped |
-| `pathfinder` (`modules/pathfinder`) | `1.3.2` | PF2e Remaster rules + BYOC Decision Matrix, NPCs, sessions, harvest, Foundry VTT | Shipped |
-| `music` (`modules/music`) | `0.4.3` | Practice & lesson logs, ideas, history/streaks, routines, ListenBrainz & Discogs | Shipped |
+| `pathfinder` (`modules/pathfinder`) | `1.3.3` | PF2e Remaster rules + BYOC Decision Matrix, NPCs, sessions, harvest, Foundry VTT | Shipped |
+| `music` (`modules/music`) | `0.4.4` | Practice & lesson logs, ideas, history/streaks, routines, ListenBrainz & Discogs | Shipped |
 | `shared` (`shared/`) | `0.2.2` | Packaged `sentinel-shared` wheel installed in all 4 container images | Shipped |
 | Coder / Finance / Trader | `v0.7.0`–`v0.10.0` | Coding workspace, OFX finance, Alpaca paper/live trading | Planned |
 

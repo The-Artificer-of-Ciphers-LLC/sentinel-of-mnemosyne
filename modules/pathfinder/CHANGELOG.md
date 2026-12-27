@@ -9,6 +9,11 @@ Tag format: `pathfinder-v<version>`.
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-27
+
+### Fixed
+- Use `settings.sentinel_api_key` in `_register_with_retry`, `_heartbeat_loop`, and `routes/foundry.py` so Docker `/run/secrets/sentinel_api_key` authenticates against Sentinel Core without `401 Unauthorized`.
+
 ## [1.3.2] - 2026-12-27
 
 ### Fixed

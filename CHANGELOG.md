@@ -9,6 +9,11 @@ Tag format: `sentinel-v<version>` (individual component tags remain `<component>
 
 ## [Unreleased]
 
+## [0.58.2] - 2026-12-27
+
+### Fixed
+- Fixed `POST /modules/register` and heartbeat `X-Sentinel-Key` headers in `modules/pathfinder` (`1.3.3`) and `modules/music` (`0.4.4`) (plus `modules/pathfinder/app/routes/foundry.py`) to read `settings.sentinel_api_key` so Docker `/run/secrets/sentinel_api_key` works without duplicating `SENTINEL_API_KEY` into `.env`.
+
 ## [0.58.1] - 2026-12-27
 
 ### Fixed

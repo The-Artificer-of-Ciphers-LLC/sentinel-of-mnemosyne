@@ -1,7 +1,7 @@
 # Feature reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.57.3`, Discord interface `v0.6.2`, Pathfinder module `v1.3.2`, Music module `v0.4.3`, Shared `v0.2.2` (Unified Release `sentinel-v0.58.1`)
+**Version audit:** Sentinel Core `v0.57.3`, Discord interface `v0.6.2`, Pathfinder module `v1.3.3`, Music module `v0.4.4`, Shared `v0.2.2` (Unified Release `sentinel-v0.58.2`)
 
 This is a reference list of shipped capabilities. For setup steps, see [How to install and run Sentinel](../how-to/install.md). For command syntax, see [Discord Command Reference](discord-commands.md). For route-level details, see [API and contracts reference](api-and-contracts.md).
 
@@ -46,7 +46,7 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 
 ---
 
-## Pathfinder 2e Module (`v1.3.2`)
+## Pathfinder 2e Module (`v1.3.3`)
 
 The Pathfinder module registers with Sentinel Core as `pathfinder` and runs under the Docker Compose profile `pf2e`.
 
@@ -64,7 +64,7 @@ The Pathfinder module registers with Sentinel Core as `pathfinder` and runs unde
 
 ---
 
-## Music Module (`v0.4.3`)
+## Music Module (`v0.4.4`)
 
 The Music module registers with Sentinel Core as `music` and runs under the Docker Compose profile `music`.
 

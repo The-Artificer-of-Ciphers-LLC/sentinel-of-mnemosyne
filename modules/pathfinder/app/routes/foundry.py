@@ -33,8 +33,8 @@ router = APIRouter(prefix="/foundry", tags=["foundry"])
 discord_bot_url: str = ""
 obsidian = None  # set by app.main lifespan
 
-# X-Sentinel-Key — read from env (mirrors other route modules).
-_SENTINEL_API_KEY: str = os.environ.get("SENTINEL_API_KEY", "")
+# X-Sentinel-Key — read from env or settings (Docker secrets).
+_SENTINEL_API_KEY: str = os.environ.get("SENTINEL_API_KEY") or settings.sentinel_api_key
 
 
 # ---------------------------------------------------------------------------
@@ -149,7 +149,7 @@ async def foundry_event(
     Validation: Pydantic discriminated union on event_type — 422 if schema invalid.
     """
     # Resolve API key at request time (respects runtime env changes in tests)
-    api_key = os.environ.get("SENTINEL_API_KEY", _SENTINEL_API_KEY)
+    api_key = os.environ.get("SENTINEL_API_KEY") or _SENTINEL_API_KEY or settings.sentinel_api_key
     if x_sentinel_key != api_key:
         raise HTTPException(status_code=401, detail={"error": "unauthorized"})
 
@@ -191,7 +191,7 @@ async def _handle_roll(event: FoundryRollEvent) -> JSONResponse:
 
     # D-14: Notify Discord bot internal endpoint
     bot_url = discord_bot_url or settings.discord_bot_internal_url
-    sentinel_key = os.environ.get("SENTINEL_API_KEY", _SENTINEL_API_KEY)
+    sentinel_key = os.environ.get("SENTINEL_API_KEY") or _SENTINEL_API_KEY or settings.sentinel_api_key
     notify_payload = {
         "event_type": "roll",
         "roll_type": event.roll_type,
@@ -221,7 +221,7 @@ async def foundry_messages_import(
     req: FoundryImportRequest,
     x_sentinel_key: str = Header(default=""),
 ) -> JSONResponse:
-    api_key = os.environ.get("SENTINEL_API_KEY", _SENTINEL_API_KEY)
+    api_key = os.environ.get("SENTINEL_API_KEY") or _SENTINEL_API_KEY or settings.sentinel_api_key
     if x_sentinel_key != api_key:
         raise HTTPException(status_code=401, detail={"error": "unauthorized"})
 
@@ -294,7 +294,7 @@ async def foundry_search(
     x_sentinel_key: str = Header(default=""),
 ) -> JSONResponse:
     """Search imported Foundry chat notes under mnemosyne/pf2e/sessions/foundry-chat/."""
-    api_key = os.environ.get("SENTINEL_API_KEY", _SENTINEL_API_KEY)
+    api_key = os.environ.get("SENTINEL_API_KEY") or _SENTINEL_API_KEY or settings.sentinel_api_key
     if x_sentinel_key != api_key:
         raise HTTPException(status_code=401, detail={"error": "unauthorized"})
 
@@ -321,7 +321,7 @@ async def foundry_summarize(
     x_sentinel_key: str = Header(default=""),
 ) -> JSONResponse:
     """Summarize imported Foundry chat notes by query and/or date range."""
-    api_key = os.environ.get("SENTINEL_API_KEY", _SENTINEL_API_KEY)
+    api_key = os.environ.get("SENTINEL_API_KEY") or _SENTINEL_API_KEY or settings.sentinel_api_key
     if x_sentinel_key != api_key:
         raise HTTPException(status_code=401, detail={"error": "unauthorized"})
 

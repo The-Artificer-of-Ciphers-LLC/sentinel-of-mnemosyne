@@ -9,6 +9,11 @@ Tag format: `music-v<version>`.
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-27
+
+### Fixed
+- Use `settings.sentinel_api_key` in `_register_with_retry` and `_heartbeat_loop` so Docker `/run/secrets/sentinel_api_key` authenticates against Sentinel Core without `401 Unauthorized`.
+
 ## [0.4.3] - 2026-12-27
 
 ### Fixed
