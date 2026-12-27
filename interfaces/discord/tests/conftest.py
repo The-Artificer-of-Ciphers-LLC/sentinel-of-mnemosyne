@@ -92,15 +92,67 @@ class _ColorStub:
         return "gold"
 
 
+class _GroupStub:
+    def __init__(self, *, name: str = "", description: str = "", parent=None):
+        self.name = name
+        self.description = description
+        self.parent = parent
+        self.commands: list = []
+        if parent is not None and hasattr(parent, "commands"):
+            parent.commands.append(self)
+
+    def command(self, *, name: str = "", description: str = ""):
+        def _dec(fn):
+            self.commands.append(types.SimpleNamespace(name=name, description=description, callback=fn))
+            return fn
+
+        return _dec
+
+
+class _ContextMenuStub:
+    def __init__(self, *, name: str, callback):
+        self.name = name
+        self.callback = callback
+
+
+class _CommandTreeStub:
+    def __init__(self, client=None):
+        self.client = client
+        self.commands: list = []
+
+    def add_command(self, cmd):
+        self.commands.append(cmd)
+
+    def copy_global_to(self, *, guild):
+        pass
+
+    async def sync(self, *, guild=None):
+        return self.commands
+
+
 _app_commands_stub = types.ModuleType("discord.app_commands")
-_app_commands_stub.CommandTree = MagicMock()
+_app_commands_stub.CommandTree = _CommandTreeStub
+_app_commands_stub.Group = _GroupStub
+_app_commands_stub.ContextMenu = _ContextMenuStub
+_app_commands_stub.command = lambda **kw: (lambda fn: types.SimpleNamespace(name=kw.get("name", fn.__name__), callback=fn))
 _app_commands_stub.describe = lambda **_: (lambda f: f)
+_app_commands_stub.allowed_installs = lambda **_: (lambda f: f)
+_app_commands_stub.allowed_contexts = lambda **_: (lambda f: f)
 
 _discord_stub = types.ModuleType("discord")
 _discord_stub.Client = _DiscordClientStub
 _discord_stub.Intents = _IntentsStub
 _discord_stub.Message = object
 _discord_stub.Thread = object
+_discord_stub.DMChannel = type("DMChannel", (), {})
+_discord_stub.PrivilegedIntentsRequired = type("PrivilegedIntentsRequired", (Exception,), {})
+_discord_stub.Object = lambda id: types.SimpleNamespace(id=id)
+_discord_stub.File = lambda fp, filename="file": types.SimpleNamespace(fp=fp, filename=filename)
+_discord_stub.SelectOption = lambda **kw: types.SimpleNamespace(**kw)
+_discord_stub.RadioGroupOption = lambda **kw: types.SimpleNamespace(**kw)
+_discord_stub.CheckboxGroupOption = lambda **kw: types.SimpleNamespace(**kw)
+_discord_stub.TextStyle = types.SimpleNamespace(short=1, paragraph=2)
+_discord_stub.SeparatorSpacing = types.SimpleNamespace(small=1, large=2)
 _discord_stub.ChannelType = MagicMock()
 _discord_stub.Forbidden = Exception
 _discord_stub.HTTPException = Exception
@@ -118,6 +170,8 @@ sys.modules.setdefault("discord.app_commands", _app_commands_stub)
 class _ButtonStyleStub:
     primary = "primary"
     secondary = "secondary"
+    success = "success"
+    danger = "danger"
 
 
 class _ViewStub:
@@ -126,6 +180,7 @@ class _ViewStub:
     def __init__(self, timeout=None):
         self.timeout = timeout
         self.message = None
+        self.children: list = []
 
     def stop(self):
         pass
@@ -134,7 +189,35 @@ class _ViewStub:
         pass
 
     def add_item(self, item):
+        self.children.append(item)
+        return self
+
+
+class _DynamicItemStub:
+    def __init__(self, item=None, *, row=None):
+        self.item = item
+
+    def __class_getitem__(cls, _item):
+        return cls
+
+    def __init_subclass__(cls, **kwargs):
         pass
+
+
+class _UIElementStub:
+    def __init__(self, *args, **kwargs):
+        self.args = args
+        self.kwargs = kwargs
+        self.children = list(args)
+        self.label = kwargs.get("label")
+        self.style = kwargs.get("style")
+        self.custom_id = kwargs.get("custom_id")
+        self.value = kwargs.get("default", "")
+        self.values = []
+
+    def add_item(self, item):
+        self.children.append(item)
+        return self
 
 
 def _button_decorator(**kwargs):
@@ -144,7 +227,22 @@ def _button_decorator(**kwargs):
 
 _ui_stub = types.ModuleType("discord.ui")
 _ui_stub.View = _ViewStub
-_ui_stub.Button = object  # used as base class annotation only
+_ui_stub.LayoutView = _ViewStub
+_ui_stub.Container = _UIElementStub
+_ui_stub.Section = _UIElementStub
+_ui_stub.TextDisplay = _UIElementStub
+_ui_stub.Separator = _UIElementStub
+_ui_stub.ActionRow = _UIElementStub
+_ui_stub.Label = _UIElementStub
+_ui_stub.Modal = _UIElementStub
+_ui_stub.TextInput = _UIElementStub
+_ui_stub.Select = _UIElementStub
+_ui_stub.RadioGroup = _UIElementStub
+_ui_stub.Checkbox = _UIElementStub
+_ui_stub.CheckboxGroup = _UIElementStub
+_ui_stub.FileUpload = _UIElementStub
+_ui_stub.Button = _UIElementStub
+_ui_stub.DynamicItem = _DynamicItemStub
 _ui_stub.button = _button_decorator
 
 _discord_stub.ui = _ui_stub
