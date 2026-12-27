@@ -150,10 +150,24 @@ async def execute_rule_query(
         logger.warning("rule_query: cache malformed at %s; re-composing", cache_path)
 
     try:
-        query_vecs = await deps.embed_texts([q_norm])
+        try:
+            raw_embed = await deps.embed_texts([q_norm], purpose="query")
+        except TypeError:
+            raw_embed = await deps.embed_texts([q_norm])
     except Exception as exc:
         logger.error("rule_query: embed failed: %s", exc)
         raise RuleQueryEmbeddingError(str(exc)) from exc
+
+    active_model = ""
+    if isinstance(raw_embed, tuple) and len(raw_embed) == 2:
+        query_vecs, active_model = raw_embed
+    else:
+        query_vecs = raw_embed
+    if not active_model:
+        active_model = (
+            getattr(deps.rules_index, "embedding_model", "")
+            or deps.settings.rules_embedding_model
+        )
     query_vec = np.asarray(query_vecs[0], dtype=np.float32)
 
     retrieved = retrieve(
@@ -185,7 +199,7 @@ async def execute_rule_query(
         sib_parsed = _parse_ruling_cache(sib_text)
         if not sib_parsed or not sib_parsed.get("query_embedding"):
             continue
-        if sib_parsed.get("embedding_model") != deps.settings.rules_embedding_model:
+        if sib_parsed.get("embedding_model") != active_model:
             continue
         try:
             sib_vec = np.asarray(
@@ -255,8 +269,8 @@ async def execute_rule_query(
     now_iso = _now_iso()
     result["composed_at"] = now_iso
     result["last_reused_at"] = now_iso
-    result["embedding_model"] = deps.settings.rules_embedding_model
-    result["embedding_hash"] = _embedding_hash(deps.settings.rules_embedding_model)
+    result["embedding_model"] = active_model
+    result["embedding_hash"] = _embedding_hash(active_model)
     result["query_embedding"] = encode_embedding(query_vec)
     result["reused"] = False
     result["reuse_note"] = ""

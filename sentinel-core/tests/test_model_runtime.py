@@ -144,3 +144,29 @@ async def test_is_ready_structured_bypasses_ttl_and_uses_canary_when_unobserved(
     verdict2 = await runtime.is_ready("structured")
     assert verdict2.ready is True
     assert wire.canary_calls == 1
+
+
+async def test_embed_with_metadata_formats_per_family_and_reformats_on_404() -> None:
+    seen_inputs: list[list[str]] = []
+
+    class RecordingWire(FakeWire):
+        async def create_embeddings(self, *, model_id: str, texts, timeout: float = 60.0):
+            seen_inputs.append(list(texts))
+            return await super().create_embeddings(model_id=model_id, texts=texts, timeout=timeout)
+
+    wire = RecordingWire(["qwen3-14b", "nomic-embed-text-v1.5"])
+    runtime = ModelRuntime(wire, PolicyConfig())
+
+    res = await runtime.embed_with_metadata(["my note"], purpose="document")
+    assert res.model_id == "nomic-embed-text-v1.5"
+    assert res.family == "nomic"
+    assert res.dimensions == 2
+    assert seen_inputs[-1] == ["search_document: my note"]
+
+    # Simulate hot-swap to qwen3-embedding and 404 retry
+    wire.models = ["qwen3-14b", "qwen3-embedding:0.6b"]
+    wire.fail_embed_404_once = True
+    res2 = await runtime.embed_with_metadata(["flanking"], purpose="query")
+    assert res2.model_id == "qwen3-embedding:0.6b"
+    assert res2.family == "qwen3-embedding"
+    assert seen_inputs[-1][0].startswith("Instruct:")

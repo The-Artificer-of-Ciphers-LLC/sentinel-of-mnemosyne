@@ -26,6 +26,7 @@ from app.config import settings
 from app.llm import (
     classify_rule_topic,
     embed_texts,
+    embed_texts_with_model,
     generate_ruling_fallback,
     generate_ruling_from_passages,
 )
@@ -44,6 +45,16 @@ from app.rules import (
 )
 
 router = APIRouter(prefix="/rule", tags=["rule"])
+_ORIG_EMBED_TEXTS = embed_texts
+
+
+async def _query_embed_fn(texts: list[str], *, purpose: str = "query"):
+    if embed_texts is _ORIG_EMBED_TEXTS:
+        return await embed_texts_with_model(texts, purpose=purpose)
+    try:
+        return await embed_texts(texts, purpose=purpose)
+    except TypeError:
+        return await embed_texts(texts)
 
 # Module-level singletons — set by main.py lifespan, patchable in tests.
 obsidian = None  # type: ignore[assignment]           # ObsidianClient after lifespan
@@ -171,7 +182,7 @@ async def rule_query(req: RuleQueryRequest) -> JSONResponse:
                 settings=settings,
                 keyword_classify_topic=keyword_classify_topic,
                 classify_rule_topic=classify_rule_topic,
-                embed_texts=embed_texts,
+                embed_texts=_query_embed_fn,
                 generate_ruling_from_passages=generate_ruling_from_passages,
                 generate_ruling_fallback=generate_ruling_fallback,
             ),

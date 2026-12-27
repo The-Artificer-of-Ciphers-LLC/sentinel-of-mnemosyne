@@ -33,6 +33,21 @@ MAX_EMBEDDING_B64_LEN = 256 * 1024
 """Upper bound for a single base64 embedding payload before decode."""
 
 
+async def invoke_embedder(
+    embedder: Any,
+    texts: list[str],
+    *,
+    purpose: str = "raw",
+) -> list[list[float]]:
+    """Call ``embedder`` with ``purpose`` when non-raw and supported."""
+    if purpose == "raw":
+        return await embedder(texts)
+    try:
+        return await embedder(texts, purpose=purpose)
+    except TypeError:
+        return await embedder(texts)
+
+
 @dataclass(frozen=True)
 class EligibleEmbeddingEntry:
     """A decoded sidecar entry that can participate in semantic Recall."""

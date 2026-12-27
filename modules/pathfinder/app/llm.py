@@ -403,32 +403,10 @@ async def generate_harvest_fallback(monster_name: str) -> dict:
 # ---------------------------------------------------------------------------
 
 
-async def embed_texts(texts: list[str]) -> list[list[float]]:
-    """Return a list of embedding vectors (one per input) via sentinel-core's
-    POST /embeddings gateway (Phase 43-03, EMB-01, D-06/D-07).
-
-    Used at module startup to embed the 148-chunk Player-Core corpus, and
-    per-query to embed user questions before RAG retrieval (D-02 step 3).
-    A single batch call is cheaper than N sequential calls; the request
-    carries the full text list and core returns one vector per input.
-
-    Arguments:
-      texts: list of raw strings — caller is responsible for HTML stripping
-             (strip_rule_html in app.rules) and normalization.
-
-    There is no model or api_base parameter. ADR decision 5 keeps the embedding
-    model OBSERVED rather than re-pointed — re-pointing embedding calls at
-    whatever is loaded would invalidate every entry in the embedding index and
-    turn a loud model swap into quiet memory loss — so core owns the embedding
-    model absolutely and there is nothing here for a caller to say about it.
-
-    Returns: list[list[float]] — one vector per input text, preserved in order.
-
-    Raises:
-      ValueError on empty input, on mismatched response length, or on non-list embeddings.
-      Any exception raised by SentinelCoreClient.embed() propagates unswallowed
-      (D-07) — pf2e's _build_rules_index_safely() catch-all degrades to 503.
-    """
+async def embed_texts_with_model(
+    texts: list[str], *, purpose: str = "raw"
+) -> tuple[list[list[float]], str]:
+    """Return ``(vectors, active_model_id)`` via sentinel-core's ``POST /embeddings``."""
     if not isinstance(texts, list):
         raise ValueError(f"embed_texts: 'texts' must be a list, got {type(texts).__name__}")
     if len(texts) == 0:
@@ -440,7 +418,7 @@ async def embed_texts(texts: list[str]) -> list[list[float]]:
             )
 
     async with httpx.AsyncClient() as client:
-        result = await _core_client.embed(texts, client)
+        result = await _core_client.embed(texts, client, purpose=purpose)
 
     vectors = result["embeddings"]
     if not isinstance(vectors, list):
@@ -452,7 +430,13 @@ async def embed_texts(texts: list[str]) -> list[list[float]]:
             f"embed_texts: expected {len(texts)} embeddings, got {len(vectors)}"
         )
 
-    return [[float(x) for x in vec] for vec in vectors]
+    return [[float(x) for x in vec] for vec in vectors], str(result.get("model") or "")
+
+
+async def embed_texts(texts: list[str], *, purpose: str = "raw") -> list[list[float]]:
+    """Return a list of embedding vectors (one per input) via sentinel-core's POST /embeddings."""
+    vectors, _ = await embed_texts_with_model(texts, purpose=purpose)
+    return vectors
 
 
 async def classify_rule_topic(query: str) -> str:

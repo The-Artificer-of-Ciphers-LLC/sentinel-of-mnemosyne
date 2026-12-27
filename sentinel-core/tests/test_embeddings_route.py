@@ -113,3 +113,22 @@ async def test_embeddings_503_on_backend_unavailable(mock_embedder):
     body_text = resp.text
     assert "secret-embed-host" not in body_text
     assert "sk-super-secret-embed-key" not in body_text
+
+
+async def test_embeddings_accepts_purpose_and_returns_dimensions(mock_embedder):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.post(
+            "/embeddings",
+            json={"texts": ["hello"], "purpose": "query"},
+            headers=AUTH_HEADERS,
+        )
+        bad_resp = await client.post(
+            "/embeddings",
+            json={"texts": ["hello"], "purpose": "invalid"},
+            headers=AUTH_HEADERS,
+        )
+
+    assert resp.status_code == 200
+    assert resp.json()["dimensions"] == 2
+    mock_embedder.assert_awaited_once_with(["hello"], purpose="query")
+    assert bad_resp.status_code == 422

@@ -41,8 +41,8 @@ from app.errors import SweepInProgressError
 from app.markdown_frontmatter import split_frontmatter
 from app.services.embedding_sidecar_index import (
     EMBEDDING_INDEX_PATH,
-    NOMIC_DOCUMENT_PREFIX,
     decode_index_body as _decode_index_body,
+    invoke_embedder,
 )
 from app.services.graph_analysis import NOTES_ROOT
 from app.services.inbox import INBOX_PATH, append_entry, parse_inbox, remove_entry
@@ -164,7 +164,7 @@ async def _embed_and_reflect(
     note_vector: list = []
     if embedder is not None:
         try:
-            vectors = await embedder([NOMIC_DOCUMENT_PREFIX + body])
+            vectors = await invoke_embedder(embedder, [body], purpose="document")
             if vectors:
                 note_vector = vectors[0]
         except Exception as exc:
