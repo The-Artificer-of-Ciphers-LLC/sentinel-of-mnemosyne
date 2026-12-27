@@ -3,6 +3,8 @@
 Reads from environment variables (injected by Docker Compose) and .env file.
 All env vars are UPPER_CASE. pydantic-settings maps them automatically.
 """
+from typing import Literal
+
 from pydantic_settings import BaseSettings
 
 
@@ -51,6 +53,9 @@ class Settings(BaseSettings):
 
     # Phase 35 Foundry VTT event ingest settings (D-12, D-14)
     discord_bot_internal_url: str = "http://discord-bot:8001"  # DISCORD_BOT_INTERNAL_URL
+
+    # ADR-0010 multi-rule verification mode ("auto" | "always" | "off")
+    rule_verification_mode: Literal["auto", "always", "off"] = "auto"
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
 

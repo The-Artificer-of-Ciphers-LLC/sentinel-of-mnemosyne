@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import re
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
@@ -25,10 +27,12 @@ from pydantic import BaseModel, Field, field_validator
 from app.config import settings
 from app.llm import (
     classify_rule_topic,
+    core_rule_judge,
     embed_texts,
     embed_texts_with_model,
     generate_ruling_fallback,
     generate_ruling_from_passages,
+    revise_ruling_from_passages,
 )
 from app.rule_cache_catalog import RuleCacheCatalog
 from app.rule_query import (
@@ -156,6 +160,24 @@ class RuleCitation(BaseModel):
     url: str | None = None
 
 
+class RuleCheckOut(BaseModel):
+    id: str
+    label: str
+    passed: bool | None = None
+    confidence: float | None = None
+    escalated: bool = False
+    severity: Literal["required", "advisory"] = "required"
+
+
+class RuleVerificationOut(BaseModel):
+    status: Literal["verified", "revised_verified", "needs_review"]
+    passed: int
+    total: int
+    revised: bool = False
+    summary: str
+    checks: list[RuleCheckOut] = Field(default_factory=list)
+
+
 class RuleRulingOut(BaseModel):
     question: str
     answer: str
@@ -166,6 +188,7 @@ class RuleRulingOut(BaseModel):
     topic: str | None
     reused: bool = False
     reuse_note: str = ""
+    verification: RuleVerificationOut | None = None
 
 
 @router.post("/query")
@@ -185,6 +208,9 @@ async def rule_query(req: RuleQueryRequest) -> JSONResponse:
                 embed_texts=_query_embed_fn,
                 generate_ruling_from_passages=generate_ruling_from_passages,
                 generate_ruling_fallback=generate_ruling_fallback,
+                judge=core_rule_judge,
+                revise_ruling_from_passages=revise_ruling_from_passages,
+                verification_mode=settings.rule_verification_mode,
             ),
         )
     except RuleQueryNotInitialized:

@@ -243,5 +243,14 @@ def build_ruling_embed(data: dict) -> "discord.Embed":
                 line += f" | {c['url']}"
             cite_lines.append(line)
         embed.add_field(name="Citations", value="\n".join(cite_lines)[:1024], inline=False)
+    verification = data.get("verification")
+    if isinstance(verification, dict) and verification.get("summary"):
+        v_status = verification.get("status", "verified")
+        badge = {"verified": "✅", "revised_verified": "✅", "needs_review": "⚠"}.get(v_status, "ℹ")
+        embed.add_field(
+            name="Rule Check",
+            value=f"{badge} {verification['summary']}"[:1024],
+            inline=False,
+        )
     embed.set_footer(text=f"topic: {topic} | ORC license (Paizo) — Foundry pf2e")
     return embed

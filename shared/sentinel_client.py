@@ -1,9 +1,21 @@
 """Canonical HTTP client for Sentinel Core — used by all interfaces."""
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING
 
 import httpx
-import logging
 
-from sentinel_shared.judge_contract import JudgePort, JudgeRequest, JudgeVerdict
+if TYPE_CHECKING:
+    from sentinel_shared.judge_contract import JudgeRequest, JudgeVerdict
+
+
+def _judge_contract():
+    try:
+        from sentinel_shared import judge_contract
+    except ModuleNotFoundError:
+        from shared.sentinel_shared import judge_contract
+    return judge_contract
 
 logger = logging.getLogger(__name__)
 
@@ -161,6 +173,7 @@ class SentinelCoreClient:
         Core transport / timeout / 5xx errors into an ``unavailable`` verdict
         so optional judge outages never crash module workflows.
         """
+        jc = _judge_contract()
         try:
             resp = await client.post(
                 f"{self._base_url}/provider/judge",
@@ -169,19 +182,19 @@ class SentinelCoreClient:
                 timeout=timeout if timeout is not None else min(self._timeout, 60.0),
             )
         except httpx.TimeoutException:
-            return JudgeVerdict(status="unavailable", passed=None, reason="timeout")
+            return jc.JudgeVerdict(status="unavailable", passed=None, reason="timeout")
         except httpx.ConnectError:
-            return JudgeVerdict(status="unavailable", passed=None, reason="core_unreachable")
+            return jc.JudgeVerdict(status="unavailable", passed=None, reason="core_unreachable")
         except httpx.HTTPError:
-            return JudgeVerdict(status="unavailable", passed=None, reason="core_unreachable")
+            return jc.JudgeVerdict(status="unavailable", passed=None, reason="core_unreachable")
 
         if resp.status_code in (502, 503, 504):
-            return JudgeVerdict(status="unavailable", passed=None, reason="core_unreachable")
+            return jc.JudgeVerdict(status="unavailable", passed=None, reason="core_unreachable")
         resp.raise_for_status()
-        return JudgeVerdict.from_dict(resp.json())
+        return jc.JudgeVerdict.from_dict(resp.json())
 
 
-class RemoteJudgeAdapter(JudgePort):
+class RemoteJudgeAdapter:
     """Module-side ``JudgePort`` adapter backed by ``SentinelCoreClient.judge``."""
 
     def __init__(self, core_client: SentinelCoreClient, *, timeout: float = 60.0) -> None:
