@@ -9,6 +9,11 @@ Tag format: `pathfinder-v<version>`.
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-27
+
+### Fixed
+- Added `/run/secrets/` Docker secret loading for `sentinel_api_key` and `obsidian_api_key` in `app/config.py` and mounted `obsidian_api_key` in `compose.yml`.
+
 ## [1.3.1] - 2026-12-27
 
 ### Changed

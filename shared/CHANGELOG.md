@@ -9,6 +9,11 @@ Tag format: `shared-v<version>`.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-27
+
+### Changed
+- Rebuilt `sentinel-shared` wheel/sdist for unified release `sentinel-v0.58.1`.
+
 ## [0.2.1] - 2026-12-27
 
 ### Added

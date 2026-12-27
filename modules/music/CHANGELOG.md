@@ -9,6 +9,11 @@ Tag format: `music-v<version>`.
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-27
+
+### Fixed
+- Added `/run/secrets/` Docker secret loading for `sentinel_api_key` and `obsidian_api_key` in `app/config.py` and mounted `obsidian_api_key` in `compose.yml`.
+
 ## [0.4.2] - 2026-12-27
 
 ### Fixed

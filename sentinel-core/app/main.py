@@ -83,7 +83,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 app = FastAPI(
     title="Sentinel Core",
-    version="0.57.2",
+    version="0.57.3",
     description="Sentinel of Mnemosyne — Core message processing API",
     lifespan=lifespan,
 )

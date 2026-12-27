@@ -9,6 +9,11 @@ Tag format: `discord-v<version>`.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-27
+
+### Changed
+- Aligned `sentinel-discord` container image with unified release `sentinel-v0.58.1` (`sentinel-shared` `0.2.2`).
+
 ## [0.6.1] - 2026-12-27
 
 ### Changed

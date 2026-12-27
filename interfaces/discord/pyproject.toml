@@ -1,6 +1,6 @@
 [project]
 name = "sentinel-discord"
-version = "0.6.1"
+version = "0.6.2"
 requires-python = ">=3.12"
 dependencies = [
     "discord.py>=2.7.0",
