@@ -44,16 +44,24 @@ def build_actor_context(
         and callable(getattr(channel, "create_thread", None))
     )
     user = interaction.user
+    raw_channel_id = str(getattr(interaction, "channel_id", "") or "")
+    is_thread = isinstance(channel, discord.Thread) or getattr(channel, "parent_id", None) is not None
+    thread_id = raw_channel_id if (is_thread and raw_channel_id) else None
+    parent_id = getattr(channel, "parent_id", None)
+    effective_channel_id = str(parent_id) if (is_thread and parent_id is not None) else raw_channel_id
     return ActorContext(
         user_id=str(user.id),
         display_name=getattr(user, "display_name", None) or getattr(user, "name", None),
-        conversation_id=str(getattr(interaction, "channel_id", "") or ""),
+        conversation_id=raw_channel_id,
         surface=SurfaceCapabilities(
             can_create_thread=can_create_thread,
             has_message_content=has_message_content,
             is_dm=is_dm,
             is_user_install=is_user_install,
         ),
+        workspace_id=str(guild_id) if guild_id is not None else None,
+        channel_id=effective_channel_id,
+        thread_id=thread_id,
     )
 
 
@@ -77,6 +85,18 @@ def register_commands(
             )
             return False
         return True
+
+    async def _dispatch_guarded(
+        interaction: discord.Interaction,
+        action: str,
+        params: dict[str, Any],
+        files: tuple[UploadedFile, ...] = (),
+    ) -> None:
+        if not await _guard_channel(interaction):
+            return
+        await dispatch(interaction, action, params, files)
+
+    dispatch = _dispatch_guarded  # enforce _guard_channel uniformly across all commands and context menus
 
     # 1. /sen
     @app_commands.command(name="sen", description="Ask Sentinel a question or start a conversation")
@@ -430,7 +450,31 @@ def register_commands(
     tree.add_command(pf_group)
     registered.append("pf")
 
-    # 5-7. Message Context Menus (zero MESSAGE_CONTENT intent required)
+    # 5. /channel
+    channel_group = _apply_install_scopes(
+        app_commands.Group(name="channel", description="Channel domain and personality binding")
+    )
+
+    @channel_group.command(name="bind", description="Bind this channel to a domain and personality")
+    async def channel_bind(interaction: discord.Interaction) -> None:
+        await dispatch(interaction, "channel.bind_open", {}, ())
+
+    @channel_group.command(name="status", description="Show the current channel domain and personality")
+    async def channel_status(interaction: discord.Interaction) -> None:
+        await dispatch(interaction, "channel.status", {}, ())
+
+    @channel_group.command(name="unbind", description="Remove this channel's explicit domain binding")
+    async def channel_unbind(interaction: discord.Interaction) -> None:
+        await dispatch(interaction, "channel.unbind", {}, ())
+
+    @channel_group.command(name="list", description="List bound channels in this server")
+    async def channel_list(interaction: discord.Interaction) -> None:
+        await dispatch(interaction, "channel.list", {}, ())
+
+    tree.add_command(channel_group)
+    registered.append("channel")
+
+    # 6-8. Message Context Menus (zero MESSAGE_CONTENT intent required)
     async def _ctx_capture_to_vault(interaction: discord.Interaction, message: discord.Message) -> None:
         await dispatch(
             interaction,

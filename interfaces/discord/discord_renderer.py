@@ -28,6 +28,7 @@ from surface_model import (
     TextSection,
     UploadedFile,
 )
+from reply_delivery import ReplyDeliveryPort
 
 logger = logging.getLogger(__name__)
 
@@ -417,6 +418,7 @@ async def _deliver_final(
     signing_secret: bytes,
     already_deferred: bool,
     target_thread: Any = None,
+    delivery_adapter: ReplyDeliveryPort | None = None,
 ) -> None:
     if isinstance(final, FilePayload):
         df = discord.File(io.BytesIO(final.data), filename=final.filename)
@@ -447,6 +449,29 @@ async def _deliver_final(
             await interaction.response.edit_message(view=view, attachments=files)
         return
 
+    if (
+        already_deferred
+        and delivery_adapter is not None
+        and not final.ephemeral
+        and final.persona_name
+        and getattr(interaction, "guild_id", None) is not None
+        and getattr(interaction, "channel", None) is not None
+    ):
+        await delivery_adapter.send_card(
+            interaction.channel,
+            view,
+            files,
+            persona_name=final.persona_name,
+            persona_avatar_url=final.persona_avatar_url,
+        )
+        delete_orig = getattr(interaction, "delete_original_response", None)
+        if callable(delete_orig):
+            try:
+                await delete_orig()
+            except Exception:
+                pass
+        return
+
     if already_deferred:
         await interaction.followup.send(view=view, files=files, ephemeral=final.ephemeral)
     else:
@@ -461,6 +486,7 @@ async def send_surface_response(
     on_modal_submit: ModalSubmitCallback,
     on_thread_created: Callable[[int], Awaitable[None]] | None = None,
     already_deferred: bool = False,
+    delivery_adapter: ReplyDeliveryPort | None = None,
 ) -> None:
     """Enforce modal-before-defer ordering and deliver any SurfaceResponse to Discord."""
     if isinstance(response, OpenForm):
@@ -494,6 +520,7 @@ async def send_surface_response(
             signing_secret=signing_secret,
             already_deferred=already_deferred,
             target_thread=target_thread,
+            delivery_adapter=delivery_adapter,
         )
         return
 
@@ -502,4 +529,5 @@ async def send_surface_response(
         response,
         signing_secret=signing_secret,
         already_deferred=already_deferred,
+        delivery_adapter=delivery_adapter,
     )

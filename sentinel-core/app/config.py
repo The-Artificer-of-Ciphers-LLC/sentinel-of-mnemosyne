@@ -197,6 +197,9 @@ class Settings(BaseSettings):
     # embedded music/ notes participate in warm Recall.
     music_ambient_recall_enabled: bool = False  # env: MUSIC_AMBIENT_RECALL_ENABLED
 
+    # Channel-scoped personalities & bindings persistence path
+    channel_bindings_path: str = "data/channel_bindings.json"
+
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
 
     def resolve_runtime_endpoints(self) -> dict[str, Any]:

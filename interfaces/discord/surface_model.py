@@ -38,6 +38,9 @@ class ActorContext:
     display_name: str | None = None
     conversation_id: str = ""
     surface: SurfaceCapabilities = field(default_factory=SurfaceCapabilities)
+    workspace_id: str | None = None
+    channel_id: str = ""
+    thread_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -122,6 +125,8 @@ class Card:
     footer: str | None = None
     ephemeral: bool = False
     update_existing: bool = False
+    persona_name: str | None = None
+    persona_avatar_url: str | None = None
 
 
 @dataclass(frozen=True)

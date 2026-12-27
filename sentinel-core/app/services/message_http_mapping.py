@@ -10,9 +10,19 @@ from app.errors import (
     ProviderUnavailableError,
     SecurityError,
 )
+from app.services.channel_binding import (
+    ChannelAccessDeniedError,
+    InvalidDomainError,
+    MethodologyConflictError,
+    OwnerPrivilegeError,
+)
 
 
 def map_message_exception(exc: Exception) -> HTTPException:
+    if isinstance(exc, (OwnerPrivilegeError, ChannelAccessDeniedError)):
+        return HTTPException(status_code=403, detail=str(exc))
+    if isinstance(exc, (InvalidDomainError, MethodologyConflictError)):
+        return HTTPException(status_code=422, detail=str(exc))
     if isinstance(exc, MessageProcessingError):
         match getattr(exc, "code", None):
             case "context_overflow":

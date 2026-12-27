@@ -48,4 +48,8 @@ def build_message_request(ctx, envelope: MessageEnvelope) -> MessageRequest:
         content=envelope.content,
         user_id=envelope.user_id,
         model_name=recorded_model_name(ctx),
+        source=envelope.source,
+        channel_id=envelope.channel_id,
+        workspace_id=envelope.workspace_id,
+        thread_id=envelope.thread_id,
     )

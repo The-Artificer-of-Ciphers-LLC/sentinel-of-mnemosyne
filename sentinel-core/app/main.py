@@ -29,6 +29,7 @@ from app.composition import initialize_startup
 from app.config import settings
 from app.routes.message import router as message_router
 from app.runtime_config import runtime_config_from_settings
+from app.routes.channels import router as channels_router
 from app.routes.embeddings import router as embeddings_router
 from app.routes.graph import router as graph_router
 from app.routes.migration import router as migration_router
@@ -83,7 +84,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 app = FastAPI(
     title="Sentinel Core",
-    version="0.57.3",
+    version="0.58.0",
     description="Sentinel of Mnemosyne — Core message processing API",
     lifespan=lifespan,
 )
@@ -103,6 +104,7 @@ app.add_middleware(
 # Outermost means OPTIONS preflight hits CORSMiddleware before APIKeyMiddleware can 401 it.
 # DO NOT move this block above app.add_middleware(APIKeyMiddleware).
 app.include_router(message_router)
+app.include_router(channels_router)
 app.include_router(status_router)
 app.include_router(modules_router)
 app.include_router(note_router)

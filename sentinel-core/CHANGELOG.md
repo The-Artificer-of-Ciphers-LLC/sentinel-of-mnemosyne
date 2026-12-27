@@ -9,6 +9,13 @@ Tag format: `core-v<version>` (legacy tags `v<version>` prior to component-scope
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-27
+
+### Added
+- `ChannelGateway` and `SpaceScope` second-brain isolation for per-channel vault scoping, persona binding, and cross-space retrieval boundaries (ADR-0011).
+- Ars Contexta `PersonalityEngine` with persona resolution, system-prompt composition, and `/channels/*` + `/personas` management endpoints.
+- Extended `MessageEnvelope` and `ResponseEnvelope` contracts with channel/space/persona metadata.
+
 ## [0.57.3] - 2026-12-27
 
 ### Changed

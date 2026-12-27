@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from app.errors import (
     ContextLengthError,
@@ -53,6 +53,12 @@ class MessageRequest:
     content: str
     user_id: str
     model_name: str
+    source: str | None = None
+    channel_id: str | None = None
+    workspace_id: str | None = None
+    thread_id: str | None = None
+    space_scope: Any | None = None
+    persona_prompt: str | None = None
 
 
 @dataclass(frozen=True)
@@ -61,6 +67,12 @@ class MessageResult:
     model: str
     summary_path: str
     summary_content: str
+    domain_id: str | None = None
+    persona_id: str | None = None
+    display_name: str | None = None
+    avatar_url: str | None = None
+    enable_session_summary: bool = True
+    enable_chat_note_intake: bool = True
 
 
 class MessageProcessor:
@@ -192,7 +204,12 @@ class MessageProcessor:
         budget = self._budget_for(profile)
 
         # Delegate hot+warm assembly to Recall (MEM-01).
-        recalled = await self._recall.assemble(req, context_window)
+        if req.space_scope is not None:
+            recalled = await self._recall.assemble(
+                req, context_window, scope=req.space_scope
+            )
+        else:
+            recalled = await self._recall.assemble(req, context_window)
 
         # Per-tier budgets — sourced from Recall's allocator so the ratio
         # constants live only in RecallConfig (MEM-02).
@@ -204,13 +221,16 @@ class MessageProcessor:
         messages: list[dict] = [{"role": "system", "content": self._FALLBACK_PERSONA}]
 
         # Persona swap (D-04, Pitfall 1) — stays in MessageProcessor.
-        persona_result = await self._vault.read_self_context("sentinel/persona.md")
-        if isinstance(persona_result, str) and persona_result.strip():
-            messages[0] = {"role": "system", "content": persona_result}
+        if isinstance(req.persona_prompt, str) and req.persona_prompt.strip():
+            messages[0] = {"role": "system", "content": req.persona_prompt}
         else:
-            logger.warning(
-                "Sentinel persona vault read returned empty; using fallback"
-            )
+            persona_result = await self._vault.read_self_context("sentinel/persona.md")
+            if isinstance(persona_result, str) and persona_result.strip():
+                messages[0] = {"role": "system", "content": persona_result}
+            else:
+                logger.warning(
+                    "Sentinel persona vault read returned empty; using fallback"
+                )
 
         # Hot-tier injection (presentation, D-04).
         context_parts: list[str] = []
@@ -324,11 +344,27 @@ class MessageProcessor:
             content,
             model_name,
         )
+        enable_session_summary = (
+            req.space_scope.enable_session_summary
+            if req.space_scope is not None
+            else True
+        )
+        enable_chat_note_intake = (
+            req.space_scope.enable_chat_note_intake
+            if req.space_scope is not None
+            else True
+        )
+        domain_id = (
+            req.space_scope.domain_id if req.space_scope is not None else None
+        )
         return MessageResult(
             content=content,
             model=model_name,
             summary_path=summary_path,
             summary_content=summary_content,
+            domain_id=domain_id,
+            enable_session_summary=enable_session_summary,
+            enable_chat_note_intake=enable_chat_note_intake,
         )
 
     @staticmethod

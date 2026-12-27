@@ -122,7 +122,7 @@ async def test_send_surface_response_modal_never_defers_and_deferred_always_defe
     followup_def.send.assert_awaited_once()
 
 
-def test_register_commands_registers_4_slash_roots_and_3_context_menus():
+def test_register_commands_registers_5_slash_roots_and_3_context_menus():
     tree = discord.app_commands.CommandTree(None)
     registered = discord_commands.register_commands(tree, dispatch=AsyncMock())
     assert registered == [
@@ -130,6 +130,7 @@ def test_register_commands_registers_4_slash_roots_and_3_context_menus():
         "vault",
         "music",
         "pf",
+        "channel",
         "Capture to Vault",
         "Ask Sentinel",
         "Log to PF2e Session",

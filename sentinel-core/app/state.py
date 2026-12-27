@@ -29,7 +29,10 @@ if TYPE_CHECKING:
 
     from app.config import Settings
     from app.model import ActiveModel
+    from app.services.channel_binding import ChannelBindingRegistry
+    from app.services.channel_gateway import ChannelGateway
     from app.services.message_processing import MessageProcessor
+    from app.services.personality_engine import PersonalityEngine
     from app.services.provider_router import ProviderRouter
     from app.services.recall import Recall
     from app.services.vault_jobs import VaultJobs
@@ -77,6 +80,9 @@ class RouteContext:
     active_model: "ActiveModel | None" = None
     vault_jobs: "VaultJobs | None" = None
     judge: "JudgePort | None" = None
+    channel_registry: "ChannelBindingRegistry | None" = None
+    personality_engine: "PersonalityEngine | None" = None
+    channel_gateway: "ChannelGateway | None" = None
 
     def __post_init__(self) -> None:
         if self.vault_jobs is None:

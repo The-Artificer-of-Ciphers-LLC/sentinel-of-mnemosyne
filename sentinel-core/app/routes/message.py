@@ -6,9 +6,13 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 
 from app.errors import MessageProcessingError
 from app.models import MessageEnvelope, ResponseEnvelope
+from app.routes.note import _is_admin_route
 from app.services.message_processing import MessageResult, SEARCH_SCORE_THRESHOLD
 from app.services.message_http_mapping import map_message_exception
-from app.services.message_request_factory import build_message_request
+from app.services.message_request_factory import (
+    build_message_request,
+    recorded_model_name,
+)
 from app.services.note_intake import NoteIntake
 from app.state import RouteContext, get_route_context
 
@@ -37,16 +41,33 @@ async def post_message(
     processor = ctx.processor
     if processor is None or ctx.settings is None:
         raise HTTPException(status_code=500, detail="message processor not configured")
-    req = build_message_request(ctx, envelope)
 
     try:
-        result = await processor.process(req)
+        channel_gateway = getattr(ctx, "channel_gateway", None)
+        if channel_gateway is not None:
+            result = await channel_gateway.dispatch(
+                envelope,
+                is_owner_fn=_is_admin_route,
+                recorded_model_name=recorded_model_name(ctx),
+            )
+        else:
+            req = build_message_request(ctx, envelope)
+            result = await processor.process(req)
     except Exception as exc:
         raise map_message_exception(exc)
 
-    _schedule_session_summary(background_tasks, ctx, result)
-    _schedule_chat_note(background_tasks, ctx, envelope.content)
-    return ResponseEnvelope(content=result.content, model=result.model)
+    if result.enable_session_summary:
+        _schedule_session_summary(background_tasks, ctx, result)
+    if result.enable_chat_note_intake:
+        _schedule_chat_note(background_tasks, ctx, envelope.content)
+    return ResponseEnvelope(
+        content=result.content,
+        model=result.model,
+        domain_id=result.domain_id,
+        persona_id=result.persona_id,
+        display_name=result.display_name,
+        avatar_url=result.avatar_url,
+    )
 
 
 def _schedule_session_summary(

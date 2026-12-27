@@ -63,6 +63,7 @@ import music_dispatch
 import pathfinder_bridge
 import pathfinder_cli
 import pathfinder_error_mapper
+from reply_delivery import DiscordWebhookDeliveryAdapter
 import response_renderer
 import self_profile_command
 from action_token import derive_signing_secret
@@ -713,6 +714,7 @@ class SentinelBot(discord.Client):
             api_key=SENTINEL_API_KEY,
             client=self._core_http,
         )
+        self._delivery_adapter = DiscordWebhookDeliveryAdapter()
         self.surface_app = SentinelApp(
             self._core_adapter,
             signing_secret=_ACTION_SIGNING_SECRET,
@@ -734,13 +736,14 @@ class SentinelBot(discord.Client):
         ctx = discord_commands.build_actor_context(
             interaction, has_message_content=self.has_message_content
         )
-        response = self.surface_app.invoke(ctx, action, params, files=files)
+        response = await self.surface_app.invoke_async(ctx, action, params, files=files)
         await discord_renderer.send_surface_response(
             interaction,
             response,
             signing_secret=_ACTION_SIGNING_SECRET,
             on_modal_submit=self.handle_surface_token,
             on_thread_created=self._record_created_thread,
+            delivery_adapter=self._delivery_adapter,
         )
 
     async def handle_surface_token(
@@ -753,13 +756,14 @@ class SentinelBot(discord.Client):
         ctx = discord_commands.build_actor_context(
             interaction, has_message_content=self.has_message_content
         )
-        response = self.surface_app.invoke_token(ctx, raw_token, submission, files=files)
+        response = await self.surface_app.invoke_token_async(ctx, raw_token, submission, files=files)
         await discord_renderer.send_surface_response(
             interaction,
             response,
             signing_secret=_ACTION_SIGNING_SECRET,
             on_modal_submit=self.handle_surface_token,
             on_thread_created=self._record_created_thread,
+            delivery_adapter=self._delivery_adapter,
         )
 
     async def _record_created_thread(self, thread_id: int) -> None:
@@ -924,19 +928,29 @@ class SentinelBot(discord.Client):
 
     async def _reply_conversational_zero_intent(self, message: discord.Message, prompt: str) -> None:
         is_dm = isinstance(message.channel, discord.DMChannel)
+        guild = getattr(message.channel, "guild", None)
+        workspace_id = str(guild.id) if guild is not None else None
+        is_thread = isinstance(message.channel, discord.Thread) or getattr(message.channel, "parent_id", None) is not None
+        raw_channel_id = str(message.channel.id)
+        parent_id = getattr(message.channel, "parent_id", None)
+        effective_channel_id = str(parent_id) if (is_thread and parent_id is not None) else raw_channel_id
+        thread_id = raw_channel_id if is_thread else None
         ctx = ActorContext(
             user_id=str(message.author.id),
             display_name=getattr(message.author, "display_name", None),
-            conversation_id=str(message.channel.id),
+            conversation_id=raw_channel_id,
             surface=SurfaceCapabilities(
                 can_create_thread=False,
                 has_message_content=self.has_message_content,
                 is_dm=is_dm,
                 is_user_install=False,
             ),
+            workspace_id=workspace_id,
+            channel_id=effective_channel_id,
+            thread_id=thread_id,
         )
         async with message.channel.typing():
-            response = self.surface_app.invoke(ctx, "sen.chat", {"prompt": prompt})
+            response = await self.surface_app.invoke_async(ctx, "sen.chat", {"prompt": prompt})
             if hasattr(response, "work"):
                 final = await response.work()
                 if isinstance(final, discord_renderer.FilePayload):
@@ -944,7 +958,13 @@ class SentinelBot(discord.Client):
                     await message.channel.send(file=discord.File(io.BytesIO(final.data), filename=final.filename))
                 else:
                     view, files = discord_renderer.compile_layout_view(final, signing_secret=_ACTION_SIGNING_SECRET)
-                    await message.channel.send(view=view, files=files)
+                    await self._delivery_adapter.send_card(
+                        message.channel,
+                        view,
+                        files,
+                        persona_name=final.persona_name,
+                        persona_avatar_url=final.persona_avatar_url,
+                    )
 
     async def on_message(self, message: discord.Message) -> None:
         """Handle Bot DMs, @mentions (zero MESSAGE_CONTENT), and optional Sentinel thread replies."""

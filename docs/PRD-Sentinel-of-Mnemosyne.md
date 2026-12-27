@@ -1,9 +1,9 @@
 # Product Requirements Document
 ## Sentinel of Mnemosyne
-**Version audit:** Sentinel Core `v0.54.3`, Discord interface `v0.2.1`, Pathfinder module `v1.1.2`, Music module `v0.1.0`, Shared `v0.1.0`
+**Version audit:** Sentinel Core `v0.56.1+`, Discord interface `v0.5.0+`, Pathfinder module `v1.2.0`, Music module `v0.4.4`, Shared `v0.1.0`
 **Author:** Tom Boucher
-**Date:** 2026-12-08
-**Status:** Active Reference — current shipped baseline (`v0.5.x` + Phase 48 `music` scaffold)
+**Date:** 2026-12-27
+**Status:** Active Reference — aligned with ADR-0008, ADR-0009, ADR-0010, ADR-0011, and ADR-0012
 
 ---
 
@@ -23,7 +23,7 @@ The core philosophy is flexibility over prescription. Whether you want a Dungeon
 
 **Obsidian as the heart.** All persistent knowledge — session summaries, NPC records, music practice logs, code snippets, user preferences — lives in an Obsidian vault. This means your data is always human-readable, portable plain-text markdown files, not locked in a proprietary database.
 
-**LiteLLM-direct as the AI layer.** The Sentinel calls LiteLLM → the configured AI provider (LM Studio, Claude API, Ollama, LlamaCpp) directly. No intermediate layer. Coding-agent work remains outside the standard chat path.
+**OpenAI-standard local AI & BYOC Judge layer.** Sentinel Core routes local inference through `ModelRuntime` and `OpenAIWirePort` (`HttpOpenAIWireAdapter` over `/v1/*`, ADR-0009), confines `litellm` to `LiteLLMCloudAdapter` for cloud fallback, and exposes `JudgePort` (`POST /provider/judge`, ADR-0010) for optional multi-rule verification. Coding-agent work remains outside the standard chat path.
 
 **Pluggable interfaces.** How you talk to the Sentinel is up to you. Discord, Apple Messages, Slack, WhatsApp, Telegram — each interface lives in its own Docker container and talks to the core engine via a defined standard. You want a new interface? Drop in the container, wire the hooks, done.
 
@@ -40,30 +40,34 @@ The core philosophy is flexibility over prescription. Whether you want a Dungeon
 ### 3.1 High-Level Component Map
 
 ```
-┌─────────────────────────────────────────────────┐
-│            INTERFACE LAYER                      │
-│   (Discord /sen, Messages — one container each) │
-└────────────────────┬────────────────────────────┘
-                     │  HTTP POST /message
+┌─────────────────────────────────────────────────────────────────┐
+│            INTERFACE LAYER                                      │
+│   Discord (SurfaceRouter + ReplyDeliveryAdapter, ADR-0008/0012) │
+│   Messages — one container each                                 │
+└────────────────────┬────────────────────────────────────────────┘
+                     │  HTTP POST /message, /channels/*, /personas
                      │  X-Sentinel-Key header
                      ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │                 SENTINEL CORE CONTAINER                         │
 │   FastAPI router · APIKeyMiddleware                             │
-│   ModelRegistry · ProviderRouter · Module Registry              │
-│   POST /message (chat) · POST /modules/register                 │
-│   POST /modules/{name}/{path} (proxy)                           │
+│   ChannelGateway · SpaceScope · PersonalityEngine (ADR-0011)    │
+│   ModelRuntime · OpenAIWirePort (ADR-0009) · JudgePort (0010)   │
+│   Module Registry · SecondBrainModule (arscontexta Three-Space) │
+│   POST /message · POST /channels/* · POST /modules/{name}/{path}│
 └──────────┬─────────────────┬───────────────────────────────────┘
            │                 │
-           │ LiteLLM         │ httpx proxy (registered modules)
+           │ OpenAI /v1/*    │ httpx proxy (registered modules)
+           │ (+ Cloud LLM)   │
            ▼                 ▼
 ┌──────────────────┐  ┌──────────────────────┐
 │  AI PROVIDER     │  │  MODULE CONTAINERS   │
-│  LiteLLMProvider │  │  (Pathfinder v1.1.2,│
-│  → LM Studio     │  │  future modules)     │
-│  → Claude API    │  │  Each: FastAPI        │
-└──────────────────┘  │  POST /register →    │
-                      │  sentinel-core       │
+│  OpenAIWirePort  │  │  (Pathfinder v1.2.0, │
+│  → LM Studio /   │  │   Music v0.4.4,      │
+│    Ollama / etc. │  │   future modules)    │
+│  LiteLLMCloud    │  │  Each: FastAPI       │
+│  → Claude API    │  │  POST /register →    │
+└──────────────────┘  │  sentinel-core       │
                       └──────────────────────┘
 
               ┌──────────────────────────┐
@@ -73,18 +77,18 @@ The core philosophy is flexibility over prescription. Whether you want a Dungeon
 
 ```
 
-sentinel-core is the API gateway: it handles all chat completions via LiteLLM-direct and proxies all module requests to registered module containers. Interface containers translate channel-specific messages into the standard envelope and post to sentinel-core. Module containers register their endpoints with sentinel-core at startup via `POST /modules/register`.
+sentinel-core is the API gateway and channel router: it resolves channel bindings via `ChannelGateway`, isolates the owner's private `arscontexta` 2nd brain behind `SpaceScope` (`ADR-0011`), routes local AI calls through `ModelRuntime` / `OpenAIWirePort` (`ADR-0009`) and `JudgePort` (`ADR-0010`), and proxies module requests to registered module containers. Interface containers translate channel-specific interactions into the standard envelope and post to sentinel-core. Module containers register their endpoints with sentinel-core at startup via `POST /modules/register`.
 
 ### 3.2 Container Roles
 
 **Interface Container(s)**
-Responsible for receiving input from a specific communication channel (Discord, Apple Messages, etc.) and translating it into the standard Sentinel message envelope. It sends the envelope to the Core and delivers the response back to the originating channel. Interface containers know nothing about AI or Obsidian — they are pure translation layers.
+Responsible for receiving input from a specific communication channel (Discord, Apple Messages, etc.) and translating it into the standard Sentinel message envelope (`source`, `channel_id`, optional `workspace_id` and `thread_id`). In Discord, `SurfaceRouter` enforces per-channel `ChannelBinding`s across domain surfaces and `ReplyDeliveryAdapter` renders persona replies via guild Webhooks or `ui.LayoutView` Components V2 (`ADR-0008`, `ADR-0012`). Interface containers know nothing about AI or Obsidian — they are pure translation and delivery layers.
 
 **Sentinel Core Container**
-The API gateway and context manager. Receives incoming message envelopes, enriches them with relevant context (retrieved from Obsidian), calls LiteLLM directly for chat completions, and handles the response. Also maintains the module registry and proxies module requests. This is the single process that must be running for chat and module routing to work.
+The API gateway, channel router, and context manager. Receives incoming message envelopes, resolves `ChannelBinding` + `SpaceScope` (`ADR-0011`), compiles `arscontexta` channel personalities via `PersonalityEngine` (`ops/derivation/*` → `self/identities/*`), and routes inference through `ModelRuntime` (`OpenAIWirePort` / `JudgePort`). Owner `self/`, `notes/`, and `ops/` recall and chat-note intake are strictly scoped to `second_brain` channels. Also maintains the module registry and proxies module requests.
 
-**AI Provider (LiteLLM)**
-LiteLLM runs inside the Sentinel Core container — not a separate service. It abstracts LM Studio, Claude API, Ollama, and llama.cpp behind a single `acompletion()` interface. The configured AI provider is set via environment variables. No intermediate layer between sentinel-core and the AI.
+**AI Provider (`ModelRuntime` + `OpenAIWirePort` + `JudgePort`)**
+Local OpenAI-compatible servers (LM Studio, Ollama, llama.cpp, mlx-serve) are accessed directly via `HttpOpenAIWireAdapter` over `/v1/*` (`ADR-0009`). `litellm` is confined to `LiteLLMCloudAdapter` for non-OpenAI cloud fallback (e.g., Anthropic Claude). Optional `JudgePort` (`POST /provider/judge`, `ADR-0010`) evaluates candidate outputs against structured criteria.
 
 **Obsidian Vault**
 Not a container — a folder on the host filesystem accessible via the Obsidian Local REST API plugin. Obsidian on your Mac reads the same folder. Markdown files, organized by module conventions. No database, no migrations.
@@ -101,39 +105,47 @@ All interface containers must produce and consume this envelope format. This is 
   "content": "string",
   "user_id": "string",
   "source": "discord",
-  "channel_id": "string"
+  "channel_id": "string",
+  "workspace_id": "string | null",
+  "thread_id": "string | null"
 }
 ```
 
-Responses return `content` and the model id used for generation. Additional metadata fields are reserved for future expansion.
+Responses return `content` and the `model` id used for generation, plus optional resolved persona/domain metadata (`domain_id`, `persona_id`, `display_name`, `avatar_url`).
 
-### 3.4 Core API (Minimal, Stable) ✓ `v0.54.3`
+### 3.4 Core API (Minimal, Stable) ✓ `v0.56.1+`
 
-The Core exposes a small gateway API plus operational endpoints.
+The Core exposes a gateway, channel-binding, and `second_brain`-scoped operational API. Endpoints marked `second_brain` require `SpaceScope` / owner authorization.
 
 | Endpoint | Method | Purpose |
 |---|---|---|
-| `/message` | POST | Receive a message envelope from an interface |
+| `/message` | POST | Receive a message envelope from an interface (`ChannelGateway` + `SpaceScope`) |
 | `/health` | GET | Unauthenticated container health |
 | `/status` | GET | Authenticated runtime status |
-| `/context/{user_id}` | GET | Retrieve recent context for a user |
+| `/channels/resolve` | POST | Resolve `ChannelAddress` → `ChannelBinding` |
+| `/channels` | GET | List configured channel bindings |
+| `/channels/bind` | POST | Admin-gated; bind a channel to a domain and `arscontexta` persona |
+| `/channels/unbind` | POST | Admin-gated; remove a channel binding |
+| `/personas` | GET | List available `PersonalityEngine` persona presets and dimensions |
+| `/context/{user_id}` | GET | Retrieve recent context for a user (`second_brain`-scoped) |
 | `/embeddings` | POST | Embeddings passthrough gateway |
 | `/provider/complete` | POST | Chat-completion gateway for modules |
-| `/self/profile/status` | GET | Report `self/` onboarding profile completeness |
-| `/self/profile` | POST | Admin-gated `self/` profile write |
-| `/note/classify` | POST | Classify and file note content |
-| `/inbox` | GET | List pending inbox items |
-| `/inbox/classify` | POST | Classify an inbox item |
-| `/inbox/discard` | POST | Discard an inbox item |
-| `/vault/sweep/start` | POST | Admin-gated vault sweep |
-| `/vault/sweep/status` | GET | Vault sweep status |
-| `/vault/graph` | GET | Wikilink-graph report |
-| `/vault/stats` | GET | Vault metrics |
-| `/vault/check` | GET | Per-note `_schema` compliance report |
-| `/vault/pipeline/start` | POST | Admin-gated 6 Rs pipeline run |
-| `/vault/pipeline/status` | GET | 6 Rs pipeline run status |
-| `/vault/migrate/start` | POST | Admin-gated flat-7 → PARA/ops migration |
-| `/vault/migrate/status` | GET | Migration status |
+| `/provider/judge` | POST | BYOC binary criteria evaluation gateway (`JudgePort`, ADR-0010) |
+| `/self/profile/status` | GET | Report `self/` onboarding profile completeness (`second_brain`-scoped) |
+| `/self/profile` | POST | Admin-gated `self/` profile write (`second_brain`-scoped) |
+| `/note/classify` | POST | Classify and file note content (`second_brain`-scoped) |
+| `/inbox` | GET | List pending inbox items (`second_brain`-scoped) |
+| `/inbox/classify` | POST | Classify an inbox item (`second_brain`-scoped) |
+| `/inbox/discard` | POST | Discard an inbox item (`second_brain`-scoped) |
+| `/vault/sweep/start` | POST | Admin-gated vault sweep (`second_brain`-scoped) |
+| `/vault/sweep/status` | GET | Vault sweep status (`second_brain`-scoped) |
+| `/vault/graph` | GET | Wikilink-graph report (`second_brain`-scoped) |
+| `/vault/stats` | GET | Vault metrics (`second_brain`-scoped) |
+| `/vault/check` | GET | Per-note `_schema` compliance report (`second_brain`-scoped) |
+| `/vault/pipeline/start` | POST | Admin-gated 6 Rs pipeline run (`second_brain`-scoped) |
+| `/vault/pipeline/status` | GET | 6 Rs pipeline run status (`second_brain`-scoped) |
+| `/vault/migrate/start` | POST | Admin-gated flat-7 → PARA/ops migration (`second_brain`-scoped) |
+| `/vault/migrate/status` | GET | Migration status (`second_brain`-scoped) |
 | `/modules/register` | POST | Register a module |
 | `/modules` | GET | List registered modules |
 | `/modules/{name}/{path}` | GET/POST | Proxy to a registered module |
@@ -219,14 +231,14 @@ The vault is the long-term memory of the system. Folder structure by module keep
 
 **Interface note:** This module is a good candidate for a dedicated Discord server or channel — GMs often already run Discord alongside their VTT.
 
-### 6.2 Module: Music Lesson Tracker (Scaffold ✓ `music-module v0.1.0`, Phase 48; full features planned `v0.6.0`)
+### 6.2 Module: Music Lesson Tracker ✓ `music-module v0.4.4`
 
-**Purpose:** Track practice sessions, lessons, pieces worked on, chord ideas, and progress over time.
+**Purpose:** Track practice sessions, lessons, pieces worked on, chord ideas, routines, and progress over time.
 
-**Key capabilities:**
-- Log a practice session (duration, pieces, focus area, notes)
-- Record chord or melody ideas in a structured way
-- Query practice history ("what did I work on last week?", "how long have I been working on this piece?")
+**Key capabilities (shipped in `v0.4.4`):**
+- Log a practice session (`practice/log`), music lesson (`lesson/log`), or chord/melody idea (`idea/capture`)
+- Query practice history (`history/*`) and manage practice routines (`routine/*`)
+- Music discovery endpoints (`discovery/*`) and optional ListenBrainz/Discogs integration hooks
 - Optional: pull listening data from ListenBrainz to capture what you're listening to
 - Optional: Discogs integration — flag a song you love, the system can add it to your Discogs wantlist or suggest related vinyl/CDs
 
@@ -411,16 +423,18 @@ acceptable as a base position," this is a low-risk starting point.
 
 ## 7. Interface Specifications
 
-### 7.1 Interface: Discord Bot ✓ `sentinel-discord v0.2.1`
+### 7.1 Interface: Discord Bot ✓ `sentinel-discord v0.5.0+` (`ADR-0008`, `ADR-0012`)
 
-The first production interface. A Discord bot listens in designated channels (or via DM), translates messages to the standard envelope, and posts responses. The bot container handles all Discord API complexity — the Core sees only envelopes.
+The first production interface. A single Discord bot container translates interactions and messages into the standard envelope (`source`, `channel_id`, `workspace_id`, `thread_id`) and delivers persona-styled responses back to the originating channel.
 
-**Configuration:** Bot token, allowed channel/server IDs, command prefix or mention-based trigger.
+**Interaction Model (`ADR-0008`):**
+- Zero-`MESSAGE_CONTENT` baseline (Bot DMs, direct `@mention`s, Slash Commands, Context Menus, Modals V2, and stateless HMAC `ActionToken` `ui.LayoutView` Components V2; optional `DISCORD_MESSAGE_CONTENT` for self-hosted thread convenience).
+- **Global slash roots:** `/sen`, `/vault`, `/music`, `/pf`, and `/channel` (Modals V2 admin binding).
+- **Message Context Menus:** `Capture to Vault`, `Ask Sentinel`, and `Log to PF2e Session`.
 
-**Commands (examples):**
-- Mention the bot or use a prefix to send a message to the AI
-- `/recall [topic]` — ask the Sentinel to surface relevant notes from Obsidian
-- Module-specific slash commands registered by each module's container
+**Channel Isolation & Persona Delivery (`ADR-0012`):**
+- `SurfaceRouter` decomposes `SentinelApp` into `SecondBrainSurface`, `PathfinderSurface`, `MusicSurface`, and `ChannelAdminSurface`, enforcing per-channel `ChannelBinding`s across all commands, context menus, mentions, and `ActionToken` buttons (replacing flat `ALLOWED_CHANNEL_IDS`).
+- `ReplyDeliveryAdapter` renders non-ephemeral guild replies via channel-cached Webhooks (`display_name`, `avatar_url`) and falls back to `ui.LayoutView` (`IS_COMPONENTS_V2`) in DMs, user-installs, ephemeral replies, or when `Manage Webhooks` is unavailable.
 
 ### 7.2 Interface: Apple Messages (Mac)
 
@@ -488,7 +502,7 @@ Slack, WhatsApp (via Business API or unofficial bridge), Telegram, SMS (via Twil
 
 **Success criteria:** Run a Pathfinder session using the Sentinel for NPC dialogue and session notes.
 
-### v0.6 — The Practice Room (Music Lesson Module)
+### v0.6 — The Practice Room (Music Lesson Module) ✓ Shipped (`music-module v0.4.4`)
 **Goal:** Second module, simpler than Pathfinder — validates the module pattern.
 
 - Log a practice session via Discord or Messages
@@ -567,7 +581,7 @@ Slack, WhatsApp (via Business API or unofficial bridge), Telegram, SMS (via Twil
 
 ## 10. Out of Scope (for v1.0)
 
-- Multi-user / multi-tenant support
+- Multi-tenant 2nd-brain support (multi-player `pathfinder` server channels are supported via `mnemosyne/pf2e/players/{player_slug}/` and are strictly isolated from the owner's private 2nd brain via `SpaceScope`)
 - Mobile app (the interface containers handle mobile-friendly channels like Discord and Messages)
 - Proprietary cloud storage of the Obsidian vault
 - Any interface that requires non-open-source backend dependencies

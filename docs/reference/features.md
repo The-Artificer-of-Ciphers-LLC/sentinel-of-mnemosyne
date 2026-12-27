@@ -1,16 +1,17 @@
 # Feature reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.57.3`, Discord interface `v0.6.2`, Pathfinder module `v1.3.3`, Music module `v0.4.4`, Shared `v0.2.2` (Unified Release `sentinel-v0.58.2`)
+**Version audit:** Sentinel Core `v0.58.0`, Discord interface `v0.7.0`, Pathfinder module `v1.3.3`, Music module `v0.4.4`, Shared `v0.2.2` (Unified Release `sentinel-v0.58.2`)
 
 This is a reference list of shipped capabilities. For setup steps, see [How to install and run Sentinel](../how-to/install.md). For command syntax, see [Discord Command Reference](discord-commands.md). For route-level details, see [API and contracts reference](api-and-contracts.md).
 
 ---
 
-## Sentinel Core (`v0.57.3`)
+## Sentinel Core (`v0.58.0`)
 
 | Area | Features |
 |---|---|
+| Channel-Scoped Personalities & 2nd-Brain Isolation | `ChannelGateway` (`GET /channels/resolve`, `GET /channels`, `POST /channels/bind`, `POST /channels/unbind`, `GET /personas`), `SpaceScope` memory isolation (`second_brain`, `pathfinder`, `music`, `general`), and `PersonalityEngine` (`ops/derivation/{persona_id}.md`, `self/identities/{persona_id}.md`, ADR-0011) |
 | Message API | Authenticated `POST /message` endpoint using the standard Sentinel message envelope |
 | AI provider path | OpenAI-first local runtime (`ModelRuntime` + `HttpOpenAIWireAdapter`, ADR-0009) with zero-config port auto-probing (`:1234`, `:11434`, `:11234`, `:8000`, `:8080`) and `LiteLLMCloudAdapter` / `OpenAICloudAdapter` fallback |
 | Cross-platform embeddings | Centralized `EmbeddingSpec` family prompt formatting (`purpose="document"\|"query"\|"raw"`), `VaultEmbeddingLock`, and optional multi-arch CPU `--embeddings` sidecar (`services/embeddings/compose.yml`) |
@@ -32,10 +33,11 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 
 ---
 
-## Discord Interface (`v0.6.2`)
+## Discord Interface (`v0.7.0`)
 
 | Area | Features |
 |---|---|
+| Channel-Scoped Personalities & Surface Routing | `SurfaceRouter` per-channel domain gating (`/vault`, `/pf`, `/music`, `/sen`, `/channel`), `/channel` (`bind`, `status`, `unbind`, `list`) Modals V2 administration, and `DiscordWebhookDeliveryAdapter` (`Sentinel Persona Relay` Webhooks with `ui.LayoutView` fallback, ADR-0012) |
 | Global slash roots | Four domain-grouped roots (`/sen`, `/vault`, `/music`, `/pf`) with guild + user install (`allowed_installs` / `allowed_contexts`) and zero-intent baseline |
 | Message context menus | `Capture to Vault`, `Ask Sentinel`, and `Log to PF2e Session` under right-click **Apps** |
 | Components V2 & Modals V2 | `ui.LayoutView` (`IS_COMPONENTS_V2`) with `SAFE_TEXT_BUDGET = 3600` overflow to `sentinel-response.md`; Modals V2 for onboarding, inline replies, and 20 MiB `FileUpload` NPC import |

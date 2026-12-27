@@ -29,7 +29,9 @@ Interfaces call `POST /message` with:
   "content": "the user's message text",
   "user_id": "stable-user-id",
   "source": "discord",
-  "channel_id": "channel-or-thread-id"
+  "channel_id": "channel-or-thread-id",
+  "workspace_id": "guild-or-workspace-id",
+  "thread_id": "thread-id"
 }
 ```
 
@@ -37,19 +39,34 @@ Fields:
 
 | Field | Required | Notes |
 |---|---:|---|
-| `content` | yes | Raw user message |
-| `user_id` | yes | Stable user identifier; Discord uses the snowflake string |
-| `source` | no | Interface name such as `discord` |
-| `channel_id` | no | Interface-specific channel or thread id |
+| `content` | yes | Raw user message (`1`–`32000` chars) |
+| `user_id` | yes | Stable user identifier (`^[a-zA-Z0-9_-]+$`, max `64`); Discord uses the snowflake string |
+| `source` | no | Interface name such as `discord` or `imessage` |
+| `channel_id` | no | Interface-specific channel identifier |
+| `workspace_id` | no | Guild or workspace identifier (`null` for DMs) |
+| `thread_id` | no | Thread identifier within a channel |
 
-Response:
+Response (`ResponseEnvelope`):
 
 ```json
 {
   "content": "assistant response",
-  "model": "model-id"
+  "model": "model-id",
+  "domain_id": "general",
+  "persona_id": "sentinel-default",
+  "display_name": "Sentinel",
+  "avatar_url": null
 }
 ```
+
+| Field | Required | Notes |
+|---|---:|---|
+| `content` | yes | Assistant response text |
+| `model` | yes | Active model identifier |
+| `domain_id` | no | Resolved domain (`second_brain`, `pathfinder`, `music`, `general`) |
+| `persona_id` | no | Resolved persona identifier |
+| `display_name` | no | Presentation display name for the active persona |
+| `avatar_url` | no | Optional avatar URL for Webhook persona delivery |
 
 ---
 
@@ -81,6 +98,11 @@ Memtrace maps the HTTP endpoints across the repository, including Core and Pathf
 | `GET` | `/vault/migrate/status` | yes | Report `VaultJobs` migration status |
 | `GET` | `/self/profile/status` | yes | Report `self/` onboarding profile completeness and unfilled paths |
 | `POST` | `/self/profile` | yes | Admin-gated; write a canonical `self/` profile file |
+| `GET` | `/channels/resolve` | yes | Resolve a `ChannelAddress` (`source`, `channel_id`, `workspace_id`, `thread_id`, `user_id`) to its effective `ChannelBinding` |
+| `GET` | `/channels` | yes | List persisted channel bindings, optionally filtered by `workspace_id` and `domain_id` |
+| `POST` | `/channels/bind` | yes | Admin-gated (`SENTINEL_ADMIN_USER_IDS`); bind a channel/thread to a `domain_id`, `persona_id`, and `dimensions` |
+| `POST` | `/channels/unbind` | yes | Admin-gated (`SENTINEL_ADMIN_USER_IDS`); remove an explicit channel/thread binding |
+| `GET` | `/personas` | yes | List available personas, optionally filtered by `domain_id` |
 | `POST` | `/modules/register` | yes | Module startup registration |
 | `GET` | `/modules` | yes | List registered modules |
 | `GET` | `/modules/{name}/{path:path}` | yes | Proxy a GET request to a registered module |
@@ -161,6 +183,58 @@ Live sweep requests fail closed unless the runtime can confirm both the embeddin
 ```
 
 `mode` is required and must be one of `ralph`, `pipeline`, `reweave`, or `rethink` (an invalid mode returns `422`). The Discord `:refactor` verb maps to `rethink`. Pipeline runs are always asynchronous background jobs — there is no dry-run mode; poll `GET /vault/pipeline/status` for progress.
+
+### Channel binding and persona endpoints
+
+`GET /channels/resolve`:
+
+Query parameters: `source` *(required)*, `channel_id` *(required)*, `workspace_id` *(optional)*, `thread_id` *(optional)*, `user_id` *(optional, default `""`)*. Returns a `ChannelBinding` JSON object (`source`, `channel_id`, `workspace_id`, `thread_id`, `domain_id`, `persona_id`, `display_name`, `avatar_url`, `access_mode`, `is_bound`, `owner_only`, `dimensions`).
+
+`GET /channels`:
+
+Query parameters: `workspace_id` *(optional)*, `domain_id` *(optional)*. Returns `{"bindings": [...]}`.
+
+`POST /channels/bind` (admin-gated via `actor_id` or `user_id`; returns `403` if non-admin or `OwnerPrivilegeError`, `422` on `InvalidDomainError` or `MethodologyConflictError`):
+
+```json
+{
+  "source": "discord",
+  "channel_id": "123456789012345678",
+  "workspace_id": "987654321098765432",
+  "thread_id": null,
+  "domain_id": "pathfinder",
+  "persona_id": "amiri-chronicler",
+  "display_name": "Amiri, Chronicler",
+  "avatar_url": null,
+  "access_mode": "channel_members",
+  "dimensions": {
+    "warmth": "medium",
+    "opinionatedness": "balanced",
+    "formality": "conversational",
+    "emotional_awareness": "medium"
+  },
+  "custom_prose": null,
+  "actor_id": "111111111111111111"
+}
+```
+
+`persona_id` must match `^[a-zA-Z0-9_-]{1,64}$`. Binding to `second_brain` forces `owner_only=true` and `access_mode="owner_only"`.
+
+`POST /channels/unbind` (admin-gated via `actor_id` or `user_id`; returns `{"unbound": true|false}`):
+
+```json
+{
+  "source": "discord",
+  "channel_id": "123456789012345678",
+  "workspace_id": "987654321098765432",
+  "thread_id": null,
+  "actor_id": "111111111111111111"
+}
+```
+
+`GET /personas`:
+
+Query parameters: `domain_id` *(optional; `422` if invalid)*. Returns `{"personas": [...]}` with `persona_id`, `domain_id`, `display_name`, `avatar_url`, `dimensions`, and `custom_prose`.
 
 ---
 

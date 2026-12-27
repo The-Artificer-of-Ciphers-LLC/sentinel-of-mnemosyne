@@ -30,8 +30,11 @@ from app.model_policy import DECLARED_DEFAULT_CONTEXT_WINDOW, ModelProfile
 from app.judge_runtime import JudgeRuntime
 from app.model_runtime import ModelRuntime, VaultEmbeddingLock
 from sentinel_shared.judge_contract import DisabledJudgeAdapter, JudgePort
+from app.services.channel_binding import ChannelBindingRegistry, JsonFileBindingStore
+from app.services.channel_gateway import ChannelGateway
 from app.services.injection_filter import InjectionFilter
 from app.services.message_processing import MessageProcessor
+from app.services.personality_engine import PersonalityEngine
 from app.services.recall import Recall, RecallConfig, RetentionPolicy, SemanticRecall
 from app.services.model_registry import build_model_registry
 from app.services.model_selector import ensure_litellm_prefix
@@ -49,10 +52,13 @@ if TYPE_CHECKING:
 
     from app.clients.embeddings import Embeddings
     from app.config import Settings
+    from app.services.channel_binding import ChannelBindingRegistry
+    from app.services.channel_gateway import ChannelGateway
     from app.services.injection_filter import InjectionFilter
     from app.services.message_processing import MessageProcessor
     from app.services.model_registry import ModelInfo
     from app.services.output_scanner import OutputScanner
+    from app.services.personality_engine import PersonalityEngine
     from app.services.recall import Recall
     from app.services.task_runner import TaskRunner
     from app.vault import Vault
@@ -103,6 +109,9 @@ class AppGraph:
     primary_model: "Any | None" = None
     vault_jobs: "VaultJobs | None" = None
     judge: "JudgePort | None" = None
+    channel_registry: "ChannelBindingRegistry | None" = None
+    personality_engine: "PersonalityEngine | None" = None
+    channel_gateway: "ChannelGateway | None" = None
 
 
 @dataclass(frozen=True)
@@ -441,6 +450,16 @@ async def build_application(
         )
         judge = await build_judge_runtime(settings, http_client, primary_wire=primary_wire)
 
+    channel_registry = ChannelBindingRegistry(
+        store=JsonFileBindingStore(getattr(settings, "channel_bindings_path", "data/channel_bindings.json"))
+    )
+    personality_engine = PersonalityEngine()
+    channel_gateway = ChannelGateway(
+        registry=channel_registry,
+        personality_engine=personality_engine,
+        processor=message_processor,
+    )
+
     return AppGraph(
         settings=settings,
         http_client=http_client,
@@ -460,6 +479,9 @@ async def build_application(
         primary_model=primary_model,
         vault_jobs=vault_jobs,
         judge=judge,
+        channel_registry=channel_registry,
+        personality_engine=personality_engine,
+        channel_gateway=channel_gateway,
     )
 
 
@@ -496,6 +518,9 @@ async def initialize_startup(
         active_model=active_seam,
         vault_jobs=getattr(graph, "vault_jobs", None),
         judge=getattr(graph, "judge", None),
+        channel_registry=getattr(graph, "channel_registry", None),
+        personality_engine=getattr(graph, "personality_engine", None),
+        channel_gateway=getattr(graph, "channel_gateway", None),
     )
     app.state.settings = graph.settings
     app.state.vault = graph.vault

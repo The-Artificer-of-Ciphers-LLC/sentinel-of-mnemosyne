@@ -767,7 +767,7 @@ wheels = [
 
 [[package]]
 name = "sentinel-discord"
-version = "0.5.0"
+version = "0.7.0"
 source = { virtual = "." }
 dependencies = [
     { name = "discord-py" },
