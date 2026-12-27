@@ -154,8 +154,16 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
-          push: false
+          load: true
+          tags: ci-smoke/${{ matrix.name }}:test
           build-contexts: ${{ matrix.build_contexts }}
+
+      - name: Verify sentinel-shared imports inside ${{ matrix.name }} image
+        run: |
+          docker run --rm "ci-smoke/${{ matrix.name }}:test" python -c "import importlib.metadata, sentinel_shared, sentinel_client; v = importlib.metadata.version('sentinel-shared'); print('${{ matrix.name }} -> sentinel-shared ' + v); assert v"
+          if [ "${{ matrix.component }}" = "discord" ]; then
+            docker run --rm "ci-smoke/${{ matrix.name }}:test" python -c "from shared.sentinel_client import SentinelCoreClient; print('discord compat import OK')"
+          fi
 
   obsidian-smoke:
     name: Obsidian Container Smoke Test

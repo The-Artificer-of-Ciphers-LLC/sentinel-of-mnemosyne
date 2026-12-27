@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "sentinel-shared"
 version = "0.2.0"
@@ -6,6 +10,10 @@ dependencies = [
     "httpx>=0.29.0",
     "numpy>=2.5.5,<3.0",
 ]
+
+[tool.setuptools]
+py-modules = ["sentinel_client"]
+packages = ["sentinel_shared"]
 
 [tool.uv]
 package = false

@@ -13,20 +13,22 @@ on:
       - "pathfinder-v*.*.*"
       - "music-v*.*.*"
       - "shared-v*.*.*"
+      - "sentinel-v*.*.*"
   workflow_dispatch:
     inputs:
       component:
-        description: "Component to release"
+        description: "Component (or unified solution) to release"
         required: true
         type: choice
         options:
+          - solution
           - core
           - shared
           - discord
           - pathfinder
           - music
       version:
-        description: "Expected release version (e.g. 0.54.3)"
+        description: "Expected release version (e.g. 0.58.0)"
         required: true
         type: string
       dry_run:
@@ -50,10 +52,12 @@ jobs:
       path: ${{ steps.resolve.outputs.path }}
       changelog: ${{ steps.resolve.outputs.changelog }}
       has_docker: ${{ steps.resolve.outputs.has_docker }}
+      is_solution: ${{ steps.resolve.outputs.is_solution }}
       docker_context: ${{ steps.resolve.outputs.docker_context }}
       docker_dockerfile: ${{ steps.resolve.outputs.docker_dockerfile }}
       docker_image: ${{ steps.resolve.outputs.docker_image }}
       docker_build_contexts: ${{ steps.resolve.outputs.docker_build_contexts }}
+      docker_matrix: ${{ steps.resolve.outputs.docker_matrix }}
       release_assets: ${{ steps.resolve.outputs.release_assets }}
       is_prerelease: ${{ steps.resolve.outputs.is_prerelease }}
       dry_run: ${{ steps.resolve.outputs.dry_run }}
@@ -74,32 +78,76 @@ jobs:
           else
             COMPONENT="${{ inputs.component }}"
             VERSION="${{ inputs.version }}"
-            TAG=$(python3 -c 'import json,sys; m=json.load(open("release-components.json")); print(m["components"][sys.argv[1]]["tag_prefix"] + sys.argv[2])' "$COMPONENT" "$VERSION")
+            TAG=$(python3 -c 'import json,sys; m=json.load(open("release-components.json")); cfg=m["solution"] if sys.argv[1]=="solution" else m["components"][sys.argv[1]]; print(cfg["tag_prefix"] + sys.argv[2])' "$COMPONENT" "$VERSION")
             PRERELEASE=$(python3 -c 'import sys; print("true" if "-" in sys.argv[1] else "false")' "$VERSION")
             DRY_RUN="${{ inputs.dry_run }}"
           fi
 
           python3 - "$COMPONENT" "$VERSION" "$TAG" "$PRERELEASE" "$DRY_RUN" >> "$GITHUB_OUTPUT" <<'PY'
-          import json, sys
+          import json, subprocess, sys
           comp, ver, tag, pre, dry = sys.argv[1:6]
-          cfg = json.load(open("release-components.json"))["components"][comp]
-          docker = cfg.get("docker") or {}
-          build_ctx = "\n".join(f"{k}={v}" for k, v in docker.get("build_contexts", {}).items())
-          assets = " ".join(cfg.get("release_assets", []))
-          print(f"component={comp}")
-          print(f"version={ver}")
-          print(f"tag={tag}")
-          print(f"display_name={cfg['display_name']}")
-          print(f"path={cfg['path']}")
-          print(f"changelog={cfg['changelog']}")
-          print(f"has_docker={'true' if docker else 'false'}")
-          print(f"docker_context={docker.get('context', '')}")
-          print(f"docker_dockerfile={docker.get('dockerfile', '')}")
-          print(f"docker_image={docker.get('image', '')}")
-          print(f"docker_build_contexts<<EOF\n{build_ctx}\nEOF")
-          print(f"release_assets={assets}")
-          print(f"is_prerelease={pre}")
-          print(f"dry_run={dry}")
+          manifest = json.load(open("release-components.json"))
+
+          if comp == "solution":
+              sol = manifest["solution"]
+              list_out = subprocess.check_output(
+                  ["python3", "scripts/release.py", "list", "--json"], text=True
+              )
+              versions = {row["component"]: row["version"] for row in json.loads(list_out)}
+              matrix = []
+              for cid, ccfg in manifest["components"].items():
+                  d = ccfg.get("docker")
+                  if not d:
+                      continue
+                  build_ctx = "\n".join(f"{k}={v}" for k, v in d.get("build_contexts", {}).items())
+                  matrix.append(
+                      {
+                          "component": cid,
+                          "name": cid if cid != "core" else "sentinel-core",
+                          "version": versions[cid],
+                          "context": d["context"],
+                          "dockerfile": d["dockerfile"],
+                          "image": d["image"],
+                          "build_contexts": build_ctx,
+                      }
+                  )
+              print("component=solution")
+              print(f"version={ver}")
+              print(f"tag={tag}")
+              print(f"display_name={sol['display_name']}")
+              print("path=.")
+              print(f"changelog={sol['changelog']}")
+              print("has_docker=false")
+              print("is_solution=true")
+              print("docker_context=")
+              print("docker_dockerfile=")
+              print("docker_image=")
+              print("docker_build_contexts=")
+              print(f"docker_matrix={json.dumps(matrix)}")
+              print("release_assets=")
+              print(f"is_prerelease={pre}")
+              print(f"dry_run={dry}")
+          else:
+              cfg = manifest["components"][comp]
+              docker = cfg.get("docker") or {}
+              build_ctx = "\n".join(f"{k}={v}" for k, v in docker.get("build_contexts", {}).items())
+              assets = " ".join(cfg.get("release_assets", []))
+              print(f"component={comp}")
+              print(f"version={ver}")
+              print(f"tag={tag}")
+              print(f"display_name={cfg['display_name']}")
+              print(f"path={cfg['path']}")
+              print(f"changelog={cfg['changelog']}")
+              print(f"has_docker={'true' if docker else 'false'}")
+              print("is_solution=false")
+              print(f"docker_context={docker.get('context', '')}")
+              print(f"docker_dockerfile={docker.get('dockerfile', '')}")
+              print(f"docker_image={docker.get('image', '')}")
+              print(f"docker_build_contexts<<EOF\n{build_ctx}\nEOF")
+              print("docker_matrix=[]")
+              print(f"release_assets={assets}")
+              print(f"is_prerelease={pre}")
+              print(f"dry_run={dry}")
           PY
 
       - name: Verify version alignment
@@ -107,21 +155,36 @@ jobs:
           python3 scripts/release.py check \
             --component "${{ steps.resolve.outputs.component }}" \
             --expected-version "${{ steps.resolve.outputs.version }}"
+          if [ "${{ steps.resolve.outputs.is_solution }}" = "true" ]; then
+            python3 scripts/release.py check
+          fi
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
 
+      - name: Run release script unit tests (solution)
+        if: steps.resolve.outputs.is_solution == 'true'
+        run: uv run --with pytest pytest scripts/tests/ --tb=short
+
       - name: Run component tests
         working-directory: ${{ steps.resolve.outputs.path }}
         run: |
-          uv sync --frozen
-          uv run --frozen pytest tests/ --tb=short
+          if [ "${{ steps.resolve.outputs.is_solution }}" = "true" ]; then
+            for dir in shared sentinel-core interfaces/discord modules/pathfinder modules/music; do
+              echo "=== Testing $dir ==="
+              (cd "$dir" && uv sync --frozen && uv run --frozen pytest tests/ --tb=short)
+            done
+          else
+            uv sync --frozen
+            uv run --frozen pytest tests/ --tb=short
+          fi
 
   build:
-    name: Checkpoint 2 — Build & Package
+    name: Checkpoint 2 — Build & Package (${{ needs.preflight.outputs.component }})
     needs: preflight
+    if: needs.preflight.outputs.is_solution != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -129,6 +192,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Set up uv
+        if: needs.preflight.outputs.component == 'shared'
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
 
       - name: Set up Docker Buildx
         if: needs.preflight.outputs.has_docker == 'true'
@@ -174,6 +243,9 @@ jobs:
           Commit: ${{ github.sha }}
           Dry Run: ${{ needs.preflight.outputs.dry_run }}
           EOF
+          if [ "${{ needs.preflight.outputs.component }}" = "shared" ]; then
+            (cd shared && uv build --out-dir ../dist)
+          fi
           for asset in ${{ needs.preflight.outputs.release_assets }}; do
             if [ -f "$asset" ]; then
               cp "$asset" dist/
@@ -186,10 +258,114 @@ jobs:
           name: release-${{ needs.preflight.outputs.tag }}
           path: dist/
 
+  build-solution-images:
+    name: Checkpoint 2a — Build Image (${{ matrix.name }})
+    needs: preflight
+    if: needs.preflight.outputs.is_solution == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.preflight.outputs.docker_matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and verify sentinel-shared inside ${{ matrix.name }}
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          load: true
+          tags: ci-release-verify/${{ matrix.name }}:test
+          build-contexts: ${{ matrix.build_contexts }}
+
+      - name: Verify sentinel-shared imports in ${{ matrix.name }}
+        run: |
+          docker run --rm "ci-release-verify/${{ matrix.name }}:test" python -c "import importlib.metadata, sentinel_shared, sentinel_client; v = importlib.metadata.version('sentinel-shared'); print('${{ matrix.name }} -> sentinel-shared ' + v); assert v"
+          if [ "${{ matrix.component }}" = "discord" ]; then
+            docker run --rm "ci-release-verify/${{ matrix.name }}:test" python -c "from shared.sentinel_client import SentinelCoreClient; print('discord compat import OK')"
+          fi
+
+      - name: Log in to GHCR
+        if: needs.preflight.outputs.dry_run != 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ matrix.image }}
+          tags: |
+            type=raw,value=${{ matrix.version }}
+            type=raw,value=${{ needs.preflight.outputs.tag }}
+            type=raw,value=latest,enable=${{ needs.preflight.outputs.is_prerelease != 'true' }}
+            type=sha,prefix=sha-
+
+      - name: Push ${{ matrix.name }} container image
+        if: needs.preflight.outputs.dry_run != 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-contexts: ${{ matrix.build_contexts }}
+
+  package-solution-bundle:
+    name: Checkpoint 2b — Package Solution Bundle
+    needs: [preflight, build-solution-images]
+    if: needs.preflight.outputs.is_solution == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+
+      - name: Build sentinel-shared wheel/sdist and solution bundle
+        run: |
+          mkdir -p dist
+          (cd shared && uv build --out-dir ../dist)
+          python3 scripts/release.py bundle-manifest --version "${{ needs.preflight.outputs.version }}" --out dist
+          cat > dist/release-manifest.txt <<EOF
+          Component: solution (${{ needs.preflight.outputs.display_name }})
+          Version: ${{ needs.preflight.outputs.version }}
+          Tag: ${{ needs.preflight.outputs.tag }}
+          Commit: ${{ github.sha }}
+          Dry Run: ${{ needs.preflight.outputs.dry_run }}
+          EOF
+
+      - name: Upload solution release bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ needs.preflight.outputs.tag }}
+          path: dist/
+
   stage-draft:
     name: Checkpoint 3 — Stage Draft Release
-    needs: [preflight, build]
-    if: needs.preflight.outputs.dry_run != 'true'
+    needs: [preflight, build, build-solution-images, package-solution-bundle]
+    if: |
+      always() &&
+      needs.preflight.result == 'success' &&
+      needs.preflight.outputs.dry_run != 'true' &&
+      !contains(fromJson('["failure","cancelled"]'), needs.build.result) &&
+      !contains(fromJson('["failure","cancelled"]'), needs.build-solution-images.result) &&
+      !contains(fromJson('["failure","cancelled"]'), needs.package-solution-bundle.result)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -207,17 +383,22 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          NOTES_FILE="${{ needs.preflight.outputs.changelog }}"
+          if [ -f "dist/release-notes.md" ]; then
+            NOTES_FILE="dist/release-notes.md"
+          fi
           ARGS=(
             "${{ needs.preflight.outputs.tag }}"
             --draft
             --title "${{ needs.preflight.outputs.display_name }} ${{ needs.preflight.outputs.version }}"
-            --notes-file "${{ needs.preflight.outputs.changelog }}"
+            --notes-file "$NOTES_FILE"
           )
           if [ "${{ needs.preflight.outputs.is_prerelease }}" = "true" ]; then
             ARGS+=(--prerelease)
           fi
           for f in dist/*; do
-            if [ -f "$f" ] && [ "$(basename "$f")" != "release-manifest.txt" ]; then
+            base=$(basename "$f")
+            if [ -f "$f" ] && [ "$base" != "release-manifest.txt" ] && [ "$base" != "release-notes.md" ]; then
               ARGS+=("$f")
             fi
           done
@@ -225,8 +406,12 @@ jobs:
 
   publish:
     name: Checkpoint 4 — Publish Release
-    needs: [preflight, build, stage-draft]
-    if: needs.preflight.outputs.dry_run != 'true'
+    needs: [preflight, build, build-solution-images, package-solution-bundle, stage-draft]
+    if: |
+      always() &&
+      needs.preflight.result == 'success' &&
+      needs.preflight.outputs.dry_run != 'true' &&
+      needs.stage-draft.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -235,4 +420,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release edit "${{ needs.preflight.outputs.tag }}" --repo "${{ github.repository }}" --draft=false
+          ARGS=(
+            "${{ needs.preflight.outputs.tag }}"
+            --repo "${{ github.repository }}"
+            --draft=false
+          )
+          if [ "${{ needs.preflight.outputs.is_solution }}" = "true" ] && [ "${{ needs.preflight.outputs.is_prerelease }}" != "true" ]; then
+            ARGS+=(--latest)
+          fi
+          gh release edit "${ARGS[@]}"

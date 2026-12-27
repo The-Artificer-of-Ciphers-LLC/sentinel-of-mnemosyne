@@ -19,10 +19,11 @@ RUN pip install --no-cache-dir \
 
 COPY . .
 
-# Copy shared package from the `shared` build context (declared in compose.yml
-# additional_contexts). Lands at /app/sentinel_shared/ so existing PYTHONPATH
-# (WORKDIR /app) makes `import sentinel_shared.<module>` resolve.
-COPY --from=shared sentinel_shared/ /app/sentinel_shared/
+# Install sentinel-shared package from the `shared` build context into site-packages
+# so `import sentinel_shared` and `import sentinel_client` resolve cleanly.
+COPY --from=shared pyproject.toml sentinel_client.py /tmp/shared/
+COPY --from=shared sentinel_shared/ /tmp/shared/sentinel_shared/
+RUN pip install --no-cache-dir --no-deps /tmp/shared && rm -rf /tmp/shared
 
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

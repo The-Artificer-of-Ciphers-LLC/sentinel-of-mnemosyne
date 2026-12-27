@@ -1,5 +1,16 @@
 {
   "schema_version": 1,
+  "solution": {
+    "display_name": "Sentinel of Mnemosyne",
+    "tag_prefix": "sentinel-v",
+    "version": "0.58.0",
+    "changelog": "CHANGELOG.md",
+    "deploy_assets": [
+      "docs/deploy/docker-compose.ghcr.yml",
+      "docs/deploy/docker-compose.obsidian-volumes.yml",
+      "docs/deploy/.env.sample"
+    ]
+  },
   "components": {
     "core": {
       "display_name": "Sentinel Core",
@@ -39,6 +50,7 @@
         }
       ],
       "changelog": "shared/CHANGELOG.md",
+      "python_package": true,
       "depends_on": [],
       "docker": null
     },
@@ -54,7 +66,7 @@
         }
       ],
       "changelog": "interfaces/discord/CHANGELOG.md",
-      "depends_on": [],
+      "depends_on": ["shared"],
       "docker": {
         "context": ".",
         "dockerfile": "./interfaces/discord/Dockerfile",

@@ -9,8 +9,13 @@ RUN pip install --no-cache-dir \
     "pyyaml>=6.0"
 
 # Build context is repo root (../.. from interfaces/discord/)
-# Copy shared library first so it's available to bot.py
-COPY shared/ /app/shared/
+# Install sentinel-shared package into site-packages AND preserve /app/shared/
+# compatibility path for `from shared.sentinel_client import SentinelCoreClient`.
+COPY shared/pyproject.toml shared/sentinel_client.py /tmp/shared/
+COPY shared/sentinel_shared/ /tmp/shared/sentinel_shared/
+RUN pip install --no-cache-dir --no-deps /tmp/shared && rm -rf /tmp/shared
+COPY shared/__init__.py shared/sentinel_client.py /app/shared/
+COPY shared/sentinel_shared/ /app/shared/sentinel_shared/
 COPY interfaces/discord/ /app/
 
 CMD ["python", "bot.py"]

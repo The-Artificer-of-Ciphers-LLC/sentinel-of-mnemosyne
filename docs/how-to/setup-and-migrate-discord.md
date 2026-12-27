@@ -1,6 +1,18 @@
 # How to set up and migrate the Discord bot
 
-Use this guide to configure a Discord application for Sentinel's Ergonomic Hybrid Interaction Model, verify command sync, and migrate existing `:cmd` workflows to slash commands, context menus, and Modals V2. For design rationale, see [About the Discord interaction model](../explanation/discord-interaction-model.md); for the full command catalogue, see [Discord Command Reference](../reference/discord-commands.md).
+Use this guide to configure a Discord application for Sentinel's Ergonomic Hybrid Interaction Model, upgrade an existing `v0.5.x` or older bot deployment to `v0.6.x`, verify command sync, and migrate existing `:cmd` workflows to slash commands, context menus, and Modals V2. For design rationale, see [About the Discord interaction model](../explanation/discord-interaction-model.md); for the full command catalogue, see [Discord Command Reference](../reference/discord-commands.md).
+
+---
+
+## Upgrading an existing Discord bot deployment to `v0.6.x`
+
+If you already ran Sentinel's older `:cmd`-only Discord bot (`v0.5.x` or earlier), you do **not** need to create a new Discord application:
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications) under **Installation**, enable both **Guild Install** (`bot` + `applications.commands`) and **User Install** (`applications.commands`).
+2. Under **OAuth2 → URL Generator**, re-generate the invite link with `bot` + `applications.commands` if you previously invited the bot without `applications.commands`, and re-authorize it on your server.
+3. Keep your existing `secrets/discord_bot_token` and set `DISCORD_MESSAGE_CONTENT=auto` (plus `DISCORD_DEV_GUILD_ID=<your_server_id>` for instant command sync during rollout) in `.env`.
+4. Pull and recreate `discord-bot` (`docker compose -f docker-compose.ghcr.yml pull discord-bot && docker compose -f docker-compose.ghcr.yml up -d discord-bot`).
+5. Confirm `/sen`, `/vault`, `/music`, `/pf`, and the three **Apps** context menus appear in Discord while existing `:cmd` thread commands continue working.
 
 ---
 
