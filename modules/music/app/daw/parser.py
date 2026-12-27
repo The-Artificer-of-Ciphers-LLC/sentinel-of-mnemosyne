@@ -4,9 +4,12 @@ from __future__ import annotations
 import gzip
 import io
 import json
+import os
 import re
 import shlex
+import tempfile
 import xml.etree.ElementTree as ET
+import xml.parsers.expat as expat
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -100,6 +103,29 @@ class DawProjectMetadata:
         }
 
 
+def _default_daw_roots() -> tuple[str, ...]:
+    configured = os.environ.get("MUSIC_ALLOWED_MEDIA_ROOTS", "")
+    if configured.strip():
+        return tuple(p.strip() for p in configured.split(os.pathsep) if p.strip())
+    return ("/vault", "/tmp", tempfile.gettempdir())
+
+
+def _resolve_contained_project_path(
+    raw_str: str,
+    roots: tuple[str | Path, ...],
+) -> Path:
+    resolved_str = os.path.realpath(raw_str)
+    for candidate_root in roots:
+        base = os.path.realpath(str(candidate_root))
+        if resolved_str == base:
+            return Path(base)
+        if resolved_str.startswith(base + os.sep):
+            return Path(resolved_str)
+    raise DawParserError(
+        f"Path {resolved_str} escapes allowed base directory / is outside allowed directories"
+    )
+
+
 def validate_project_path(
     path: str | Path,
     *,
@@ -111,18 +137,14 @@ def validate_project_path(
     if max_file_bytes <= 0:
         raise DawParserError("max_file_bytes must be > 0")
 
-    raw_path = Path(path)
-    if ".." in raw_path.parts:
+    raw_str = str(path)
+    if not raw_str or "\x00" in raw_str:
+        raise DawParserError("Invalid null byte in DAW project path")
+    if ".." in Path(raw_str).parts:
         raise DawParserError(f"Path traversal not allowed: {path!r}")
 
-    resolved = raw_path.resolve()
-    if base_dir is not None:
-        base_resolved = Path(base_dir).resolve()
-        if not resolved.is_relative_to(base_resolved):
-            raise DawParserError(
-                f"Path {resolved} escapes allowed base directory {base_resolved}"
-            )
-
+    roots = (base_dir,) if base_dir is not None else _default_daw_roots()
+    resolved = _resolve_contained_project_path(raw_str, roots)
     if resolved.suffix.lower() not in allowed_extensions:
         raise DawParserError(
             f"Unsupported DAW project extension {resolved.suffix!r}; "
@@ -300,6 +322,56 @@ def _extract_als_track_plugins(
     return plugins
 
 
+def _parse_safe_xml(xml_text: str) -> ET.Element:
+    """Parse XML using Expat with DTD/entity declarations explicitly rejected."""
+    parser = expat.ParserCreate()
+    stack: list[ET.Element] = []
+    root_holder: list[ET.Element] = []
+
+    def _reject_dtd(*_args: Any, **_kwargs: Any) -> None:
+        raise DawParserError("XML DOCTYPE/ENTITY declarations are not permitted")
+
+    def _start_element(name: str, attrs: dict[str, str]) -> None:
+        elem = ET.Element(name, attrs)
+        if stack:
+            stack[-1].append(elem)
+        else:
+            root_holder.append(elem)
+        stack.append(elem)
+
+    def _end_element(_name: str) -> None:
+        if stack:
+            stack.pop()
+
+    def _char_data(data: str) -> None:
+        if not stack:
+            return
+        current = stack[-1]
+        if len(current):
+            last_child = current[-1]
+            last_child.tail = (last_child.tail or "") + data
+        else:
+            current.text = (current.text or "") + data
+
+    parser.StartDoctypeDeclHandler = _reject_dtd
+    parser.EntityDeclHandler = _reject_dtd
+    parser.UnparsedEntityDeclHandler = _reject_dtd
+    parser.StartElementHandler = _start_element
+    parser.EndElementHandler = _end_element
+    parser.CharacterDataHandler = _char_data
+
+    try:
+        parser.Parse(xml_text.encode("utf-8"), True)
+    except DawParserError:
+        raise
+    except expat.ExpatError as exc:
+        raise DawParserError(f"Malformed Ableton .als XML: {exc}") from exc
+
+    if not root_holder:
+        raise DawParserError("Empty Ableton .als XML")
+    return root_holder[0]
+
+
 def parse_ableton_als_xml(
     xml_text: str,
     *,
@@ -311,10 +383,7 @@ def parse_ableton_als_xml(
     if "<!DOCTYPE" in upper_head or "<!ENTITY" in upper_head:
         raise DawParserError("XML DOCTYPE/ENTITY declarations are not permitted")
 
-    try:
-        root = ET.fromstring(xml_text)
-    except ET.ParseError as exc:
-        raise DawParserError(f"Malformed Ableton .als XML: {exc}") from exc
+    root = _parse_safe_xml(xml_text)
 
     live_set = root.find("LiveSet")
     if live_set is None and root.tag == "LiveSet":

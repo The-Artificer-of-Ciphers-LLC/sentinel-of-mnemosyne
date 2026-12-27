@@ -10,11 +10,7 @@ import yaml
 from app.models import IdeaCaptureRequest, LessonLogRequest, PracticeLogRequest
 from app.slugs import slugify
 
-_WIKILINK_RE = re.compile(r"\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]")
-_SCHEMA_BLOCK_RE = re.compile(
-    r"(?:\A|\n)```_schema\s*\n(.*?)\n```\s*$",
-    flags=re.DOTALL,
-)
+_WIKILINK_RE = re.compile(r"\[\[([^\[\]]+)\]\]")
 
 
 class VaultReader(Protocol):
@@ -107,15 +103,35 @@ def parse_note_document(content: str) -> ParsedNoteDocument:
     schema: dict[str, Any] = {}
     has_schema = False
     stripped = body_and_schema.rstrip()
-    schema_match = _SCHEMA_BLOCK_RE.search(stripped)
-    if schema_match:
-        has_schema = True
-        loaded_schema = yaml.safe_load(schema_match.group(1))
+    schema_inner: str | None = None
+    body = stripped
+    if stripped.endswith("```"):
+        body_without_close = stripped[:-3]
+        if body_without_close.endswith("\n"):
+            body_without_close = body_without_close[:-1]
+            fence_idx = body_without_close.rfind("\n```_schema")
+            if fence_idx != -1:
+                after_fence = body_without_close[fence_idx + len("\n```_schema") :]
+                if "\n" in after_fence:
+                    first_line, schema_inner = after_fence.split("\n", 1)
+                    if not first_line.strip():
+                        has_schema = True
+                        body = body_without_close[:fence_idx].rstrip()
+                    else:
+                        schema_inner = None
+            elif body_without_close.startswith("```_schema"):
+                after_fence = body_without_close[len("```_schema") :]
+                if "\n" in after_fence:
+                    first_line, schema_inner = after_fence.split("\n", 1)
+                    if not first_line.strip():
+                        has_schema = True
+                        body = ""
+                    else:
+                        schema_inner = None
+    if has_schema and schema_inner is not None:
+        loaded_schema = yaml.safe_load(schema_inner)
         if isinstance(loaded_schema, dict):
             schema = dict(loaded_schema)
-        body = stripped[: schema_match.start()].rstrip()
-    else:
-        body = stripped
 
     return ParsedNoteDocument(
         frontmatter=frontmatter,
@@ -184,7 +200,10 @@ def _apply_section_mutation(
 
 def _inject_wikilinks(body: str, targets: list[str]) -> str:
     """Ensure every target in ``targets`` appears in ``body`` (via ``## Links``)."""
-    existing = {_normalize_wikilink_target(m) for m in _WIKILINK_RE.findall(body)}
+    existing = {
+        _normalize_wikilink_target(m.split("|", 1)[0].split("#", 1)[0])
+        for m in _WIKILINK_RE.findall(body)
+    }
     missing = [t for t in targets if t not in existing]
     if not missing:
         return body

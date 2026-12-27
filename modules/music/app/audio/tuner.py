@@ -5,9 +5,11 @@ import base64
 import binascii
 import io
 import math
+import os
 import re
 import statistics
 import struct
+import tempfile
 import wave
 from dataclasses import dataclass
 from pathlib import Path
@@ -289,6 +291,27 @@ class AudioPitchAnalysis:
         }
 
 
+def _default_audio_roots() -> tuple[str, ...]:
+    configured = os.environ.get("MUSIC_ALLOWED_MEDIA_ROOTS", "")
+    if configured.strip():
+        return tuple(p.strip() for p in configured.split(os.pathsep) if p.strip())
+    return ("/vault", "/tmp", tempfile.gettempdir())
+
+
+def _resolve_contained_audio_path(
+    raw_str: str,
+    roots: tuple[str | Path, ...],
+) -> Path:
+    resolved_str = os.path.realpath(raw_str)
+    for candidate_root in roots:
+        base = os.path.realpath(str(candidate_root))
+        if resolved_str == base:
+            return Path(base)
+        if resolved_str.startswith(base + os.sep):
+            return Path(resolved_str)
+    raise ValueError(f"Audio path {resolved_str} is outside allowed directories")
+
+
 def validate_audio_path(
     path: str | Path,
     *,
@@ -299,20 +322,13 @@ def validate_audio_path(
     if max_bytes <= 0:
         raise ValueError("max_bytes must be > 0")
     raw_str = str(path)
-    if "\x00" in raw_str:
+    if not raw_str or "\x00" in raw_str:
         raise ValueError("Invalid null byte in audio path")
-    raw_path = Path(raw_str)
-    if ".." in raw_path.parts:
+    if ".." in Path(raw_str).parts:
         raise ValueError(f"Path traversal not allowed: {path!r}")
 
-    resolved = raw_path.resolve()
-    if base_dir is not None:
-        base_resolved = Path(base_dir).resolve()
-        if not resolved.is_relative_to(base_resolved):
-            raise ValueError(
-                f"Audio path {resolved} escapes allowed base directory {base_resolved}"
-            )
-
+    roots = (base_dir,) if base_dir is not None else _default_audio_roots()
+    resolved = _resolve_contained_audio_path(raw_str, roots)
     if resolved.suffix.lower() != ".wav":
         raise ValueError(f"Unsupported audio extension {resolved.suffix!r}; expected '.wav'")
     if not resolved.exists() or not resolved.is_file():

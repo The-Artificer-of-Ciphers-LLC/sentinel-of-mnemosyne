@@ -225,10 +225,9 @@ async def link_daw_to_note_endpoint(
             )
         project_ref = project_ref or payload.filename
     elif project_ref:
-        p = Path(project_ref)
-        if p.exists() and p.is_file() and p.suffix.lower() in ALLOWED_EXTENSIONS:
+        if payload.file_path:
             try:
-                meta = parse_daw_project(p)
+                meta = parse_daw_project(payload.file_path)
             except DawParserError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
             if payload.daw_type:
@@ -240,7 +239,7 @@ async def link_daw_to_note_endpoint(
             detected_daw = detect_daw_type(project_ref, explicit_daw=payload.daw_type)
             meta = DawProjectMetadata(
                 daw_type=detected_daw,
-                title=payload.title.strip() if payload.title and payload.title.strip() else (p.stem or "Untitled Project"),
+                title=payload.title.strip() if payload.title and payload.title.strip() else (Path(project_ref).stem or "Untitled Project"),
                 bpm=payload.bpm,
                 source_path=project_ref,
             )
