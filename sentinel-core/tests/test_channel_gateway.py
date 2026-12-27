@@ -472,6 +472,26 @@ def test_channels_and_message_routes(monkeypatch) -> None:
     assert body["display_name"] == "Amiri"
     assert body["is_bound"] is True
 
+    # POST /channels/bind with display_name=None and dimensions=None preserves preset defaults
+    r = client.post(
+        "/channels/bind",
+        json={
+            "source": "discord",
+            "channel_id": "ch-tavern",
+            "workspace_id": "g-tavern",
+            "domain_id": "pathfinder",
+            "persona_id": "pf-tavern-keeper",
+            "display_name": None,
+            "dimensions": None,
+            "actor_id": "owner1",
+        },
+    )
+    assert r.status_code == 200
+    tavern_body = r.json()
+    assert tavern_body["display_name"] == "Tavern Keeper"
+    assert tavern_body["dimensions"]["warmth"] == "high"
+    assert tavern_body["dimensions"]["formality"] == "casual"
+
     # GET /channels/resolve
     r = client.get(
         "/channels/resolve",

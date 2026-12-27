@@ -50,26 +50,29 @@ class FakeJudgeWire:
             raise ModelNotServedError("404 swapped")
         self.raw_calls.append({"model_id": model_id, "messages": list(messages), "max_tokens": max_tokens})
         user_last = messages[-1]["content"]
+        is_guardian = "<guardian>" in user_last
+        score_tok = "no" if is_guardian else "yes"
+        other_tok = "yes" if is_guardian else "no"
         if "<guardian><think>" in user_last:
-            return RawCompletion(content="<think>Checked rule carefully.</think>\n<score> yes </score>")
+            return RawCompletion(content=f"<think>Checked rule carefully.</think>\n<score> {score_tok} </score>")
         if "Borderline" in user_last:
             return RawCompletion(
-                content="<think>\n</think>\n<score> yes </score>",
+                content=f"<think>\n</think>\n<score> {score_tok} </score>",
                 logprobs=(
                     TokenLogprob(
-                        token=" yes",
+                        token=f" {score_tok}",
                         logprob=math.log(0.55),
-                        top_logprobs=((" yes", math.log(0.55)), (" no", math.log(0.45))),
+                        top_logprobs=((f" {score_tok}", math.log(0.55)), (f" {other_tok}", math.log(0.45))),
                     ),
                 ),
             )
         return RawCompletion(
-            content="<think>\n</think>\n<score> yes </score>",
+            content=f"<think>\n</think>\n<score> {score_tok} </score>",
             logprobs=(
                 TokenLogprob(
-                    token=" yes",
+                    token=f" {score_tok}",
                     logprob=-0.01,
-                    top_logprobs=((" yes", -0.01), (" no", -8.0)),
+                    top_logprobs=((f" {score_tok}", -0.01), (f" {other_tok}", -8.0)),
                 ),
             ),
         )
@@ -153,3 +156,13 @@ async def test_judge_runtime_negative_cache_and_shared_wire_filtering() -> None:
     v3 = await shared_rt.evaluate(_req())
     assert v3.status == "unavailable"
     assert v3.reason == "no_judge_model"
+
+
+async def test_judge_runtime_generic_binary_compliance_is_yes() -> None:
+    wire = FakeJudgeWire(["qwen3-14b"])
+    runtime = JudgeRuntime(wire, dedicated=True)
+    verdict = await runtime.evaluate(_req())
+    assert verdict.status == "ok"
+    assert verdict.passed is True
+    assert verdict.format_id == "instruct-v1"
+    assert all(r.passed is True for r in verdict.results)

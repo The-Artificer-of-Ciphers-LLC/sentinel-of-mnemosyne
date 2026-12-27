@@ -232,10 +232,10 @@ def build_pf2e_criteria(
             id="addresses_all_rules",
             label="Addresses full interaction",
             description=(
-                "Does the assistant's ruling directly address every rule, condition, "
+                "Does the assistant's ruling omit or fail to address any rule, condition, "
                 "or effect combined in the user's question?"
             ),
-            polarity="compliance_is_yes",
+            polarity="violation_is_yes",
             severity="required",
         ),
     ]
@@ -260,10 +260,10 @@ def build_pf2e_criteria(
                 id="specific_beats_general",
                 label="Specific beats general",
                 description=(
-                    "When a specific rule or exception in the passages overrides a general rule, "
-                    "does the assistant's ruling apply the specific exception?"
+                    "Does the assistant's ruling fail to apply a specific rule or exception "
+                    "from the passages that overrides a general rule?"
                 ),
-                polarity="compliance_is_yes",
+                polarity="violation_is_yes",
                 severity="required",
             )
         )
@@ -278,10 +278,10 @@ def build_pf2e_criteria(
                     id=f"trait_{trait_name.lower()}",
                     label=f"Trait: {trait_name}",
                     description=(
-                        f"Given the {trait_name} trait rule ({trait_rule}), does the assistant's "
-                        f"ruling correctly enforce its restrictions?"
+                        f"Does the assistant's ruling violate or ignore the {trait_name} trait rule "
+                        f"({trait_rule})?"
                     ),
-                    polarity="compliance_is_yes",
+                    polarity="violation_is_yes",
                     severity="required",
                 )
             )

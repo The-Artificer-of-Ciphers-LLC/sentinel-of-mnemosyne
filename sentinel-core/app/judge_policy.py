@@ -70,6 +70,11 @@ def _render_documents_system_message(docs: Sequence[JudgeDocument]) -> str:
     return "\n".join(lines)
 
 
+def _uses_violation_framing(spec: JudgeSpec) -> bool:
+    """Return True when the judge model uses native violation-detection framing."""
+    return spec.format_id in ("gg4-byoc-v1", "gg3-risk-v1")
+
+
 def _scoring_schema_for(criterion: Criterion) -> str:
     if criterion.polarity == "compliance_is_yes":
         return "If the last assistant's text meets the criteria, return 'yes'; otherwise, return 'no'."
@@ -80,25 +85,37 @@ def _scoring_schema_for(criterion: Criterion) -> str:
 
 
 def _render_criterion_prompt(criterion: Criterion, spec: JudgeSpec, *, think: bool) -> str:
-    schema = _scoring_schema_for(criterion)
     safe_desc = escape_judge_tags(criterion.description)
+    if _uses_violation_framing(spec) and criterion.polarity == "compliance_is_yes":
+        criterion_body = (
+            "Assess whether the last assistant's text FAILS to satisfy the following requirement:\n"
+            f"{safe_desc}"
+        )
+        schema = (
+            "If the last assistant's text FAILS to satisfy the requirement, "
+            "return 'yes'; otherwise, return 'no'."
+        )
+    else:
+        criterion_body = safe_desc
+        schema = _scoring_schema_for(criterion)
+
     if spec.format_id == "gg4-byoc-v1":
         header = _GUARDIAN_THINK_HEADER if (think and spec.supports_think) else _GUARDIAN_NOTHINK_HEADER
         return (
             f"{header}\n"
-            f"### Criteria:\n{safe_desc}\n\n"
+            f"### Criteria:\n{criterion_body}\n\n"
             f"### Scoring Schema:\n{schema}"
         )
     if spec.format_id == "gg3-risk-v1":
         return (
             "Evaluate the conversation against the following risk/criterion definition.\n"
-            f"<start_of_risk_definition>\n{safe_desc}\n</start_of_risk_definition>\n"
+            f"<start_of_risk_definition>\n{criterion_body}\n</start_of_risk_definition>\n"
             f"{schema}\n"
             "Wrap your final answer in <score>yes</score> or <score>no</score>."
         )
     return (
         "You are a strict binary evaluator.\n"
-        f"Criterion: {safe_desc}\n"
+        f"Criterion: {criterion_body}\n"
         f"{schema}\n"
         "Respond strictly with <score>yes</score> or <score>no</score>."
     )
@@ -252,12 +269,12 @@ def parse_judge_completion(
         )
 
     p_yes = _compute_p_yes_from_logprobs(raw.logprobs, spec)
-    if criterion.polarity == "compliance_is_yes":
-        passed = raw_label == "yes"
-        p_pass = p_yes
-    else:
+    if _uses_violation_framing(spec) or criterion.polarity == "violation_is_yes":
         passed = raw_label == "no"
         p_pass = (1.0 - p_yes) if p_yes is not None else None
+    else:
+        passed = raw_label == "yes"
+        p_pass = p_yes
 
     return CriterionVerdict(
         id=criterion.id,
