@@ -79,6 +79,16 @@ Sentinel Core applies family-specific prefixes for `purpose="document"` and `pur
 | `mxbai` | *(none)* | `Represent this sentence for searching relevant passages: ` |
 | *(generic fallback)* | *(none)* | *(none)* |
 
+### BYOC Judge
+
+| Variable | Default | Notes |
+|---|---|---|
+| `JUDGE_BASE_URL` | unset *(auto-detect on `AI_BASE_URL`)* | Optional OpenAI-compatible `/v1` URL for a dedicated judge server (e.g., Granite Guardian 4.1 on `llama-server`). When unset, Core uses a `granite-guardian*` model if loaded on `AI_BASE_URL`, or degrades cleanly (`status="unavailable"`). |
+| `JUDGE_API_KEY` | `""` | Optional bearer token for `JUDGE_BASE_URL` (fallback if `secrets/judge_api_key` is absent) |
+| `JUDGE_MODEL` | unset *(auto-pick)* | Optional explicit judge model ID pin |
+| `JUDGE_NEGATIVE_TTL_SECONDS` | `15.0` | Negative-cache cooldown in seconds when the judge endpoint is unreachable |
+| `JUDGE_MAX_AUTO_ESCALATIONS` | `1` | Max borderline criteria per request escalated from `<no-think>` to `<think>` under `escalate="auto"` |
+
 ### Obsidian, recall, and vault safety
 
 | Variable | Default | Notes |

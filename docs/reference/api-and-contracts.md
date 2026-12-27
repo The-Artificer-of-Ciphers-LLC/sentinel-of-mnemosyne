@@ -63,6 +63,7 @@ Memtrace maps the HTTP endpoints across the repository, including Core and Pathf
 | `POST` | `/message` | yes | Process a standard message envelope |
 | `POST` | `/embeddings` | yes | Embeddings gateway accepting optional `purpose` (`"document" \| "query" \| "raw"`, default `"raw"`) and returning `{embeddings, model, dimensions}` |
 | `POST` | `/provider/complete` | yes | Narrow chat-completion gateway used by modules |
+| `POST` | `/provider/judge` | yes | BYOC binary criteria evaluation gateway (`JudgeRequest` → `JudgeVerdict`; returns `200` with `status="unavailable"` when judge unconfigured/offline) |
 | `GET` | `/status` | yes | Report runtime status for Obsidian and active AI provider |
 | `GET` | `/context/{user_id}` | yes | Debug recall context for a user |
 | `POST` | `/note/classify` | yes | Classify content and file, inbox, or drop it |

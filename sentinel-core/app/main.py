@@ -36,6 +36,7 @@ from app.routes.modules import router as modules_router
 from app.routes.note import router as note_router
 from app.routes.pipeline import router as pipeline_router
 from app.routes.provider import router as provider_router
+from app.routes.judge import router as judge_router
 from app.routes.self_profile import router as self_profile_router
 from app.routes.status import router as status_router
 from app.services.health_response import build_health_payload
@@ -108,6 +109,7 @@ app.include_router(note_router)
 app.include_router(pipeline_router)
 app.include_router(migration_router)
 app.include_router(provider_router)
+app.include_router(judge_router)
 app.include_router(embeddings_router)
 app.include_router(graph_router)
 app.include_router(self_profile_router)

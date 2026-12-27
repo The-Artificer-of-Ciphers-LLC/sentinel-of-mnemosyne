@@ -14,6 +14,7 @@ import asyncio
 import json
 import logging
 import os
+from pathlib import Path
 from typing import Any, Mapping, Protocol, Sequence
 
 import httpx
@@ -32,6 +33,8 @@ from app.model_policy import (
     CAPABILITY_TOOL_USE,
     CAPABILITY_VISION,
     ModelKind,
+    RawCompletion,
+    TokenLogprob,
     WireCatalog,
     WireMetadata,
     WireModel,
@@ -102,6 +105,20 @@ class OpenAIWirePort(Protocol):
         response_format: Mapping[str, Any] | None = None,
         timeout: float = 120.0,
     ) -> str: ...
+
+    async def chat_complete_raw(
+        self,
+        *,
+        model_id: str,
+        messages: Sequence[Mapping[str, Any]],
+        stop: Sequence[str] = (),
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        response_format: Mapping[str, Any] | None = None,
+        logprobs: bool = False,
+        top_logprobs: int | None = None,
+        timeout: float = 120.0,
+    ) -> RawCompletion: ...
 
     async def create_embeddings(
         self,
@@ -340,13 +357,21 @@ class HttpOpenAIWireAdapter:
             return None
         dgs = payload.get("default_generation_settings")
         n_ctx = positive_int(dgs.get("n_ctx")) if isinstance(dgs, Mapping) else None
+        total_slots = positive_int(payload.get("total_slots"))
+        model_path = str(payload.get("model_path") or payload.get("model_alias") or "")
+        family = Path(model_path).stem if model_path else ""
         if n_ctx is None and "default_generation_settings" not in payload:
             return None
         self._dialect_by_base[api_base] = "llamacpp_props"
-        if n_ctx is None:
+        if n_ctx is None and total_slots is None and not family:
             return {}
         return {
-            m.id: WireMetadata(loaded=True, loaded_context_length=n_ctx)
+            m.id: WireMetadata(
+                loaded=True,
+                loaded_context_length=n_ctx,
+                family=family,
+                concurrency_slots=total_slots,
+            )
             for m in models
         }
 
@@ -391,16 +416,19 @@ class HttpOpenAIWireAdapter:
         wait=RETRY_WAIT,
         reraise=True,
     )
-    async def chat_complete(
+    async def chat_complete_raw(
         self,
         *,
         model_id: str,
         messages: Sequence[Mapping[str, Any]],
         stop: Sequence[str] = (),
         temperature: float | None = None,
+        max_tokens: int | None = None,
         response_format: Mapping[str, Any] | None = None,
+        logprobs: bool = False,
+        top_logprobs: int | None = None,
         timeout: float = 120.0,
-    ) -> str:
+    ) -> RawCompletion:
         api_base, _ = await self._resolve_base_url()
         body: dict[str, Any] = {
             "model": model_id,
@@ -410,8 +438,14 @@ class HttpOpenAIWireAdapter:
             body["stop"] = list(stop)
         if temperature is not None:
             body["temperature"] = temperature
+        if max_tokens is not None:
+            body["max_tokens"] = max_tokens
         if response_format is not None:
             body["response_format"] = dict(response_format)
+        if logprobs:
+            body["logprobs"] = True
+            if top_logprobs is not None:
+                body["top_logprobs"] = top_logprobs
 
         try:
             resp = await self._client.post(
@@ -446,7 +480,68 @@ class HttpOpenAIWireAdapter:
                 raise ModelNotServedError(f"Model {model_id!r} unavailable: {text}")
             raise ProviderError(f"Backend error {resp.status_code}: {text}")
 
-        return extract_completion_text(resp.json())
+        data = resp.json()
+        content = extract_completion_text(data)
+        reasoning_content = ""
+        finish_reason: str | None = None
+        parsed_logprobs: list[TokenLogprob] = []
+
+        choices = data.get("choices") if isinstance(data, Mapping) else None
+        if isinstance(choices, list) and choices:
+            c0 = choices[0] if isinstance(choices[0], Mapping) else {}
+            finish_reason = c0.get("finish_reason")
+            msg = c0.get("message")
+            if isinstance(msg, Mapping):
+                rc = msg.get("reasoning_content")
+                if isinstance(rc, str):
+                    reasoning_content = rc
+            lp_block = c0.get("logprobs")
+            if isinstance(lp_block, Mapping) and isinstance(lp_block.get("content"), list):
+                for item in lp_block["content"]:
+                    if not isinstance(item, Mapping):
+                        continue
+                    tok = item.get("token")
+                    lp = item.get("logprob")
+                    if not isinstance(tok, str) or not isinstance(lp, (int, float)):
+                        continue
+                    top_list: list[tuple[str, float]] = []
+                    for top in item.get("top_logprobs") or ():
+                        if isinstance(top, Mapping) and isinstance(top.get("token"), str) and isinstance(top.get("logprob"), (int, float)):
+                            top_list.append((top["token"], float(top["logprob"])))
+                    parsed_logprobs.append(
+                        TokenLogprob(
+                            token=tok,
+                            logprob=float(lp),
+                            top_logprobs=tuple(top_list),
+                        )
+                    )
+
+        return RawCompletion(
+            content=content,
+            reasoning_content=reasoning_content,
+            logprobs=tuple(parsed_logprobs),
+            finish_reason=finish_reason,
+        )
+
+    async def chat_complete(
+        self,
+        *,
+        model_id: str,
+        messages: Sequence[Mapping[str, Any]],
+        stop: Sequence[str] = (),
+        temperature: float | None = None,
+        response_format: Mapping[str, Any] | None = None,
+        timeout: float = 120.0,
+    ) -> str:
+        raw = await self.chat_complete_raw(
+            model_id=model_id,
+            messages=messages,
+            stop=stop,
+            temperature=temperature,
+            response_format=response_format,
+            timeout=timeout,
+        )
+        return raw.content or raw.reasoning_content
 
     async def create_embeddings(
         self,
@@ -559,6 +654,9 @@ class StaticOpenAIWireAdapter:
         )
 
     async def chat_complete(self, **_kwargs: Any) -> str:
+        raise BackendUnreachableError("StaticOpenAIWireAdapter cannot execute live completions.")
+
+    async def chat_complete_raw(self, **_kwargs: Any) -> RawCompletion:
         raise BackendUnreachableError("StaticOpenAIWireAdapter cannot execute live completions.")
 
     async def create_embeddings(self, **_kwargs: Any) -> list[list[float]]:

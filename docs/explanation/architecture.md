@@ -189,6 +189,12 @@ Instead of maintaining separate per-accelerator adapters for Apple Silicon (MLX)
 
 For setups where the primary server only serves chat models (or when running cloud-only), the opt-in `--embeddings` Compose profile launches a multi-arch (`linux/amd64` + `linux/arm64`) CPU-only `llama.cpp` sidecar (`sentinel-embeddings:8081`). `ModelRuntime` always prefers an embedding model on the primary GPU server when one is available, falls back to the sidecar only when the primary has no matching embedder (with a 10s negative cache when stopped), and enforces `VaultEmbeddingLock` across both wires so switching servers never silently mixes incompatible vector spaces.
 
+### BYOC judge and decision matrix
+
+Sentinel Core exposes one shared binary criteria-evaluation seam (`JudgePort.evaluate` in `shared/sentinel_shared/judge_contract.py` and `POST /provider/judge` backed by `sentinel-core/app/judge_runtime.py`). No new Sentinel container is introduced: Core connects over HTTP to any OpenAI-compatible judge endpoint (`JUDGE_BASE_URL`, or auto-detected on `AI_BASE_URL`) via `OpenAIWirePort.chat_complete_raw`.
+
+Each `JudgeRequest` evaluates 1..N atomic binary criteria (each requiring explicit `polarity` and `severity`) sequentially over a byte-identical `(documents, turns)` prefix so single-slot `llama-server` deployments reuse KV cache across checks (~647ms/criterion in `<no-think>` mode), escalating at most one borderline check (`0.25 <= p_pass <= 0.75`) to `<think>` while keeping calibrated `logprobs` authoritative. When no judge server is configured or reachable, `POST /provider/judge` returns `200 OK` with `status="unavailable"` so workflows degrade cleanly.
+
 ---
 
 ## The Second-Brain Memory Subsystem

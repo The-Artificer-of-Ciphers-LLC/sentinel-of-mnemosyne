@@ -3,6 +3,8 @@
 import httpx
 import logging
 
+from sentinel_shared.judge_contract import JudgePort, JudgeRequest, JudgeVerdict
+
 logger = logging.getLogger(__name__)
 
 
@@ -145,3 +147,47 @@ class SentinelCoreClient:
         )
         resp.raise_for_status()
         return resp.json()
+
+    async def judge(
+        self,
+        request: JudgeRequest,
+        client: httpx.AsyncClient,
+        *,
+        timeout: float | None = None,
+    ) -> JudgeVerdict:
+        """POST /provider/judge — evaluate binary criteria over shared context.
+
+        Raises HTTPStatusError on 401/422 (auth or contract bug). Degrades
+        Core transport / timeout / 5xx errors into an ``unavailable`` verdict
+        so optional judge outages never crash module workflows.
+        """
+        try:
+            resp = await client.post(
+                f"{self._base_url}/provider/judge",
+                json=request.to_dict(),
+                headers={"X-Sentinel-Key": self._api_key},
+                timeout=timeout if timeout is not None else min(self._timeout, 60.0),
+            )
+        except httpx.TimeoutException:
+            return JudgeVerdict(status="unavailable", passed=None, reason="timeout")
+        except httpx.ConnectError:
+            return JudgeVerdict(status="unavailable", passed=None, reason="core_unreachable")
+        except httpx.HTTPError:
+            return JudgeVerdict(status="unavailable", passed=None, reason="core_unreachable")
+
+        if resp.status_code in (502, 503, 504):
+            return JudgeVerdict(status="unavailable", passed=None, reason="core_unreachable")
+        resp.raise_for_status()
+        return JudgeVerdict.from_dict(resp.json())
+
+
+class RemoteJudgeAdapter(JudgePort):
+    """Module-side ``JudgePort`` adapter backed by ``SentinelCoreClient.judge``."""
+
+    def __init__(self, core_client: SentinelCoreClient, *, timeout: float = 60.0) -> None:
+        self._client = core_client
+        self._timeout = timeout
+
+    async def evaluate(self, request: JudgeRequest) -> JudgeVerdict:
+        async with httpx.AsyncClient(timeout=self._timeout) as http_client:
+            return await self._client.judge(request, http_client, timeout=self._timeout)

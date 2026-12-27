@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from app.services.recall import Recall
     from app.services.vault_jobs import VaultJobs
     from app.vault import Vault
+    from sentinel_shared.judge_contract import JudgePort
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +76,7 @@ class RouteContext:
     # in test fixtures that never resolve a model.
     active_model: "ActiveModel | None" = None
     vault_jobs: "VaultJobs | None" = None
+    judge: "JudgePort | None" = None
 
     def __post_init__(self) -> None:
         if self.vault_jobs is None:

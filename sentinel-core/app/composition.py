@@ -27,7 +27,9 @@ from app.clients.openai_wire import (
     StaticOpenAIWireAdapter,
 )
 from app.model_policy import DECLARED_DEFAULT_CONTEXT_WINDOW, ModelProfile
+from app.judge_runtime import JudgeRuntime
 from app.model_runtime import ModelRuntime, VaultEmbeddingLock
+from sentinel_shared.judge_contract import DisabledJudgeAdapter, JudgePort
 from app.services.injection_filter import InjectionFilter
 from app.services.message_processing import MessageProcessor
 from app.services.recall import Recall, RecallConfig, RetentionPolicy, SemanticRecall
@@ -100,6 +102,7 @@ class AppGraph:
     active_model: "Any | None" = None
     primary_model: "Any | None" = None
     vault_jobs: "VaultJobs | None" = None
+    judge: "JudgePort | None" = None
 
 
 @dataclass(frozen=True)
@@ -266,6 +269,38 @@ async def build_provider_router(
     )
 
 
+async def build_judge_runtime(
+    settings: "Settings",
+    http_client: "httpx.AsyncClient",
+    *,
+    primary_wire: Any | None = None,
+) -> JudgePort:
+    """Construct the optional ``JudgeRuntime`` (ADR-0010)."""
+    judge_url = (getattr(settings, "judge_base_url", None) or "").strip()
+    if judge_url:
+        wire = HttpOpenAIWireAdapter(
+            http_client,
+            base_url=judge_url,
+            api_key=getattr(settings, "judge_api_key", ""),
+        )
+        return JudgeRuntime(
+            wire,
+            dedicated=True,
+            model_pin=getattr(settings, "judge_model", None),
+            negative_ttl=getattr(settings, "judge_negative_ttl_seconds", 15.0),
+            max_auto_escalations=getattr(settings, "judge_max_auto_escalations", 1),
+        )
+    if primary_wire is not None and getattr(settings, "model_auto_discover", True):
+        return JudgeRuntime(
+            primary_wire,
+            dedicated=False,
+            model_pin=getattr(settings, "judge_model", None),
+            negative_ttl=getattr(settings, "judge_negative_ttl_seconds", 15.0),
+            max_auto_escalations=getattr(settings, "judge_max_auto_escalations", 1),
+        )
+    return DisabledJudgeAdapter()
+
+
 async def build_application(
     settings: "Settings",
     http_client: "httpx.AsyncClient",
@@ -283,6 +318,7 @@ async def build_application(
     embedding_model_loaded: bool | None = None,
     vault_jobs: "VaultJobs | None" = None,
     task_runner: "TaskRunner | None" = None,
+    judge: "JudgePort | None" = None,
 ) -> AppGraph:
     """Build the full application graph.
 
@@ -397,6 +433,14 @@ async def build_application(
             model_runtime=primary_model,
         )
 
+    if judge is None:
+        primary_wire = (
+            getattr(getattr(primary_model, "_chat_slot", None), "wire", None)
+            if primary_model is not None
+            else None
+        )
+        judge = await build_judge_runtime(settings, http_client, primary_wire=primary_wire)
+
     return AppGraph(
         settings=settings,
         http_client=http_client,
@@ -415,6 +459,7 @@ async def build_application(
         active_model=active_model,
         primary_model=primary_model,
         vault_jobs=vault_jobs,
+        judge=judge,
     )
 
 
@@ -450,6 +495,7 @@ async def initialize_startup(
         # one of them.
         active_model=active_seam,
         vault_jobs=getattr(graph, "vault_jobs", None),
+        judge=getattr(graph, "judge", None),
     )
     app.state.settings = graph.settings
     app.state.vault = graph.vault

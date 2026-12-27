@@ -180,3 +180,64 @@ async def test_unreachable_probes_raise_backend_unreachable() -> None:
         adapter = HttpOpenAIWireAdapter(client, probe_urls=("http://127.0.0.1:1234/v1",))
         with pytest.raises(BackendUnreachableError):
             await adapter.list_models()
+
+
+async def test_llamacpp_props_total_slots_and_chat_complete_raw_logprobs() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/models":
+            return httpx.Response(200, json={"data": [{"id": "granite-guardian-4.1-8b"}]})
+        if request.url.path == "/props":
+            return httpx.Response(
+                200,
+                json={
+                    "default_generation_settings": {"n_ctx": 8192},
+                    "total_slots": 1,
+                    "model_path": "/models/granite-guardian-4.1-8b-Q8_0.gguf",
+                },
+            )
+        if request.url.path == "/v1/chat/completions":
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "finish_reason": "stop",
+                            "message": {"content": "<score> yes </score>"},
+                            "logprobs": {
+                                "content": [
+                                    {
+                                        "token": " yes",
+                                        "logprob": -0.001,
+                                        "top_logprobs": [
+                                            {"token": " yes", "logprob": -0.001},
+                                            {"token": " no", "logprob": -7.0},
+                                        ],
+                                    }
+                                ]
+                            },
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(404)
+
+    async with _mock_client(handler) as client:
+        adapter = HttpOpenAIWireAdapter(client, base_url="http://plex2.nomorestars.com:8000/v1")
+        catalog = await adapter.list_models()
+        meta = catalog.metadata["granite-guardian-4.1-8b"]
+        assert meta.loaded_context_length == 8192
+        assert meta.concurrency_slots == 1
+        assert "granite-guardian-4.1-8b" in meta.family
+
+        raw = await adapter.chat_complete_raw(
+            model_id="granite-guardian-4.1-8b",
+            messages=[{"role": "user", "content": "check"}],
+            max_tokens=24,
+            logprobs=True,
+            top_logprobs=5,
+        )
+        assert raw.content == "<score> yes </score>"
+        assert raw.finish_reason == "stop"
+        assert len(raw.logprobs) == 1
+        assert raw.logprobs[0].token == " yes"
+        assert raw.logprobs[0].top_logprobs[1] == (" no", -7.0)
