@@ -56,7 +56,11 @@ jobs:
           if '-minor-patch-' in head_ref:
               eligible = True
           else:
-              m = re.search(r'\bfrom\s+v?(\d+)(?:\.|\b).*?\bto\s+v?(\d+)(?:\.|\b)', title, re.IGNORECASE)
+              m = re.search(
+                  r'\bfrom\s+(?:>=|<=|~=|\^|~|==)?\s*v?(\d+)(?:\.|\b).*?\bto\s+(?:>=|<=|~=|\^|~|==)?\s*v?(\d+)(?:\.|\b)',
+                  title,
+                  re.IGNORECASE,
+              )
               if m and m.group(1) == m.group(2):
                   eligible = True
 
