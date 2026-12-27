@@ -8,7 +8,7 @@ For API schemas and preset IDs, see [API and Contracts Reference](../reference/a
 
 ## Bind a guild channel via `/channel bind`
 
-Ensure your Discord user ID is in `SENTINEL_ADMIN_USER_IDS`. In the target guild channel, run:
+Ensure your Discord user ID is in `SENTINEL_ADMIN_USER_IDS`, and ensure `DISCORD_ALLOWED_CHANNELS=` in `.env` is blank (or lists every channel ID you plan to bind). In the target guild channel, run:
 
 ```text
 /channel bind
@@ -21,7 +21,7 @@ In the **Bind Channel Domain & Persona** Modals V2 form:
    - If you want isolated Pathfinder 2e campaign state (`mnemosyne/pf2e/`), choose `Pathfinder 2e` (`pathfinder`).
    - If you want isolated music practice state (`music/`), choose `Music` (`music`).
    - If you want stateless assistant chat with no vault reads or writes, choose `General` (`general`).
-2. Enter **Persona ID / Preset** (for example `sentinel-default`, `pf-chronicler`, `pf-rules-sage`, `pf-tavern-keeper`, or `music-coach`) or a custom slug.
+2. Enter **Persona ID / Preset** (for example `sentinel-default`, `pf-chronicler`, `pf-rules-sage`, `pf-tavern-keeper`, or `music-coach`) or a custom slug. Leave blank to auto-select the domain's default preset (`sentinel-default`, `pf-chronicler`, `music-coach`, or `general-assistant`).
 3. Optionally override **Display Name**, **Warmth** (`low`, `medium`, `high`), and **Formality** (`casual`, `conversational`, `formal`), then submit.
 
 Sentinel replies with an ephemeral **Channel Bound** card confirming the channel, domain, persona, and access mode.
@@ -85,3 +85,4 @@ If you want to update dimensions from Discord without editing vault files direct
 | Ephemeral **Admin Only** card (`Set SENTINEL_ADMIN_USER_IDS to authorize this command.`) | Caller is not in `SENTINEL_ADMIN_USER_IDS` | Add your Discord user ID to `SENTINEL_ADMIN_USER_IDS` in `.env` and restart `discord-bot`. |
 | Ephemeral **Channel Request Failed** / HTTP `403 OwnerPrivilegeError` | Non-owner attempted to bind or dispatch to a `second_brain` channel | Only an owner in `SENTINEL_ADMIN_USER_IDS` may bind or use `second_brain` channels; use your own DM or a `general`/`pathfinder`/`music` channel for other users. |
 | Ephemeral **2nd-Brain Channel Required**, **Pathfinder Channel Required**, or **Music Channel Required** card (`Domain Mismatch`) | A domain command (`/vault`, `/pf`, or `/music`) was run in a channel bound to a different domain (or in `general` when a dedicated channel exists) | Run the command in the channel named in the redirect card, or rebind the current channel with `/channel bind`. |
+| Bot ignores commands in newly created `#second-brain`, `#pathfinder`, or `#music` channels | `DISCORD_ALLOWED_CHANNELS` in `.env` is still locked to an older channel ID | Clear `DISCORD_ALLOWED_CHANNELS=` (or add all new channel IDs) in `.env` and restart `discord-bot`. |

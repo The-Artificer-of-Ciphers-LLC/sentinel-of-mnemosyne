@@ -233,6 +233,10 @@ Common issues:
 
 Further guides:
 
+- [How to configure channel personalities and isolate your 2nd brain](configure-channel-personalities.md)
+- [How to run the second-brain pipeline](run-the-second-brain-pipeline.md)
+- [How to import a Foundry / Forge world export into Sentinel](import-foundry-world-export.md)
+- [How to use Music integrations and tools](use-music-integrations-and-tools.md)
 - [How to troubleshoot the Discord interface](troubleshoot-discord.md)
 - [How to troubleshoot the Foundry module](troubleshoot-foundry.md)
 - [How to configure Tailscale HTTPS for Forge-hosted games](foundry-forge-tailscale.md)

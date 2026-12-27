@@ -85,5 +85,5 @@ curl -s -H "X-Sentinel-Key: $(cat secrets/sentinel_api_key)" http://localhost:80
 ## Verify schema compliance and graph health
 
 - Run `/vault check` (or `:check`) to validate `_schema` blocks across `notes/`.
-- Run `/vault stats` (or `:stats`) for note counts, orphan counts, and link density.
+- Run `/vault stats` (or `:stats`) for note counts, orphan counts, and link density. `/vault stats` measures permanent notes inside `notes/`; captures in `inbox/` and `ops/journal/` do not increment `Notes:` until promoted.
 - Run `/vault graph` (or `:graph`) for hub sizes, backlinks, and orphan/triangle analysis.
