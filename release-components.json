@@ -3,7 +3,7 @@
   "solution": {
     "display_name": "Sentinel of Mnemosyne",
     "tag_prefix": "sentinel-v",
-    "version": "0.59.1",
+    "version": "0.59.2",
     "changelog": "CHANGELOG.md",
     "deploy_assets": [
       "docs/deploy/docker-compose.ghcr.yml",

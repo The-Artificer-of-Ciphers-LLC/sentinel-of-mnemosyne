@@ -9,6 +9,12 @@ Tag format: `discord-v<version>`.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-27
+
+### Fixed
+- Captured `_raw_dispatch = dispatch` before rebinding `dispatch = _dispatch_guarded` in `discord_commands.py` to prevent `RecursionError` across all slash commands (#161).
+- Added `_DEFAULT_PERSONA_BY_DOMAIN` fallback in `channel_admin_surface.py` when `Persona ID / Preset` is left blank in `/channel bind` (#161).
+
 ## [0.7.0] - 2026-12-27
 
 ### Added

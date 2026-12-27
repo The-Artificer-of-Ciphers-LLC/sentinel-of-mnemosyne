@@ -9,6 +9,11 @@ Tag format: `pathfinder-v<version>`.
 
 ## [Unreleased]
 
+## [1.3.5] - 2026-12-27
+
+### Fixed
+- Added GET-then-PUT fallback (`_append_row_under_heading`) in `memory_projection_store.py` when Obsidian `patch_heading` returns HTTP 400/404 on newly created `## Foundry Chat History` headings (#162).
+
 ## [1.3.4] - 2026-12-27
 
 ### Fixed
