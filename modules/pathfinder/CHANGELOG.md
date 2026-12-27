@@ -9,6 +9,12 @@ Tag format: `pathfinder-v<version>`.
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-27
+
+### Fixed
+- Added lazy-init `rules_index` self-healing (`_ensure_rules_index` in `routes/rule.py`) so `POST /rule/query` recovers automatically if startup `/embeddings` returned a transient `503`.
+- Retuned all `build_pf2e_criteria()` checks in `rule_adjudicator.py` to native `violation_is_yes` polarity.
+
 ## [1.3.3] - 2026-12-27
 
 ### Fixed
