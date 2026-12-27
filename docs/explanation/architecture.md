@@ -1,7 +1,7 @@
 # Sentinel of Mnemosyne — Architecture Explanation
 
 **Type:** Explanation (Diataxis)
-**Version audit:** Sentinel Core `v0.56.1`, Discord interface `v0.5.0`, Pathfinder module `v1.2.0`, Music module `v0.4.0`, Shared `v0.1.0`
+**Version audit:** Sentinel Core `v0.57.0`, Discord interface `v0.6.0`, Pathfinder module `v1.3.0`, Music module `v0.4.1`, Shared `v0.2.0`
 **Scope:** Core system (Path B) — interface layer, Sentinel Core container, AI provider layer, module API gateway, Obsidian vault, and module integrations.
 
 For the full API specification, env vars, ports, schemas, and file formats, see [`../reference/api-and-contracts.md`](../reference/api-and-contracts.md).
@@ -194,6 +194,10 @@ For setups where the primary server only serves chat models (or when running clo
 Sentinel Core exposes one shared binary criteria-evaluation seam (`JudgePort.evaluate` in `shared/sentinel_shared/judge_contract.py` and `POST /provider/judge` backed by `sentinel-core/app/judge_runtime.py`). No new Sentinel container is introduced: Core connects over HTTP to any OpenAI-compatible judge endpoint (`JUDGE_BASE_URL`, or auto-detected on `AI_BASE_URL`) via `OpenAIWirePort.chat_complete_raw`.
 
 Each `JudgeRequest` evaluates 1..N atomic binary criteria (each requiring explicit `polarity` and `severity`) sequentially over a byte-identical `(documents, turns)` prefix so single-slot `llama-server` deployments reuse KV cache across checks (~647ms/criterion in `<no-think>` mode), escalating at most one borderline check (`0.25 <= p_pass <= 0.75`) to `<think>` while keeping calibrated `logprobs` authoritative. When no judge server is configured or reachable, `POST /provider/judge` returns `200 OK` with `status="unavailable"` so workflows degrade cleanly.
+
+### Containerized Obsidian and the Local REST API proxy
+
+For headless Linux or NAS deployments without a desktop Obsidian instance, Sentinel uses the upstream multi-arch `lscr.io/linuxserver/obsidian` (Selkies) image under the opt-in `obsidian` profile rather than maintaining a custom Obsidian container image. Vault notes (`/vaults/Mnemosyne`) and Electron/Selkies application state (`/config`) are mounted separately so vault backups and snapshots stay clean without capturing browser caches. Because `obsidian-local-rest-api` defaults to loopback (`127.0.0.1:27123`), the optional `obsidian-proxy` profile runs a lightweight `alpine/socat` sidecar sharing Obsidian's network namespace (`0.0.0.0:27125` → `127.0.0.1:27123`) so `sentinel-core` and module containers can reach the REST API over the internal Docker network without modifying the upstream image.
 
 ---
 

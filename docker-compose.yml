@@ -9,6 +9,7 @@ include:
   - path: modules/pathfinder/compose.yml  # profiles: [pf2e] inside — activate with ./sentinel.sh --pf2e up
   - path: modules/music/compose.yml  # profiles: [music] inside — activate with docker compose --profile music up
   - path: services/obsidian/compose.yml  # profiles: [obsidian], [obsidian-proxy] inside — activate with ./sentinel.sh --obsidian up
+    project_directory: .
   - path: services/embeddings/compose.yml  # profiles: [embeddings] inside — activate with ./sentinel.sh --embeddings up
 
 # Future modules: add include entries here following the modules/pathfinder/compose.yml pattern.

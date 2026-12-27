@@ -17,6 +17,7 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 | BYOC Judge & Decision Matrix | Optional `JudgeRuntime` + `POST /provider/judge` (`JUDGE_BASE_URL`, `JudgeSpec`, KV-prefix single-slot batching, `logprobs` calibration, selective `<think>` escalation, ADR-0010) |
 | Model safety | Token budget allocation and context truncation before provider calls |
 | Persona | Reads `sentinel/persona.md` from Obsidian at startup and per message, with fallback only when the vault is unreachable |
+| Containerized Obsidian | Opt-in `--profile obsidian` (`lscr.io/linuxserver/obsidian` Selkies) + `--profile obsidian-proxy` (`alpine/socat`) sidecar, HTTP healthcheck, and external bind-mount, named-volume, or NFS/CIFS storage layouts (`services/obsidian/compose.yml`, `docs/deploy/docker-compose.obsidian-volumes.yml`) |
 | Self profile | `GET /self/profile/status` and admin-gated `POST /self/profile` for `self/` onboarding |
 | Recall | `Recall` + `SemanticRecall` sidecar index (`ops/sweeps/embedding-index.json`) with cold-start monotonic fix, typed `SessionSummary`, tunable `RetentionPolicy`, and `MUSIC_AMBIENT_RECALL_ENABLED` opt-in gate (`RCL-01`) |
 | Note filing & inbox | Best-effort chat note filing via note classifier; `GET /inbox`, `POST /inbox/classify`, `POST /inbox/discard`, `POST /note/classify` |
