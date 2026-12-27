@@ -61,7 +61,7 @@ Memtrace maps the HTTP endpoints across the repository, including Core and Pathf
 |---|---|---|---|
 | `GET` | `/health` | no | Container health and non-blocking runtime probes |
 | `POST` | `/message` | yes | Process a standard message envelope |
-| `POST` | `/embeddings` | yes | Embeddings passthrough gateway mirroring the provider path |
+| `POST` | `/embeddings` | yes | Embeddings gateway accepting optional `purpose` (`"document" \| "query" \| "raw"`, default `"raw"`) and returning `{embeddings, model, dimensions}` |
 | `POST` | `/provider/complete` | yes | Narrow chat-completion gateway used by modules |
 | `GET` | `/status` | yes | Report runtime status for Obsidian and active AI provider |
 | `GET` | `/context/{user_id}` | yes | Debug recall context for a user |
@@ -347,7 +347,7 @@ Non-secret configuration belongs in `.env`; secrets belong in `secrets/`.
 | `OBSIDIAN_VAULT_PATH` | Pathfinder | Host path mounted as `/vault` |
 | `LITELLM_MODEL` | Pathfinder | Module model with LiteLLM provider prefix |
 | `LITELLM_API_BASE` | Pathfinder | OpenAI-compatible model server URL |
-| `RULES_EMBEDDING_MODEL` | Pathfinder | Embedding model for PF2e rules retrieval |
+| `RULES_EMBEDDING_MODEL` | Pathfinder | Fallback embedding model label; Core's active `model` from `POST /embeddings` takes precedence |
 | `SESSION_AUTO_RECAP` | Pathfinder | Auto-recap setting for session end |
 | `SESSION_TZ` | Pathfinder | Timezone for session notes |
 | `SESSION_RECAP_MODEL` | Pathfinder | Optional recap model override |

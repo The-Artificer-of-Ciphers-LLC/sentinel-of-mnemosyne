@@ -183,6 +183,12 @@ docker compose up
 - Automatic model discovery, chat/embedding partitioning, and curated preferred-model tie-breaking without hardcoded vendor switches
 - Fail-closed embedding drift protection and vendor-agnostic destructive-sweep readiness checks
 
+### Cross-platform embeddings and the portable CPU sidecar
+
+Instead of maintaining separate per-accelerator adapters for Apple Silicon (MLX), NVIDIA (CUDA), and AMD (ROCm/Vulkan), Sentinel Core treats every local or hosted inference server as a single OpenAI-compatible wire (`HttpOpenAIWireAdapter`) and centralizes model-family differences behind `EmbeddingSpec` in `sentinel-core/app/model_policy.py`. Callers pass raw text plus a semantic `purpose` (`"document"`, `"query"`, or `"raw"`), and `ModelRuntime` applies the active model's required prompt prefix automatically, while returning the active `model` and `dimensions` from `POST /embeddings` so downstream modules such as Pathfinder record true model provenance.
+
+For setups where the primary server only serves chat models (or when running cloud-only), the opt-in `--embeddings` Compose profile launches a multi-arch (`linux/amd64` + `linux/arm64`) CPU-only `llama.cpp` sidecar (`sentinel-embeddings:8081`). `ModelRuntime` always prefers an embedding model on the primary GPU server when one is available, falls back to the sidecar only when the primary has no matching embedder (with a 10s negative cache when stopped), and enforces `VaultEmbeddingLock` across both wires so switching servers never silently mixes incompatible vector spaces.
+
 ---
 
 ## The Second-Brain Memory Subsystem

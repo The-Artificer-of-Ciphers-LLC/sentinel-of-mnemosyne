@@ -139,7 +139,7 @@ Defined in `modules/pathfinder/app/config.py` and `modules/pathfinder/compose.ym
 | `OBSIDIAN_API_KEY` | `""` | Obsidian REST API bearer token |
 | `OBSIDIAN_VAULT_PATH` | `./vault` (GHCR compose fallback) | Host vault path mounted read-write at `/vault` inside `pf2e-module`; set explicitly in `.env` |
 | `LITELLM_API_BASE` | `http://host.docker.internal:1234/v1` | Embeddings endpoint for rules index (`embed_texts`) |
-| `RULES_EMBEDDING_MODEL` | `text-embedding-nomic-embed-text-v1.5` | Bare embedding model id for PF2e rules corpus |
+| `RULES_EMBEDDING_MODEL` | `text-embedding-nomic-embed-text-v1.5` | Fallback embedding model label for PF2e rules corpus; Core's active `model` returned by `POST /embeddings` takes precedence |
 | `SESSION_AUTO_RECAP` | `false` | Auto-generate recap on `:pf session end` |
 | `SESSION_TZ` | `America/New_York` | IANA timezone for session note timestamps |
 | `DISCORD_BOT_INTERNAL_URL` | `http://discord-bot:8001` | Discord bot internal notification endpoint |
