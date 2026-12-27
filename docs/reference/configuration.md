@@ -58,9 +58,26 @@ Defined in `sentinel-core/app/config.py` (`Settings`).
 
 | Variable | Default | Notes |
 |---|---|---|
-| `EMBEDDING_BASE_URL` | `""` *(inherits `AI_BASE_URL`)* | Optional separate OpenAI-compatible embeddings URL |
+| `EMBEDDING_BASE_URL` | `""` *(inherits `AI_BASE_URL`)* | Optional separate OpenAI-compatible embeddings URL (disables sidecar fallback when set) |
 | `EMBEDDING_MODEL` | `""` *(auto-pick & lock)* | Optional explicit embedding model anchor |
 | `EMBEDDING_API_KEY` | `""` | Optional bearer token for embeddings backend |
+| `EMBEDDINGS_SIDECAR_URL` | `http://sentinel-embeddings:8081/v1` | Fallback OpenAI-compatible CPU sidecar URL used when primary has no embedding model; set `""` to disable |
+| `EMBEDDINGS_SIDECAR_REPO` | `nomic-ai/nomic-embed-text-v1.5-GGUF:Q8_0` | Hugging Face GGUF repo pulled by `services/embeddings/compose.yml` (`--embeddings` profile) |
+| `EMBEDDINGS_SIDECAR_MODEL` | `nomic-embed-text-v1.5` | Model alias exposed by `sentinel-embeddings` on `/v1/models` |
+
+#### Embedding model family formatting (`EmbeddingSpec`)
+
+Sentinel Core applies family-specific prefixes for `purpose="document"` and `purpose="query"` (`purpose="raw"` passes text unmodified):
+
+| Family pattern | Document prefix | Query prefix |
+|---|---|---|
+| `nomic` | `search_document: ` | `search_query: ` |
+| `bge` | *(none)* | `Represent this sentence for searching relevant passages: ` |
+| `e5` | `passage: ` | `query: ` |
+| `snowflake-arctic` | *(none)* | `Represent this sentence for searching relevant passages: ` |
+| `qwen3` | *(none)* | `Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: ` |
+| `mxbai` | *(none)* | `Represent this sentence for searching relevant passages: ` |
+| *(generic fallback)* | *(none)* | *(none)* |
 
 ### Obsidian, recall, and vault safety
 

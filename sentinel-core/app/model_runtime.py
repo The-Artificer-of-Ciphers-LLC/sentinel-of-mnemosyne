@@ -132,6 +132,8 @@ class ModelRuntime:
         policy: PolicyConfig | None = None,
         *,
         embedding_wire: "OpenAIWirePort | None" = None,
+        sidecar_wire: "OpenAIWirePort | None" = None,
+        sidecar_negative_ttl: float = 10.0,
         embedding_lock: EmbeddingLockPort | None = None,
         cloud_configured: bool = False,
         cloud_only: bool = False,
@@ -149,6 +151,13 @@ class ModelRuntime:
             if self._shared_wire
             else _WireSlot(embedding_wire, force_embedding=True)
         )
+        self._sidecar_slot: _WireSlot | None = (
+            _WireSlot(sidecar_wire, force_embedding=True)
+            if (sidecar_wire is not None and self._shared_wire)
+            else None
+        )
+        self._sidecar_negative_ttl = sidecar_negative_ttl
+        self._sidecar_failed_at: float | None = None
         self._last_known_good: dict[str, ModelProfile] = {}
 
     def _slot_for(self, role: ModelRole) -> _WireSlot:
@@ -158,6 +167,9 @@ class ModelRuntime:
         """Mark cached discovery snapshots stale so the next call refreshes."""
         self._chat_slot.invalidate()
         self._embed_slot.invalidate()
+        if self._sidecar_slot is not None:
+            self._sidecar_slot.invalidate()
+        self._sidecar_failed_at = None
 
     def cached(self, role: ModelRole = "chat") -> ModelProfile | None:
         """Synchronously return the last resolved profile for ``role``, if any."""
@@ -210,9 +222,120 @@ class ModelRuntime:
             logger.warning("Failed to read embedding lock (%s); treating as unlocked", exc)
             return None
 
+    async def _try_refresh_sidecar(
+        self, *, force: bool
+    ) -> tuple[WireCatalog, tuple[ModelProfile, ...]] | None:
+        """Probe the optional portable CPU embeddings sidecar with negative caching."""
+        if self._sidecar_slot is None:
+            return None
+        if not force and self._sidecar_failed_at is not None:
+            if (self._clock() - self._sidecar_failed_at) < self._sidecar_negative_ttl:
+                return None
+        try:
+            res = await self._refresh_slot(self._sidecar_slot, force=force)
+        except Exception as exc:
+            logger.debug("Sidecar embedding probe failed (%s: %s)", type(exc).__name__, exc)
+            self._sidecar_failed_at = self._clock()
+            return None
+        self._sidecar_failed_at = None
+        return res
+
+    async def _resolve_embedding_with_slot(
+        self, *, refresh: bool
+    ) -> tuple[ModelProfile, _WireSlot]:
+        """Resolve the embedding profile and the exact wire slot that serves it."""
+        locked_embedding = await self._read_locked_embedding()
+        lkg = self._last_known_good.get("embedding")
+
+        if not self._shared_wire:
+            try:
+                _cat, inv = await self._refresh_slot(self._embed_slot, force=refresh)
+            except Exception as exc:
+                if lkg is not None:
+                    logger.warning(
+                        "Embedding refresh failed (%s: %s) — serving last-known-good %r",
+                        type(exc).__name__,
+                        exc,
+                        lkg.model_id,
+                    )
+                    return lkg, self._embed_slot
+                raise EmbeddingModelUnavailable(
+                    f"Embedding backend unreachable: {exc}"
+                ) from exc
+            profile = assign_role(
+                inv,
+                "embedding",
+                self._policy,
+                last_known_good=lkg,
+                locked_embedding=locked_embedding,
+            )
+            self._last_known_good["embedding"] = profile
+            return profile, self._embed_slot
+
+        primary_policy_err: Exception | None = None
+        primary_conn_err: Exception | None = None
+
+        if not self._cloud_only:
+            try:
+                _chat_cat, chat_inv = await self._refresh_slot(
+                    self._chat_slot, force=refresh
+                )
+            except Exception as exc:
+                primary_conn_err = exc
+            else:
+                try:
+                    profile = assign_role(
+                        chat_inv,
+                        "embedding",
+                        self._policy,
+                        last_known_good=lkg,
+                        locked_embedding=locked_embedding,
+                    )
+                    self._last_known_good["embedding"] = profile
+                    return profile, self._chat_slot
+                except (EmbeddingModelDriftError, ModelSetupError) as exc:
+                    primary_policy_err = exc
+
+        sidecar_res = await self._try_refresh_sidecar(force=refresh)
+        if sidecar_res is not None:
+            _sc_cat, sc_inv = sidecar_res
+            assert self._sidecar_slot is not None
+            try:
+                profile = assign_role(
+                    sc_inv,
+                    "embedding",
+                    self._policy,
+                    last_known_good=lkg,
+                    locked_embedding=locked_embedding,
+                )
+                self._last_known_good["embedding"] = profile
+                return profile, self._sidecar_slot
+            except EmbeddingModelDriftError:
+                raise
+            except ModelSetupError:
+                if primary_policy_err is not None:
+                    raise primary_policy_err
+                raise
+
+        if primary_policy_err is not None:
+            raise primary_policy_err
+        if lkg is not None:
+            logger.warning(
+                "Embedding refresh failed (%s) — serving last-known-good %r",
+                primary_conn_err,
+                lkg.model_id,
+            )
+            return lkg, self._chat_slot
+        raise EmbeddingModelUnavailable(
+            f"Embedding backend unreachable: {primary_conn_err or 'sidecar unreachable'}"
+        )
+
     async def resolve(self, role: ModelRole = "chat", *, refresh: bool = False) -> ModelProfile:
         """Resolve the active ``ModelProfile`` for ``role``."""
-        if self._cloud_only and role != "embedding" and self._policy.offline_fallback_model:
+        if role == "embedding":
+            profile, _slot = await self._resolve_embedding_with_slot(refresh=refresh)
+            return profile
+        if self._cloud_only and self._policy.offline_fallback_model:
             return ModelProfile(
                 model_id=self._policy.offline_fallback_model,
                 litellm_model=self._policy.offline_fallback_model,
@@ -223,7 +346,7 @@ class ModelRuntime:
             )
 
         slot = self._slot_for(role)
-        locked_embedding = await self._read_locked_embedding() if role == "embedding" else None
+        locked_embedding = None
 
         try:
             _catalog, inventory = await self._refresh_slot(slot, force=refresh)
@@ -238,7 +361,7 @@ class ModelRuntime:
                     role,
                 )
                 return lkg
-            if role != "embedding" and self._policy.offline_fallback_model:
+            if self._policy.offline_fallback_model:
                 model_id = self._policy.offline_fallback_model
                 return ModelProfile(
                     model_id=model_id,
@@ -248,10 +371,6 @@ class ModelRuntime:
                     task_kind=role,
                     live=False,
                 )
-            if role == "embedding":
-                raise EmbeddingModelUnavailable(
-                    f"Embedding backend unreachable: {exc}"
-                ) from exc
             issue = SetupIssue(
                 code="no_local_server",
                 severity="error",
@@ -280,6 +399,39 @@ class ModelRuntime:
 
     async def is_ready(self, role: ModelRole) -> ReadinessVerdict:
         """Always-live, fail-closed readiness verdict; never raises."""
+        if role == "embedding" and self._shared_wire:
+            locked_embedding = await self._read_locked_embedding()
+            primary_verdict: ReadinessVerdict | None = None
+            primary_exc: Exception | None = None
+            if not self._cloud_only:
+                try:
+                    _cat, chat_inv = await self._refresh_slot(self._chat_slot, force=True)
+                    primary_verdict = evaluate_readiness(
+                        chat_inv, "embedding", self._policy, locked_embedding=locked_embedding
+                    )
+                    if primary_verdict.ready:
+                        return primary_verdict
+                except Exception as exc:
+                    primary_exc = exc
+
+            if self._sidecar_slot is not None:
+                sidecar_res = await self._try_refresh_sidecar(force=True)
+                if sidecar_res is not None:
+                    _sc_cat, sc_inv = sidecar_res
+                    sc_verdict = evaluate_readiness(
+                        sc_inv, "embedding", self._policy, locked_embedding=locked_embedding
+                    )
+                    if sc_verdict.ready or primary_exc is not None or self._cloud_only:
+                        return sc_verdict
+
+            if primary_verdict is not None:
+                return primary_verdict
+            return ReadinessVerdict(
+                ready=False,
+                role="embedding",
+                reason=f"unreachable:{type(primary_exc).__name__}" if primary_exc else "unreachable:sidecar",
+            )
+
         slot = self._slot_for(role)
         try:
             _catalog, inventory = await self._refresh_slot(slot, force=True)
@@ -330,8 +482,24 @@ class ModelRuntime:
             except Exception as exc:
                 logger.debug("setup_report chat discovery failed: %s", exc)
 
+        locked_embedding = await self._read_locked_embedding()
+
         if self._shared_wire:
             embed_catalog, embed_inventory = chat_catalog, chat_inventory
+            if self._sidecar_slot is not None:
+                primary_embed_ready = (
+                    not self._cloud_only
+                    and evaluate_readiness(
+                        chat_inventory,
+                        "embedding",
+                        self._policy,
+                        locked_embedding=locked_embedding,
+                    ).ready
+                )
+                if not primary_embed_ready:
+                    sidecar_res = await self._try_refresh_sidecar(force=refresh)
+                    if sidecar_res is not None:
+                        embed_catalog, embed_inventory = sidecar_res
         else:
             try:
                 embed_catalog, embed_inventory = await self._refresh_slot(
@@ -340,7 +508,6 @@ class ModelRuntime:
             except Exception as exc:
                 logger.debug("setup_report embedding discovery failed: %s", exc)
 
-        locked_embedding = await self._read_locked_embedding()
         sweep_verdict = (
             await self.is_ready("structured")
             if refresh and not self._cloud_only
@@ -389,24 +556,24 @@ class ModelRuntime:
         purpose: EmbeddingPurpose = "raw",
     ) -> EmbeddingResult:
         """Resolve the embedding model, apply family formatting, and return vectors + provenance."""
-        profile = await self.resolve("embedding")
+        profile, slot = await self._resolve_embedding_with_slot(refresh=False)
         spec = profile.embedding_spec or resolve_embedding_spec(
             profile.model_id, profile.family
         )
         formatted = format_embedding_inputs(texts, spec, purpose=purpose)
         try:
-            vectors = await self._embed_slot.wire.create_embeddings(
+            vectors = await slot.wire.create_embeddings(
                 model_id=profile.model_id,
                 texts=formatted,
             )
         except ModelNotServedError:
-            profile = await self.resolve("embedding", refresh=True)
+            profile, slot = await self._resolve_embedding_with_slot(refresh=True)
             spec = profile.embedding_spec or resolve_embedding_spec(
                 profile.model_id, profile.family
             )
             formatted = format_embedding_inputs(texts, spec, purpose=purpose)
             try:
-                vectors = await self._embed_slot.wire.create_embeddings(
+                vectors = await slot.wire.create_embeddings(
                     model_id=profile.model_id,
                     texts=formatted,
                 )

@@ -166,10 +166,23 @@ async def build_model_runtime(
         )
 
     lock = VaultEmbeddingLock(vault) if vault is not None else None
+    sidecar_wire = None
+    sidecar_url = (getattr(settings, "embeddings_sidecar_url", "") or "").strip()
+    if (
+        embedding_wire is wire
+        and sidecar_url
+        and getattr(settings, "model_auto_discover", True)
+    ):
+        sidecar_wire = HttpOpenAIWireAdapter(
+            http_client,
+            base_url=sidecar_url,
+            api_key="",
+        )
     return ModelRuntime(
         wire,
         policy,
         embedding_wire=embedding_wire,
+        sidecar_wire=sidecar_wire,
         embedding_lock=lock,
         cloud_configured=resolved["cloud_fallback_active"],
         cloud_only=resolved["cloud_only"],

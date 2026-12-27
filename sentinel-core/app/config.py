@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     ai_fallback_model: str | None = None
     cloud_fallback: bool = True
     model_strict_disambiguation: bool = False
+    embeddings_sidecar_url: str = "http://sentinel-embeddings:8081/v1"
 
     # Legacy vendor settings (kept for .env backward compatibility; resolved in
     # resolve_runtime_endpoints() with deprecation warnings when explicitly set).

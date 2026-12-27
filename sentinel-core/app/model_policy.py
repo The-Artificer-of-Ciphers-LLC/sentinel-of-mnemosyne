@@ -707,7 +707,9 @@ def _assign_embedding(
             recommended_models=CURATED_EMBEDDING_PATTERNS,
             next_step=(
                 "Load or pull an embedding model (for example "
-                f"{', '.join(CURATED_EMBEDDING_PATTERNS[:2])}) to enable semantic recall."
+                f"{', '.join(CURATED_EMBEDDING_PATTERNS[:2])}) on your AI server, "
+                "or start the portable CPU embeddings sidecar with "
+                "`./sentinel.sh --embeddings up -d` to enable semantic recall."
             ),
         )
         raise ModelSetupError(issue.summary, issue=issue)
