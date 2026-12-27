@@ -64,3 +64,17 @@ async def test_pipeline_status_returns_report_shape():
     data = resp.json()
     for key in ("status", "mode"):
         assert key in data, f"expected {key!r} in pipeline status response: {data}"
+
+
+async def test_pipeline_start_invalid_mode_returns_422(monkeypatch):
+    """Invalid pipeline mode returns HTTP 422 before scheduling."""
+    from fastapi.testclient import TestClient
+
+    from tests.fakes.vault import FakeVault
+
+    monkeypatch.setenv("SENTINEL_ADMIN_USER_IDS", "123")
+    vault = FakeVault()
+    client = TestClient(_make_app(vault))
+
+    resp = client.post("/vault/pipeline/start", json={"user_id": "123", "mode": "bogus"})
+    assert resp.status_code == 422

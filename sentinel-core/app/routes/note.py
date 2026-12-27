@@ -108,14 +108,6 @@ async def inbox_discard(req: InboxDiscardRequest, request: Request):
 # --- 260427-vl1 Task 7: vault sweeper routes ---
 
 
-from app.services.model_selector import (
-    probe_classifier_model_ready,
-    probe_embedding_model_loaded,
-)
-from app.services.note_sweep_runner import start_sweep
-from app.services.vault_sweeper import get_status, reset_status_for_tests  # noqa: F401
-
-
 class SweepStartRequest(BaseModel):
     user_id: str
     force_reclassify: bool = False
@@ -137,79 +129,13 @@ async def vault_sweep_start(req: SweepStartRequest, request: Request):
     if not _is_admin_route(req.user_id):
         raise HTTPException(status_code=403, detail="admin only")
 
-    ctx = get_route_context(request)
-    vault = ctx.vault
-    classifier = ctx.classify
-    embedder = ctx.embedder
-
-    # Build the fail-closed runtime safety probe for the live (non-dry-run) path.
-    # The probe is a closure that returns True ONLY when BOTH:
-    #   (i)  probe_embedding_model_loaded reports the embedding model is loaded, AND
-    #   (ii) probe_classifier_model_ready reports that the model the structured
-    #        path would use genuinely CARRIES the tool_use capability that
-    #        classify_note needs (ADR-0007: read off the backend, not scored).
-    # Resolvable is not ready: a model can be selectable — the sole candidate, or an
-    # explicit operator pin — while being incapable, and a degraded classifier must
-    # never drive vault mutations (round-2 item B, T-40-24). A resolution that RAISES
-    # is absorbed by the probe and answered not-ready, never surfaced here as a 500.
-    # This closure is passed into start_sweep and forwarded to run_sweep where
-    # it is re-evaluated IMMEDIATELY BEFORE EACH destructive move — not once per run.
-    #
-    # The admin endpoint CANNOT bypass the guard:
-    # - run_sweep evaluates the injected probe at runtime before each move.
-    # - The probe fails closed on a degraded classifier.
-    # - An absent probe is itself treated as unsafe (run_sweep fails closed without one).
-    if not req.dry_run:
-        async def _safe_to_mutate_probe() -> bool:
-            if ctx.http_client is None or ctx.settings is None:
-                return False
-            embedding_ready = await probe_embedding_model_loaded(
-                ctx.http_client,
-                ctx.settings.embedding_base_url,
-                ctx.settings.embedding_model,
-                api_key=getattr(ctx.settings, "embedding_api_key", ""),
-            )
-            if not embedding_ready:
-                return False
-            provider = getattr(ctx.settings, "ai_provider", "lmstudio")
-            if provider == "mlx-serve":
-                base_url = ctx.settings.mlx_serve_base_url
-                probe_model = getattr(ctx.settings, "mlx_serve_model", ctx.settings.model_name)
-                probe_api_key = getattr(ctx.settings, "mlx_serve_api_key", "")
-            elif provider == "llamacpp":
-                base_url = ctx.settings.llamacpp_base_url
-                probe_model = getattr(ctx.settings, "llamacpp_model", ctx.settings.model_name)
-                probe_api_key = getattr(ctx.settings, "llamacpp_api_key", "")
-            else:
-                base_url = ctx.settings.lmstudio_base_url
-                probe_model = ctx.settings.model_name
-                probe_api_key = getattr(ctx.settings, "lmstudio_api_key", "")
-            classifier_ready = await probe_classifier_model_ready(
-                ctx.http_client,
-                base_url,
-                model_name=probe_model,
-                model_preferred=ctx.settings.model_preferred,
-                provider=provider,
-                api_key=probe_api_key,
-            )
-            return classifier_ready
-
-        safe_to_mutate = _safe_to_mutate_probe
-    else:
-        # Dry-run: no probe needed (preview performs no vault mutations regardless)
-        safe_to_mutate = None
-
-    return await start_sweep(
-        vault=vault,
-        classifier=classifier,
-        embedder=embedder,
+    return await get_route_context(request).vault_jobs.start_sweep(
         force_reclassify=req.force_reclassify,
         dry_run=req.dry_run,
         source_folder=req.source_folder,
-        safe_to_mutate=safe_to_mutate,
     )
 
 
 @router.get("/vault/sweep/status")
-async def vault_sweep_status():
-    return get_status()
+async def vault_sweep_status(request: Request):
+    return get_route_context(request).vault_jobs.sweep_status()

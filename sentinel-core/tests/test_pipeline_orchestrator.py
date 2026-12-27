@@ -26,26 +26,6 @@ reads, mirroring ``run_sweep()``'s lock-before-walk ordering exactly.
 from __future__ import annotations
 
 
-class _ImmediateTaskRunner:
-    """Synchronous task runner -- records coroutines, caller awaits run_all().
-
-    Mirrors tests/test_note_sweep_runner.py's fixture exactly (PATTERNS.md
-    Testing pattern) so Wave 3's ``start_pipeline`` background-task wrapper
-    can reuse this same shape once it lands.
-    """
-
-    def __init__(self):
-        self._scheduled: list = []
-
-    def schedule(self, coro):
-        self._scheduled.append(coro)
-
-    async def run_all(self):
-        for coro in self._scheduled:
-            await coro
-        self._scheduled.clear()
-
-
 def _make_vault(*, retry_count: int = 0):
     """FakeVault pre-populated with one pending inbox entry (Reduce input).
 

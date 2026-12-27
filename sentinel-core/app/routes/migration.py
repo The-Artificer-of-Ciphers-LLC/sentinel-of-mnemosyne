@@ -23,8 +23,6 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from app.routes.note import _is_admin_route
-from app.services import migration_status_store
-from app.services.migration_orchestrator import start_migration
 from app.state import get_route_context
 
 logger = logging.getLogger(__name__)
@@ -41,16 +39,9 @@ async def vault_migrate_start(req: MigrateStartRequest, request: Request):
     if not _is_admin_route(req.user_id):
         raise HTTPException(status_code=403, detail="admin only")
 
-    ctx = get_route_context(request)
-
-    return await start_migration(
-        vault=ctx.vault,
-        dry_run=req.dry_run,
-        embedder=ctx.embedder,
-        settings=ctx.settings,
-    )
+    return await get_route_context(request).vault_jobs.start_migration(dry_run=req.dry_run)
 
 
 @router.get("/vault/migrate/status")
-async def vault_migrate_status():
-    return migration_status_store.get_status()
+async def vault_migrate_status(request: Request):
+    return get_route_context(request).vault_jobs.migration_status()
