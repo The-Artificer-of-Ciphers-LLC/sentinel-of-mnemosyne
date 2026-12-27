@@ -18,8 +18,8 @@ A self-hosted, containerized AI assistant platform built for personal use. The S
     | LiteLLM       | httpx proxy       | REST API
     v               v                   v
 [ AI Providers ]  [ Module Containers ] [ Obsidian Local REST API ]
-  LM Studio         (v1.1.3: Pathfinder,  Mnemosyne vault
-  mlx-serve          v0.2.0: Music; Finance next)
+  LM Studio         (v1.2.0: Pathfinder,  Mnemosyne vault
+  mlx-serve          v0.4.0: Music; Finance next)
   llama.cpp
   Claude API
   Ollama
@@ -44,13 +44,12 @@ The design goal is maximum flexibility with a stable, narrow core API. You add a
 
 | Module | Purpose | Status |
 |---|---|---|
-| Core | Routing, context, Obsidian writes | Shipped (`Sentinel Core v0.56.0`) |
-| Pathfinder 2e DM | NPC management, dialogue, session notes, harvest, rules RAG, ingest, Foundry search/attribution, per-player memory | Shipped (`Pathfinder module v1.1.3`) |
-| Music Lesson Tracker | Practice logs, lesson logs, chord/song ideas, history/streak, routines, ListenBrainz/Discogs discovery | Shipped (`Music module v0.3.0`) |
+| Core | Routing, context, `VaultJobs`, Obsidian writes | Shipped (`Sentinel Core v0.56.1`) |
+| Pathfinder 2e DM | NPC management, dialogue, session notes, harvest, rules RAG, ingest, Foundry search/attribution, per-player memory | Shipped (`Pathfinder module v1.2.0`) |
+| Music Lesson Tracker | Practice logs, lesson logs, chord/song ideas, history/streak, routines, ListenBrainz/Discogs discovery | Shipped (`Music module v0.4.0`) |
 | Coder Interface | AI-assisted module development | Planned `v0.7.0` |
 | Personal Finance | OFX import, spending analysis, budgets | Planned `v0.8.0` |
 | Stock Trader | Research + rule-constrained paper/live trading | Planned `v0.9.0` |
-| Media Discovery | ListenBrainz + Discogs wantlist integration | Future |
 
 ---
 

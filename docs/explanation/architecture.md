@@ -1,7 +1,7 @@
 # Sentinel of Mnemosyne — Architecture Explanation
 
 **Type:** Explanation (Diataxis)
-**Version audit:** Sentinel Core `v0.54.3`, Discord interface `v0.2.1`, Pathfinder module `v1.1.2`, Music module `v0.1.0`
+**Version audit:** Sentinel Core `v0.56.1`, Discord interface `v0.5.0`, Pathfinder module `v1.2.0`, Music module `v0.4.0`, Shared `v0.1.0`
 **Scope:** Core system (Path B) — interface layer, Sentinel Core container, AI provider layer, module API gateway, Obsidian vault, and module integrations.
 
 For the full API specification, env vars, ports, schemas, and file formats, see [`../reference/api-and-contracts.md`](../reference/api-and-contracts.md).
@@ -192,6 +192,16 @@ docker compose up
 ## The Second-Brain Memory Subsystem
 
 For a full explanation of Recall tiers, PARA taxonomy, born-compliant notes, the 6 Rs pipeline, and the flat-7 → PARA cutover, see [About second-brain memory](second-brain-memory.md).
+
+### Unified Background-Job Lifecycle (`VaultJobs`)
+
+Long-running vault operations—vault sweeps, 6 Rs pipeline runs, and vault migrations—execute asynchronously via `VaultJobs` (`sentinel-core/app/services/vault_jobs.py`), attached to `AppGraph.vault_jobs` and `RouteContext.vault_jobs`. Consolidating four separate status stores into a single `VaultJobs` coordinator gives all `/vault/{sweep,pipeline,migrate}/{start,status}` endpoints a consistent lifecycle, retains strong task references in `TaskRunner` (with `ManualTaskRunner` for deterministic tests) so background tasks are never garbage-collected mid-flight, and preserves the Track B lock handoff during vault migrations.
+
+---
+
+## The Discord Interaction Subsystem
+
+The Discord interface (`interfaces/discord`) uses an Ergonomic Hybrid Interaction Model combining global slash commands, message context menus, Components V2, Modals V2, and signed stateless `ActionToken` buttons with optional `MESSAGE_CONTENT` compatibility for legacy `:` thread shortcuts. For the full design rationale, see [About the Discord interaction model](discord-interaction-model.md) and [ADR-0008](../adr/0008-discord-interaction-model.md).
 
 ---
 

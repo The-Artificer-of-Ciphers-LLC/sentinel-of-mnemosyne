@@ -28,37 +28,37 @@ Open your Obsidian vault and verify that `sentinel/persona.md` exists and contai
 
 ## Step 3 — Start a conversation in Discord
 
-In an allowed Discord channel (listed in `DISCORD_ALLOWED_CHANNELS` in `.env`), run:
+In an allowed Discord channel (listed in `DISCORD_ALLOWED_CHANNELS` in `.env`, or in a DM with the bot), run:
 
 ```text
-/sen Hello Sentinel, I am testing my setup and working on a new campaign this week.
+/sen prompt:Hello Sentinel, I am testing my setup and working on a new campaign this week.
 ```
 
-The bot creates a public thread named from the first 50 characters of your message and posts its reply inside that thread.
+The bot posts its reply with an inline **Reply** button.
 
 ---
 
-## Step 4 — Reply inside the thread
+## Step 4 — Send a follow-up reply
 
-Post a follow-up message directly inside the newly created thread (no `/sen` command needed):
+Click the **Reply** button on Sentinel's response (or send a DM / `@Sentinel` mention) and enter:
 
 ```text
 What did I just say I am working on this week?
 ```
 
-The bot replies inside the same thread, referencing your new campaign from the active session context.
+The bot replies with your active session context, referencing your new campaign.
 
 ---
 
 ## Step 5 — Complete your `self/` profile
 
-Inside the same thread, run:
+Run:
 
 ```text
-:onboard
+/vault onboard
 ```
 
-Answer the prompts the bot asks. When you finish, Sentinel writes your answers to your `self/` files in Obsidian (`self/identity.md`, `self/methodology.md`, `self/goals.md`, `self/relationships.md`) so future conversations start with your context loaded.
+Complete the 2-step onboarding modal. When you finish, Sentinel writes your answers to your `self/` files in Obsidian (`self/identity.md`, `self/methodology.md`, `self/goals.md`, `self/relationships.md`) so future conversations start with your context loaded.
 
 ---
 
@@ -76,6 +76,6 @@ You will see a markdown file named `{your_discord_id}-{HH-MM-SS}.md` containing 
 
 ## Next steps
 
-- [Discord Command Reference](../reference/discord-commands.md) — explore all `:capture`, `:note`, and `:plugin:*` commands
+- [Discord Command Reference](../reference/discord-commands.md) — explore `/sen`, `/vault`, `/music`, `/pf`, and message context menus
 - [How to run the second-brain pipeline](../how-to/run-the-second-brain-pipeline.md) — turn raw inbox captures into linked `notes/`
 - [About second-brain memory](../explanation/second-brain-memory.md) — understand how Sentinel's recall tiers work

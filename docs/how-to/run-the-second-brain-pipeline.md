@@ -8,63 +8,53 @@ Use this guide to capture raw notes, triage `inbox/`, run the 6 Rs pipeline, and
 
 ## Capture raw thoughts to `inbox/`
 
-Inside any `/sen` thread:
-
-- **Zero-friction drop:** run `:seed <text>` to write raw content straight to `inbox/`.
-- **AI-extracted capture:** run `:capture <text>` to extract insights and route them to `inbox/`.
-- **Direct classification:** run `:note <topic> <content>` with one of `learning`, `accomplishment`, `journal`, `reference`, `observation`, `noise`, or `unsure`.
+- **Slash command:** run `/vault note content:<text>` (optionally set `topic` to `learning`, `accomplishment`, `journal`, `reference`, `observation`, `noise`, or `unsure`).
+- **Context menu:** right-click any Discord message and select **Apps → Capture to Vault**.
+- **Legacy thread shorthand** *(when `MESSAGE_CONTENT` is enabled)*: `:seed <text>`, `:capture <text>`, or `:note <topic> <content>`.
 
 ---
 
 ## Triage pending `inbox/` items manually
 
-1. List pending entries:
+Run `/vault inbox` to view pending entries and classify or discard them interactively.
 
-   ```text
-   :inbox
-   ```
+If using legacy thread shorthand (`MESSAGE_CONTENT` enabled):
 
-2. File an entry under a topic:
-
-   ```text
-   :inbox classify 1 learning
-   ```
-
-3. Or discard noise:
-
-   ```text
-   :inbox discard 2
-   ```
+1. List pending entries with `:inbox`.
+2. File an entry with `:inbox classify 1 learning`.
+3. Discard noise with `:inbox discard 2`.
 
 ---
 
 ## Run the 6 Rs pipeline
 
-The pipeline runs asynchronously in Sentinel Core.
+The pipeline runs asynchronously in Sentinel Core via `VaultJobs`.
 
 - **Process `inbox/` only (Reduce + Reflect):**
 
   ```text
-  :ralph
+  /vault ops pipeline mode:ralph
   ```
 
 - **Run the full 6 Rs cycle (Record → Reduce → Reflect → Reweave → Verify → Rethink):**
 
   ```text
-  :pipeline
+  /vault ops pipeline mode:full
   ```
 
 - **Run a backward pass on older notes only:**
 
   ```text
-  :reweave
+  /vault ops pipeline mode:reweave
   ```
 
 - **Triage accumulated observations and tensions:**
 
   ```text
-  :rethink
+  /vault ops pipeline mode:rethink
   ```
+
+*(Legacy thread equivalents when `MESSAGE_CONTENT` is enabled: `:ralph`, `:pipeline`, `:reweave`, `:rethink`.)*
 
 To poll progress over HTTP:
 
@@ -79,25 +69,21 @@ curl -s -H "X-Sentinel-Key: $(cat secrets/sentinel_api_key)" http://localhost:80
 1. Preview without modifying files:
 
    ```text
-   :vault-sweep dry-run
+   /vault ops sweep dry_run:True
    ```
 
 2. Run a live sweep:
 
    ```text
-   :vault-sweep
+   /vault ops sweep dry_run:False
    ```
 
-3. Check sweep progress:
-
-   ```text
-   :vault-sweep status
-   ```
+3. Check sweep progress via HTTP (`GET /vault/sweep/status`) or legacy `:vault-sweep status`.
 
 ---
 
 ## Verify schema compliance and graph health
 
-- Run `:check` to validate `_schema` blocks across `notes/`.
-- Run `:stats` for note counts, orphan counts, and link density.
-- Run `:graph` for hub sizes, backlinks, and orphan/triangle analysis.
+- Run `/vault check` (or `:check`) to validate `_schema` blocks across `notes/`.
+- Run `/vault stats` (or `:stats`) for note counts, orphan counts, and link density.
+- Run `/vault graph` (or `:graph`) for hub sizes, backlinks, and orphan/triangle analysis.

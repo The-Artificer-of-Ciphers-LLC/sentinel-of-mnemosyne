@@ -1,44 +1,67 @@
 # How to troubleshoot the Discord interface
 
-Problem/solution pairs for common issues with the Sentinel Discord interface. For the full command reference, see [Discord Command Reference](../reference/discord-commands.md).
+Problem/solution pairs for common issues with the Sentinel Discord interface. For setup and migration steps, see [How to set up and migrate the Discord bot](setup-and-migrate-discord.md). For the full command reference, see [Discord Command Reference](../reference/discord-commands.md).
 
 ---
 
-### `:pf player start` says "Usage:..."
+### Bot disconnects with Gateway close code `4014` (`PrivilegedIntentsRequired`)
 
-You called it with no arguments. Provide all three pipe-separated fields:
+The bot requested `MESSAGE_CONTENT`, but **Message Content Intent** is disabled in the Discord Developer Portal:
 
-```
-:pf player start <character_name> | <preferred_name> | <style_preset>
-```
-
----
-
-### `:pf player start` says "Invalid style preset"
-
-The preset is case-sensitive and must be one of: `Tactician`, `Lorekeeper`, `Cheerleader`, `Rules-Lawyer Lite`. Note the hyphen in "Rules-Lawyer Lite".
+- With `DISCORD_MESSAGE_CONTENT=auto` (default), the bot logs a warning and automatically reconnects with `message_content=False`. All slash commands, context menus, Bot DMs, `@Sentinel` mentions, and inline `Reply` buttons continue to work.
+- If `DISCORD_MESSAGE_CONTENT=enabled`, either enable **Message Content Intent** in the Developer Portal or switch `.env` to `DISCORD_MESSAGE_CONTENT=auto` or `disabled` and restart `discord-bot`.
 
 ---
 
-### `:pf player note` (or any verb) says "onboard first"
+### Slash commands or context menus do not appear in Discord
 
-The onboarding gate is closed. Run `:pf player start ...` to write your profile. The orchestrator checks `players/{slug}/profile.md` for `onboarded: true` before any non-`start`/non-`style-list` verb.
+Global application commands can take up to 1 hour to propagate across Discord clients:
 
----
-
-### `:pf rule what is sneak attack?` does not return a ruling
-
-`:pf rule <question>` and `:pf rule query <question>` use the same query path.
-If the command still fails, check whether sentinel-core is reachable and whether
-the PF2e rules module is returning an error.
+1. For immediate testing, set `DISCORD_DEV_GUILD_ID=<your_server_id>` in `.env` and restart `discord-bot` to sync commands directly to that server.
+2. In the Discord Developer Portal under **Installation**, verify that both **Guild Install** and **User Install** include the `applications.commands` scope.
+3. In servers where external apps are restricted, grant members the **Use External Apps** (`USE_EXTERNAL_APPS`) permission if invoking user-installed commands.
 
 ---
 
-### `:pf <noun> <verb>` returns "Cannot reach the Sentinel"
+### Clicking a `Reply` or `Reply in Scene` button says the action expired or belongs to another user
 
-sentinel-core isn't running. Check `docker ps` for `sentinel-of-mnemosyne-sentinel-core-1`. If absent, bring the stack up:
+Interactive buttons carry a signed `ActionToken`:
 
-```
+- **Expired token:** The button's TTL elapsed. Run the command again or use `/sen`, `/pf`, or a context menu to start a fresh interaction.
+- **Not your action:** `ActionToken` binds `actor_id` to the user who triggered the original message. Only that user can click its inline action buttons.
+- **Invalid signature after restart:** Set an explicit `DISCORD_ACTION_SECRET` in `.env` if `SENTINEL_API_KEY` rotated or differs across restarts.
+
+---
+
+### Bot reply is truncated or attaches `sentinel-response.md`
+
+Discord Components V2 (`ui.LayoutView`) caps messages at 40 components and 4,000 total characters. When a response exceeds `SAFE_TEXT_BUDGET` (`3600` characters), the bot places a summary in the message container and attaches the full output as `sentinel-response.md`. Download or open the attachment to read the complete response.
+
+---
+
+### Foundry roll notifications or onboarding nudges fail to deliver
+
+Check `DISCORD_NOTIFY_CHANNEL_ID` in `.env` and ensure the bot has `View Channel` and `Send Messages` permissions in that channel. The bot falls back to `get_partial_messageable(id)` when the channel is not in the local cache (`CHANNEL_OBFUSCATED`), so missing cache entries do not block delivery as long as permissions are present.
+
+---
+
+### `/pf player onboard` (or `:pf player start`) says "Usage:..." or "Invalid style preset"
+
+Provide all three fields (`character_name`, `preferred_name`, `style_preset`). The preset is case-sensitive and must be one of: `Tactician`, `Lorekeeper`, `Cheerleader`, `Rules-Lawyer Lite`. Note the hyphen in `Rules-Lawyer Lite`.
+
+---
+
+### `/pf player note` (or any verb) says "onboard first"
+
+The onboarding gate is closed. Run `/pf player onboard` (or legacy `:pf player start ...`) to write your profile. The orchestrator checks `players/{slug}/profile.md` for `onboarded: true` before any non-`onboard`/non-`style` verb.
+
+---
+
+### `/pf rule ask` returns no ruling or "Cannot reach the Sentinel"
+
+Check `docker ps` for `sentinel-of-mnemosyne-sentinel-core-1` and `pathfinder`. If absent, bring the stack up:
+
+```bash
 ./sentinel.sh --discord --pf2e up -d
 ```
 
@@ -46,7 +69,7 @@ sentinel-core isn't running. Check `docker ps` for `sentinel-of-mnemosyne-sentin
 
 ### Admin-only command says "Admin only..."
 
-Verbs like `:pf foundry import-messages`, `:pf ingest`, `:pf cartosia`, and `:vault-sweep` require your Discord user id to be in the `SENTINEL_ADMIN_USER_IDS` env var (comma-separated). Add it to `.env` and restart the discord container.
+Commands under `/vault ops` (`sweep`, `pipeline`, `migrate`) and `/pf admin` (`ingest`, `foundry-import`)—as well as legacy `:vault-sweep`, `:migrate`, `:pf ingest`, and `:pf foundry import-messages`—require your Discord user ID to be in `SENTINEL_ADMIN_USER_IDS` in `.env` (comma-separated, or `*`). Add it and restart `discord-bot`.
 
 ---
 

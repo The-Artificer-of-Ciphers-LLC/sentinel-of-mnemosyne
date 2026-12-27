@@ -1,18 +1,80 @@
 # Discord Command Reference
 
-Command reference for the Sentinel Discord interface. For installation, see [install](../how-to/install.md). For background on the architecture, see [architecture](../explanation/architecture.md).
+**Type:** Reference (Diataxis)
+
+Command reference for the Sentinel Discord interface. For setup and migration, see [How to set up and migrate the Discord bot](../how-to/setup-and-migrate-discord.md). For design rationale, see [About the Discord interaction model](../explanation/discord-interaction-model.md).
 
 ---
 
-## Discord Command Conventions
+## Primary Surface: Global Slash Commands & Context Menus
 
-The Discord interface uses one slash command and a colon-prefix dispatch inside its threads:
+All application commands are registered with `allowed_installs(guilds=True, users=True)` and `allowed_contexts(guilds=True, dms=True, private_channels=True)` and work without the privileged `MESSAGE_CONTENT` Gateway intent.
 
-- `/sen <message>` — primary entry point. Creates a public thread per invocation; replies inside the thread continue the conversation.
-- `:<subcommand>` (inside a `/sen` thread) — second-brain capture/recall verbs documented in [/sen Subcommands](#sen-subcommands).
-- `:pf <noun> <verb> ...` (inside a `/sen` thread) — Pathfinder 2e module commands. Eight nouns are registered: `npc`, `harvest`, `rule`, `session`, `ingest`, `cartosia`, `foundry`, `player`. Documented in [Pathfinder 2e Commands](#pathfinder-2e-commands).
-- `:music <subcommand> ...` (inside a `/sen` thread) — Music module commands (`help`, `status`, `practice`, `lesson`, `idea`). Documented in [Music Module Commands](#music-module-commands).
-- Plain text (no `:` prefix) — routed straight to the AI for free-form conversation.
+### 1. Global Slash Roots (4)
+
+| Root | Subcommands / Options | Purpose |
+|---|---|---|
+| `/sen` | `prompt` *(required)*, `private` *(bool, optional)* | Send a prompt to Sentinel Core (ephemeral when `private: True`) |
+| `/vault` | `note [content] [topic]` | Capture or classify a note into `inbox/` or `notes/` |
+| | `inbox` | List and triage pending `inbox/` items |
+| | `onboard` | Open the 2-step Modals V2 `self/` profile onboarding flow |
+| | `stats` | Vault note counts, orphan counts, and link density |
+| | `graph` | Vault hub sizes, backlinks, and orphan/triangle analysis |
+| | `check` | Validate `_schema` compliance across `notes/` |
+| | `ask <action> [target]` | Query second-brain state (`next`, `health`, `goals`, `reminders`, `tasks`, `learn`, `remember`, `connect`, `review`, `revisit`) |
+| | `ops sweep [dry_run=True] [force=False]` | *(Admin)* Start a dry-run or live vault sweep via `VaultJobs` |
+| | `ops pipeline <mode>` | *(Admin)* Run `ralph`, `full`, `reweave`, or `rethink` via `VaultJobs` |
+| | `ops migrate [dry_run=True]` | *(Admin)* Run flat-7 → PARA cutover via `VaultJobs` |
+| `/music` | `practice [instrument] [minutes] [pieces] [energy] [notes]` | Log a practice session |
+| | `lesson [topics] [instructor] [instrument] [notes]` | Log a music lesson |
+| | `idea [title] [key] [bpm] [instrument] [notes]` | Capture a musical idea |
+| | `history [piece] [days]` | View piece or recent practice history |
+| | `stats`, `status` | View practice totals, streaks, and Music module health |
+| | `routine build <instrument> [minutes] [level] [focus]` | Generate a structured practice routine |
+| | `routine list` | List saved practice routines |
+| | `routine feedback <slug> <notes> [rating]` | Submit feedback on a routine |
+| `/pf` | `harvest <monsters>` | Generate PF2e monster harvesting DCs and craftables |
+| | `npc show \| stat \| say \| create \| update \| relate \| export \| import` | Manage NPCs, generate dialogue, export Foundry JSON, or import via Modal V2 `FileUpload` |
+| | `session start \| log \| undo \| show \| end` | Track PF2e session logs and recaps |
+| | `rule ask \| show \| history \| list` | Query PF2e Remaster rules and inspect cached rulings |
+| | `player onboard \| note \| ask \| npc \| recall \| todo \| style` | Per-player onboarding and isolated memory (`players/{slug}/`) |
+| | `admin ingest \| foundry-import` | *(Admin)* Archive ingest and Foundry chat-log import |
+
+### 2. Message Context Menus (3)
+
+Right-click (or long-press) any Discord message → **Apps**:
+
+| Context Menu | Action |
+|---|---|
+| `Capture to Vault` | Sends the target message text to Sentinel's note intake |
+| `Ask Sentinel` | Sends the target message to `/sen` for analysis or response |
+| `Log to PF2e Session` | Appends the target message to the active Pathfinder 2e session log |
+
+### 3. Direct Messages, `@Sentinel` Mentions & Interactive Buttons
+
+- **Bot DMs and `@Sentinel` mentions:** Route straight to Sentinel Core chat without requiring `MESSAGE_CONTENT`.
+- **Inline buttons (`Reply`, `Reply in Scene`):** Open Modals V2 for follow-up input and carry a signed stateless `ActionToken`.
+
+### 4. Components V2, Modals V2 & `ActionToken` Limits
+
+| Constraint | Value | Notes |
+|---|---|---|
+| Components V2 ceiling | `40` components, `4,000` chars | Rendered via `ui.LayoutView` (`IS_COMPONENTS_V2`) |
+| Text overflow threshold | `SAFE_TEXT_BUDGET = 3600` chars | Larger replies place a summary in-message and attach `sentinel-response.md` |
+| Modals V2 fields | `1`–`5` `Label` fields | Used for onboarding, inline replies, and NPC import |
+| Modal `FileUpload` cap | `20 MiB` | Used by `/pf npc import` |
+| `ActionToken` `custom_id` | `<= 100` UTF-8 bytes | Format `v1\|<action_id>\|<params>\|a=<actor_id>\|e=<exp>\|<sig12>`, HMAC-SHA256 signed (PBKDF2 from `DISCORD_ACTION_SECRET` or `SENTINEL_API_KEY`) |
+
+---
+
+## Legacy Surface: Colon-Prefix & Thread Dispatch (Phase 1 Compatibility)
+
+When `MESSAGE_CONTENT` is enabled (`DISCORD_MESSAGE_CONTENT=auto` with Portal intent enabled, or `enabled`), the bot also dispatches `:`-prefixed commands inside `/sen` threads:
+
+- `:<subcommand>` — second-brain capture/recall verbs documented in [/sen Subcommands](#sen-subcommands).
+- `:pf <noun> <verb> ...` — Pathfinder 2e module commands (`npc`, `harvest`, `rule`, `session`, `ingest`, `cartosia`, `foundry`, `player`).
+- `:music <subcommand> ...` — Music module commands (`help`, `status`, `practice`, `lesson`, `idea`).
+- Plain text (no `:` prefix) inside a `/sen` thread — routed straight to the AI for free-form conversation.
 
 ---
 

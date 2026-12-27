@@ -1,7 +1,7 @@
 # Configuration reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.56.0`, Discord interface `v0.4.0`, Pathfinder module `v1.1.3`, Music module `v0.3.0`, Shared `v0.1.0`
+**Version audit:** Sentinel Core `v0.56.1`, Discord interface `v0.5.0`, Pathfinder module `v1.2.0`, Music module `v0.4.0`, Shared `v0.1.0`
 
 Non-secret runtime settings are loaded from `.env` via `pydantic-settings` (and `os.environ` in the Discord interface). Secret values are read from Docker secret files under `/run/secrets/<name>` (mapped from `./secrets/<name>` in `docker-compose.yml`), falling back to environment variables for local development.
 
@@ -104,8 +104,11 @@ Defined in `interfaces/discord/bot.py`.
 | `SENTINEL_CORE_URL` | `http://sentinel-core:8000` | Sentinel Core base URL |
 | `DISCORD_ALLOWED_CHANNELS` | `""` | Comma-separated channel IDs (empty allows all channels) |
 | `DISCORD_NOTIFY_CHANNEL_ID` | unset | Dedicated channel ID for Foundry roll notifications |
-| `SENTINEL_ADMIN_USER_IDS` | `""` | Comma-separated Discord user IDs for admin commands (`:vault-sweep`, `:migrate`, `:pf ingest`, `:pf foundry import-messages`), or `*` |
+| `SENTINEL_ADMIN_USER_IDS` | `""` | Comma-separated Discord user IDs for admin commands (`/vault ops`, `/pf admin`, `:vault-sweep`, `:migrate`, `:pf ingest`, `:pf foundry import-messages`), or `*` |
 | `DISCORD_BOT_INTERNAL_PORT` | `8001` | Internal HTTP listener port for Foundry notifications |
+| `DISCORD_MESSAGE_CONTENT` | `auto` | `auto` (try `MESSAGE_CONTENT`, fall back to `False` on Gateway `4014`), `enabled`, or `disabled` |
+| `DISCORD_DEV_GUILD_ID` | unset | Optional guild ID for instant slash-command sync (bypasses 1h global propagation) |
+| `DISCORD_ACTION_SECRET` | unset | Optional HMAC key override for `ActionToken` buttons (defaults to `SENTINEL_API_KEY`) |
 | `OBSIDIAN_API_URL` | `http://host.docker.internal:27123` | Used for onboarding draft persistence |
 | `OBSIDIAN_API_KEY` | `""` | Fallback if `secrets/obsidian_api_key` is absent |
 
