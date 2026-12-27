@@ -24,6 +24,7 @@ Goal-oriented recipes that assume you know the basics and need to accomplish a s
 |---|---|
 | [How to install and run Sentinel](how-to/install.md) | Deploy the stack with Docker Compose |
 | [How to run Obsidian in Docker](how-to/run-obsidian-in-docker.md) | Run headless Obsidian in Docker with host bind mounts or named/NFS volumes |
+| [How to configure trusted HTTPS for Docker Obsidian](how-to/configure-obsidian-tls-certbot-cloudflare.md) | Issue and auto-renew a trusted LAN TLS cert with Certbot + Cloudflare DNS-01 |
 | [How to configure AI providers and models](how-to/configure-ai-providers-and-models.md) | Switch between LM Studio, mlx-serve, llama.cpp, Claude, and Ollama, and tune `ActiveModel` |
 | [How to run the second-brain pipeline](how-to/run-the-second-brain-pipeline.md) | Capture notes, triage `inbox/`, run the 6 Rs pipeline, and check graph health |
 | [How to onboard a Pathfinder player](how-to/onboard-a-player.md) | Add a new player to the Pathfinder 2e module |
@@ -78,6 +79,7 @@ Background reading that builds conceptual understanding—context, trade-offs, a
 | [ADR-0007](adr/0007-active-model-seam.md) | Request-time `ActiveModel` seam |
 | [ADR-0008](adr/0008-discord-interaction-model.md) | Ergonomic Hybrid Discord Interactions Model |
 | [ADR-0009](adr/0009-openai-standard-local-model-runtime.md) | Standard OpenAI-Compatible Local Model Runtime |
+| [ADR-0010](adr/0010-byoc-judge-decision-matrix.md) | BYOC Judge Decision Matrix |
 | [Product Requirements Document](PRD-Sentinel-of-Mnemosyne.md) | Vision, module specs, and milestone definitions |
 | [Roadmap](../ROADMAP.md) | High-level milestone status and upcoming releases |
 | [Release Audit & Roadmap 2026](plans/RELEASE-AUDIT-AND-ROADMAP-2026.md) | Detailed feature audit, gap plan, and `v0.6.0`–`v1.0.0` roadmap |

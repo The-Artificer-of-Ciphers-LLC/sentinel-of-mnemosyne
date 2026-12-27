@@ -91,7 +91,7 @@ sentinel-of-mnemosyne/
 Start at [docs/index.md](docs/index.md) — organized by Diátaxis:
 
 - **Tutorials:** [Full Installation Walkthrough](docs/tutorial/full-install-walkthrough.md) · [First Conversation](docs/tutorial/first-conversation.md) · [Foundry First Setup](docs/tutorial/foundry-first-setup.md)
-- **How-to Guides:** [Install & Run](docs/how-to/install.md) · [Configure AI Providers](docs/how-to/configure-ai-providers-and-models.md) · [Run Obsidian in Docker](docs/how-to/run-obsidian-in-docker.md) · [Set Up & Migrate Discord](docs/how-to/setup-and-migrate-discord.md) · [Build a Module](docs/how-to/build-a-module.md)
+- **How-to Guides:** [Install & Run](docs/how-to/install.md) · [Configure AI Providers](docs/how-to/configure-ai-providers-and-models.md) · [Run Obsidian in Docker](docs/how-to/run-obsidian-in-docker.md) · [Obsidian HTTPS (Certbot)](docs/how-to/configure-obsidian-tls-certbot-cloudflare.md) · [Set Up & Migrate Discord](docs/how-to/setup-and-migrate-discord.md) · [Build a Module](docs/how-to/build-a-module.md)
 - **Reference:** [Configuration](docs/reference/configuration.md) · [Features](docs/reference/features.md) · [Discord Commands](docs/reference/discord-commands.md) · [API & Contracts](docs/reference/api-and-contracts.md) · [Release Components](docs/reference/release-components.md)
 - **Explanation:** [Architecture](docs/explanation/architecture.md) · [Second-Brain Memory](docs/explanation/second-brain-memory.md) · [Discord Interaction Model](docs/explanation/discord-interaction-model.md) · [Release Strategy](docs/explanation/release-strategy.md)
 
