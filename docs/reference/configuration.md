@@ -110,6 +110,7 @@ Sentinel Core applies family-specific prefixes for `purpose="document"` and `pur
 |---|---|---|
 | `SENTINEL_API_KEY` | *(required)* | Fallback if `secrets/sentinel_api_key` is absent; startup fails fast if missing |
 | `SENTINEL_ADMIN_USER_IDS` | `""` | Comma-separated admin/owner user IDs for gated routes (`/vault/sweep/start`, `/vault/pipeline/start`, `/vault/migrate/start`, `/self/profile`, `/channels/bind`, `/channels/unbind`), and owner-only gating for `second_brain` channels and DMs, or `*` |
+| `SENTINEL_DATA_PATH` | `./data` | Host directory mounted to `/app/data` in `docker-compose.ghcr.yml` for persistent Core state such as `channel_bindings.json` |
 | `CHANNEL_BINDINGS_PATH` | `data/channel_bindings.json` | JSON persistence path for `ChannelGateway` channel/thread bindings |
 | `CORS_ALLOW_ORIGINS` | `http://localhost:30000` | Comma-separated explicit browser origins |
 | `CORS_ALLOW_ORIGIN_REGEX` | `https://.*\.forge-vtt\.com` | Regex for variable browser origins (empty string disables) |
