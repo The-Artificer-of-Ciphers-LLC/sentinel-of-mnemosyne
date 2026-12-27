@@ -44,6 +44,7 @@ from app.services.output_scanner import OutputScanner
 from app.services.provider_router import ProviderRouter
 from app.services.self_profile import profile_status
 from app.services.structured_model import set_structured_active_model
+from app.services.vault_jobs import VaultJobs
 from app.vault import ObsidianVault
 if TYPE_CHECKING:
     import httpx
@@ -57,6 +58,7 @@ if TYPE_CHECKING:
     from app.services.model_registry import ModelInfo
     from app.services.output_scanner import OutputScanner
     from app.services.recall import Recall
+    from app.services.task_runner import TaskRunner
     from app.vault import Vault
 
 
@@ -112,6 +114,7 @@ class AppGraph:
     # provider's own config-derived profile, so the chat path never budgets
     # against — or names — a model from the wrong catalogue.
     primary_model: "ActiveModel | None" = None
+    vault_jobs: "VaultJobs | None" = None
 
 
 @dataclass(frozen=True)
@@ -462,6 +465,8 @@ async def build_application(
     module_registry: "dict[str, Any] | None" = None,
     note_classifier_fn: "Callable[[str], Awaitable[Any]] | None" = None,
     embedding_model_loaded: bool | None = None,
+    vault_jobs: "VaultJobs | None" = None,
+    task_runner: "TaskRunner | None" = None,
 ) -> AppGraph:
     """Build the full application graph.
 
@@ -574,6 +579,16 @@ async def build_application(
                 settings.embedding_model,
             )
 
+    if vault_jobs is None:
+        vault_jobs = VaultJobs(
+            vault=vault,
+            classifier=note_classifier_fn,
+            embedder=embeddings.embed,
+            settings=settings,
+            http_client=http_client,
+            task_runner=task_runner,
+        )
+
     return AppGraph(
         settings=settings,
         http_client=http_client,
@@ -591,6 +606,7 @@ async def build_application(
         note_classifier_fn=note_classifier_fn,
         active_model=active_model,
         primary_model=primary_model,
+        vault_jobs=vault_jobs,
     )
 
 
@@ -625,6 +641,7 @@ async def initialize_startup(
         # graphs built before this field existed, and startup must not break on
         # one of them.
         active_model=active_seam,
+        vault_jobs=getattr(graph, "vault_jobs", None),
     )
     app.state.settings = graph.settings
     app.state.vault = graph.vault

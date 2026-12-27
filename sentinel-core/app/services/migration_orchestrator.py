@@ -46,14 +46,8 @@ from app.services.graph_analysis import NOTES_ROOT
 from app.services.inbox import INBOX_PATH, append_entry
 from app.services.links_sidecar_index import rebuild_links_index_if_stale
 from app.services.migration_rollback_ledger import RollbackLedger
-from app.services.migration_status_store import (
-    new_status as _new_status,
-    patch_status as _patch_status,
-    set_status as _set_status_from_report,
-)
 from app.services.note_classifier import ClassificationResult, topic_dir_for
 from app.services.ops_backlink_scan import scan_for_title_refs
-from app.services.task_runner import AsyncioTaskRunner, TaskRunner
 from app.services.vault_sweeper import _embedding_model_id
 from app.time_utils import _iso_utc, _today_str
 
@@ -596,47 +590,3 @@ async def run(
         return report
     finally:
         await vault.release_sweep_lock()
-
-
-# --- Background-task wrapper ----------------------------------------------
-
-
-async def start_migration(
-    *,
-    vault: Any,
-    dry_run: bool,
-    embedder: "Callable[[list[str]], Awaitable[list[list[float]]]] | None" = None,
-    settings: Any = None,
-    task_runner: "TaskRunner | None" = None,
-) -> dict:
-    """Schedule a migration run as a background task, returning an
-    immediate "running" ack (mirrors ``pipeline_orchestrator.start_pipeline``
-    exactly: seed status -> schedule -> ack).
-    """
-    migration_id = _iso_utc()
-    runner = task_runner or AsyncioTaskRunner()
-    mode = "dry_run" if dry_run else "live"
-    _patch_status(**_new_status(migration_id, "running", mode))
-
-    async def _runner() -> None:
-        try:
-            report = await run(
-                vault,
-                dry_run=dry_run,
-                embedder=embedder,
-                settings=settings,
-                status_callback=_set_status,
-            )
-            _set_status(report)
-        except SweepInProgressError:
-            _patch_status(status="blocked")
-        except Exception as exc:
-            logger.exception("migration crashed: %s", exc)
-            _patch_status(status="error")
-
-    runner.schedule(_runner())
-    return {"migration_id": migration_id, "status": "running", "mode": mode}
-
-
-def _set_status(report: MigrationReport) -> None:
-    _set_status_from_report(report)

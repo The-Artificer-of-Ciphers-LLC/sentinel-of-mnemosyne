@@ -50,19 +50,11 @@ from app.services.structured_model import structured_profile
 from app.services.moc_maintenance import _slugify as _title_slugify
 from app.services.moc_maintenance import detach_from_hub, find_hub_candidate
 from app.services.note_classifier import ClassificationResult
-from app.services.pipeline_status_store import (
-    _new_status as _new_pipeline_status,
-    get_pipeline_status,
-    patch_pipeline_status,
-    reset_pipeline_status,
-    set_pipeline_status_from_report,
-)
 from app.services.six_rs.reduce import ReduceResult, build_schema_block, reduce_entry
 from app.services.six_rs.reflect import find_and_attach_hub
 from app.services.six_rs.rethink import triage_observations
 from app.services.six_rs.reweave import reweave_note
 from app.services.six_rs.verify import verify_note
-from app.services.task_runner import AsyncioTaskRunner, TaskRunner
 from app.services.vault_sweeper import _embedding_model_id
 from app.time_utils import _iso_utc
 from sentinel_shared.embedding_codec import decode_embedding
@@ -695,61 +687,3 @@ async def run(
         raise
     finally:
         await vault.release_sweep_lock()
-
-
-# --- Background-task wrapper (D-06) ------------------------------------------
-
-
-async def start_pipeline(
-    *,
-    vault: Any,
-    mode: str,
-    embedder: "Callable[[list[str]], Awaitable[list[list[float]]]] | None" = None,
-    settings: Any = None,
-    task_runner: "TaskRunner | None" = None,
-) -> dict:
-    """Schedule a pipeline run as a background task (D-06), returning an
-    immediate "running" ack (D-03 always-async + poll).
-
-    Mirrors ``note_sweep_runner.start_sweep``'s non-dry-run branch exactly:
-    seeds ``pipeline_status_store`` with a "running" status before
-    scheduling, then updates it to the final state (complete/blocked/error)
-    when the background task finishes.
-    """
-    pipeline_id = _iso_utc()
-    runner = task_runner or AsyncioTaskRunner()
-    patch_pipeline_status(**_new_pipeline_status(pipeline_id, "running", mode))
-
-    async def _runner() -> None:
-        try:
-            report = await run(
-                vault,
-                mode=mode,
-                embedder=embedder,
-                settings=settings,
-                status_callback=_set_pipeline_status,
-            )
-            _set_pipeline_status(report)
-        except SweepInProgressError:
-            patch_pipeline_status(status="blocked")
-        except Exception as exc:
-            logger.exception("pipeline crashed: %s", exc)
-            patch_pipeline_status(status="error")
-
-    runner.schedule(_runner())
-    return {"pipeline_id": pipeline_id, "status": "running", "mode": mode}
-
-
-# --- Operational status wrappers (for /vault/pipeline/status route) ---------
-
-
-def get_status() -> dict:
-    return get_pipeline_status()
-
-
-def _set_pipeline_status(report: PipelineReport) -> None:
-    set_pipeline_status_from_report(report)
-
-
-def reset_status_for_tests() -> None:
-    reset_pipeline_status()

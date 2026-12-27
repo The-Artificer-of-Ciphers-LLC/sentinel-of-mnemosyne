@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from app.services.message_processing import MessageProcessor
     from app.services.provider_router import ProviderRouter
     from app.services.recall import Recall
+    from app.services.vault_jobs import VaultJobs
     from app.vault import Vault
 
 logger = logging.getLogger(__name__)
@@ -73,6 +74,23 @@ class RouteContext:
     # path asks this object which model is loaded right now instead. None only
     # in test fixtures that never resolve a model.
     active_model: "ActiveModel | None" = None
+    vault_jobs: "VaultJobs | None" = None
+
+    def __post_init__(self) -> None:
+        if self.vault_jobs is None:
+            from app.services.vault_jobs import VaultJobs
+
+            object.__setattr__(
+                self,
+                "vault_jobs",
+                VaultJobs(
+                    vault=self.vault,
+                    classifier=None if self.classify is _missing_classifier else self.classify,
+                    embedder=None if self.embedder is _missing_embedder else self.embedder,
+                    settings=self.settings,
+                    http_client=self.http_client,
+                ),
+            )
 
 
 def get_route_context(request: Request) -> RouteContext:

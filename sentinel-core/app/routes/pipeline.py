@@ -16,12 +16,9 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from app.routes.note import _is_admin_route
-from app.services.pipeline_orchestrator import get_status, start_pipeline
 from app.state import get_route_context
 
 router = APIRouter()
-
-_VALID_MODES: frozenset[str] = frozenset({"ralph", "pipeline", "reweave", "rethink"})
 
 
 class PipelineStartRequest(BaseModel):
@@ -34,18 +31,12 @@ async def vault_pipeline_start(req: PipelineStartRequest, request: Request):
     if not _is_admin_route(req.user_id):
         raise HTTPException(status_code=403, detail="admin only")
 
-    if req.mode not in _VALID_MODES:
-        raise HTTPException(status_code=422, detail=f"invalid mode: {req.mode!r}")
-
-    ctx = get_route_context(request)
-    return await start_pipeline(
-        vault=ctx.vault,
-        embedder=ctx.embedder,
-        settings=ctx.settings,
-        mode=req.mode,
-    )
+    try:
+        return await get_route_context(request).vault_jobs.start_pipeline(mode=req.mode)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/vault/pipeline/status")
-async def vault_pipeline_status():
-    return get_status()
+async def vault_pipeline_status(request: Request):
+    return get_route_context(request).vault_jobs.pipeline_status()

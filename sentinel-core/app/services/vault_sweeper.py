@@ -43,12 +43,6 @@ from app.time_utils import _iso_utc, _today_str
 from sentinel_shared.embedding_codec import decode_embedding, encode_embedding
 from sentinel_shared.similarity import cosine_similarity, find_dup_clusters
 
-from app.services.sweep_status_store import (
-    get_sweep_status,
-    reset_sweep_status,
-    set_sweep_status_from_report,
-)
-
 # Re-exports preserved for backwards compatibility with existing import sites
 # (tests + any downstream callers that import these names from vault_sweeper).
 __all__ = [
@@ -921,18 +915,3 @@ async def run_sweep(
         raise
     finally:
         await client.release_sweep_lock()
-
-
-# --- Operational status wrappers (for /vault/sweep/status route) ---
-
-
-def get_status() -> dict:
-    return get_sweep_status()
-
-
-def _set_status(report: SweepReport) -> None:
-    set_sweep_status_from_report(report)
-
-
-def reset_status_for_tests() -> None:
-    reset_sweep_status()
