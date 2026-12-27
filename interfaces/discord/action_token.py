@@ -33,7 +33,12 @@ def derive_signing_secret(explicit_secret: str = "", api_key: str = "") -> bytes
     if explicit_secret:
         return explicit_secret.encode("utf-8")
     seed = api_key or "sentinel-discord-dev-signing-key"
-    return hashlib.sha256(f"sentinel-action-token:{seed}".encode("utf-8")).digest()
+    return hashlib.pbkdf2_hmac(
+        "sha256",
+        seed.encode("utf-8"),
+        b"sentinel-action-token",
+        100_000,
+    )
 
 
 def _sign(payload: str, secret: bytes) -> str:
