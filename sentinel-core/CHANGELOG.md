@@ -9,6 +9,17 @@ Tag format: `core-v<version>` (legacy tags `v<version>` prior to component-scope
 
 ## [Unreleased]
 
+## [0.57.1] - 2026-12-27
+
+### Added
+- Live `Obsidian Container Smoke Test` (`obsidian-smoke`) job in `.github/workflows/ci.yml` verifying all Compose layouts, path resolution, `lscr.io/linuxserver/obsidian` Selkies healthcheck readiness, `/vaults/Mnemosyne` R/W mounts, and `obsidian-api-proxy` forwarding (`obsidian:27125` → `127.0.0.1:27123`).
+- Auth-safe Selkies HTTP `healthcheck` and configurable `OBSIDIAN_REST_HOST_PORT` (`127.0.0.1:${OBSIDIAN_REST_HOST_PORT:-27123}:27123`) in `services/obsidian/compose.yml` and `docs/deploy/docker-compose.ghcr.yml`.
+
+### Changed
+- Fixed relative bind-mount path resolution in `docker-compose.yml` (`project_directory: .` on `services/obsidian/compose.yml`) and unified `./obsidian-config` / `./vault` defaults.
+- Brought `docs/deploy/docker-compose.ghcr.yml` to parity with `extra_hosts` on `sentinel-core` and the optional `sentinel-embeddings` (`--profile embeddings`) sidecar.
+- Updated Diátaxis documentation (`docs/how-to/run-obsidian-in-docker.md`, `docs/reference/configuration.md`, `docs/reference/features.md`, `docs/explanation/architecture.md`) for Selkies, `bindingHost: 0.0.0.0`, `OBSIDIAN_REST_HOST_PORT`, and container health verification.
+
 ## [0.57.0] - 2026-12-27
 
 ### Added

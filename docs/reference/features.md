@@ -1,13 +1,13 @@
 # Feature reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.57.0`, Discord interface `v0.6.0`, Pathfinder module `v1.3.0`, Music module `v0.4.1`, Shared `v0.2.0`
+**Version audit:** Sentinel Core `v0.57.1`, Discord interface `v0.6.0`, Pathfinder module `v1.3.0`, Music module `v0.4.1`, Shared `v0.2.0`
 
 This is a reference list of shipped capabilities. For setup steps, see [How to install and run Sentinel](../how-to/install.md). For command syntax, see [Discord Command Reference](discord-commands.md). For route-level details, see [API and contracts reference](api-and-contracts.md).
 
 ---
 
-## Sentinel Core (`v0.57.0`)
+## Sentinel Core (`v0.57.1`)
 
 | Area | Features |
 |---|---|

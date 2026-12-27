@@ -1,10 +1,10 @@
 # Sentinel of Mnemosyne — Roadmap
 
-Current status: **Active Development — Core `v0.57.0`, Discord `v0.6.0`, Pathfinder `v1.3.0`, Music `v0.4.1`, Shared `v0.2.0`.**
+Current status: **Active Development — Core `v0.57.1`, Discord `v0.6.0`, Pathfinder `v1.3.0`, Music `v0.4.1`, Shared `v0.2.0`.**
 
 | Component | Version |
 |---|---|
-| `core` (`sentinel-core`) | `0.57.0` |
+| `core` (`sentinel-core`) | `0.57.1` |
 | `discord` (`interfaces/discord`) | `0.6.0` |
 | `pathfinder` (`modules/pathfinder`) | `1.3.0` |
 | `music` (`modules/music`) | `0.4.1` |
