@@ -9,6 +9,12 @@ Tag format: `core-v<version>` (legacy tags `v<version>` prior to component-scope
 
 ## [Unreleased]
 
+## [0.58.1] - 2026-12-27
+
+### Fixed
+- Preserved preset `display_name` and `dimensions` when omitted on `POST /channels/bind` (`routes/channels.py`, `services/channel_gateway.py`).
+- Retuned `judge_policy.py` for Granite Guardian (`gg4-byoc-v1`, `gg3-risk-v1`) native violation framing (`compliance_is_yes` reframed so `<score>no</score>` maps to `passed=True` and calibrated `p_pass`).
+
 ## [0.58.0] - 2026-12-27
 
 ### Added

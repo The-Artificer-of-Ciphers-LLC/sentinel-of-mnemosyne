@@ -9,6 +9,11 @@ Tag format: `sentinel-v<version>` (individual component tags remain `<component>
 
 ## [Unreleased]
 
+## [0.59.1] - 2026-12-27
+
+### Fixed
+- Unified patch release bundling `sentinel-core` `0.58.1` (preset `display_name`/`dimensions` preservation on `/channels/bind`, Granite Guardian native violation framing), `modules/pathfinder` `1.3.4` (lazy `rules_index` self-healing, `violation_is_yes` adjudicator criteria), and persistent `/app/data` bind mounts (`docker-compose.ghcr.yml`, `sentinel-core/compose.yml`) with Diátaxis-rewritten installation docs.
+
 ## [0.59.0] - 2026-12-27
 
 ### Added
