@@ -51,6 +51,7 @@ The Sentinel of Mnemosyne is a self-hosted, containerised AI assistant platform.
 - `ActiveModel` (`sentinel-core/app/model.py`) resolves model identity, context window, and stop sequences at request time behind a 60s TTL instead of pinning scalars at startup.
 - Pathfinder (`v1.3.3`) and Music (`v0.6.0`) register via `POST /modules/register` and serve through the `/modules/{name}/{path}` proxy (see [About the Music module architecture](music-module-architecture.md)).
 - The second-brain memory subsystem — `Recall` + `SemanticRecall`, `_schema` + wikilink graph, the 6 Rs pipeline, and PARA taxonomy — is operational (see [About second-brain memory](second-brain-memory.md)).
+- Channel-scoped routing and 2nd-brain isolation are enforced in-process by `ChannelGateway`, `SpaceScope`, and `PersonalityEngine` ([ADR-0011](../adr/0011-channel-scoped-personalities-and-second-brain-isolation.md); see [About channel-scoped personalities and 2nd-brain isolation](channel-personalities-and-isolation.md)).
 
 **Chat path:** `POST /message → APIKeyMiddleware → InjectionFilter → LiteLLMProvider → OutputScanner → response`
 
@@ -214,6 +215,10 @@ Long-running vault operations—vault sweeps, 6 Rs pipeline runs, and vault migr
 ## The Discord Interaction Subsystem
 
 The Discord interface (`interfaces/discord`) uses an Ergonomic Hybrid Interaction Model combining global slash commands, message context menus, Components V2, Modals V2, and signed stateless `ActionToken` buttons with optional `MESSAGE_CONTENT` compatibility for legacy `:` thread shortcuts. For the full design rationale, see [About the Discord interaction model](discord-interaction-model.md) and [ADR-0008](../adr/0008-discord-interaction-model.md).
+
+## Channel-Scoped Personalities & 2nd-Brain Isolation
+
+`ChannelGateway` resolves each incoming `ChannelAddress` (`source`, `channel_id`, `workspace_id`, `thread_id`) into a `ChannelBinding` and `SpaceScope`, isolating private `arscontexta` second-brain memory (`self/`, `notes/`, `ops/`) from domain channels (`pathfinder`, `music`) and unbound `general` channels. `PersonalityEngine` compiles 4-dimension `arscontexta` parameters (`ops/derivation/{persona_id}.md`) into natural prose (`self/identities/{persona_id}.md`) while preserving the invariant that personality never contradicts methodology ([ADR-0011](../adr/0011-channel-scoped-personalities-and-second-brain-isolation.md)).
 
 ---
 

@@ -13,6 +13,7 @@ Step-by-step lessons that build understanding through practice. Follow these whe
 | [Full Installation Walkthrough](tutorial/full-install-walkthrough.md) | Step-by-step setup from scratch for Core, Discord, Pathfinder 2e, and Music with expected outputs |
 | [Have your first conversation with Sentinel](tutorial/first-conversation.md) | Verify your stack, send your first `/sen` message, and inspect the saved session in Obsidian |
 | [Set up Sentinel Connector for the first time](tutorial/foundry-first-setup.md) | Install and configure the Pathfinder 2e Foundry VTT module from scratch |
+| [Set up channel-scoped personalities for the first time](tutorial/channel-personalities-first-setup.md) | Bind a Discord channel to a domain and persona and verify 2nd-brain isolation |
 | [Your first music practice workflow](tutorial/music-first-practice-workflow.md) | Log a practice session, inspect history, generate a routine, and capture a song idea with `:music` |
 
 ---
@@ -31,6 +32,7 @@ Goal-oriented recipes that assume you know the basics and need to accomplish a s
 | [How to onboard a Pathfinder player](how-to/onboard-a-player.md) | Add a new player to the Pathfinder 2e module |
 | [How to configure Tailscale HTTPS for Forge-hosted games](how-to/foundry-forge-tailscale.md) | Expose a local Sentinel instance over HTTPS for Forge VTT |
 | [How to set up and migrate the Discord bot](how-to/setup-and-migrate-discord.md) | Configure Discord Portal intents, `DISCORD_DEV_GUILD_ID`, and migrate `:cmd` workflows |
+| [How to configure channel-scoped personalities](how-to/configure-channel-personalities.md) | Bind channels, customize `arscontexta` persona dimensions, and manage `second_brain` access |
 | [How to troubleshoot the Discord interface](how-to/troubleshoot-discord.md) | Diagnose and fix common Discord bot issues |
 | [How to troubleshoot the Foundry module](how-to/troubleshoot-foundry.md) | Diagnose and fix common Foundry VTT integration issues |
 | [How to build a Sentinel module](how-to/build-a-module.md) | Scaffold, register, and test a new Path B module container |
@@ -62,7 +64,8 @@ Background reading that builds conceptual understanding—context, trade-offs, a
 | Doc | Purpose |
 |---|---|
 | [Architecture](explanation/architecture.md) | How the components fit together, design decisions, and request flow |
-| [About the Discord interaction model](explanation/discord-interaction-model.md) | Why Sentinel uses 4 slash roots, context menus, Components V2, `ActionToken`, and zero-intent fallback |
+| [About the Discord interaction model](explanation/discord-interaction-model.md) | Why Sentinel uses 5 slash roots, `SurfaceRouter`, context menus, Components V2, `ActionToken`, and Webhook delivery |
+| [About channel-scoped personalities and 2nd-brain isolation](explanation/channel-personalities-and-isolation.md) | Why `ChannelGateway`, `SpaceScope`, `PersonalityEngine`, and single-bot Webhooks isolate 2nd-brain memory |
 | [About second-brain memory](explanation/second-brain-memory.md) | Recall tiers, `SemanticRecall` sidecar, PARA taxonomy, and the 6 Rs pipeline |
 | [About the multi-module release strategy](explanation/release-strategy.md) | Independent component versioning, `shared/` propagation, and 4-checkpoint releases |
 | [About the Music module architecture](explanation/music-module-architecture.md) | Deterministic `HIST-04` vs `RCL-01`, deep note mutation (`app/notes.py`), Pitfall-8 guardrails, stdlib DSP, fail-soft seams, and AST contract parity |
@@ -83,6 +86,8 @@ Background reading that builds conceptual understanding—context, trade-offs, a
 | [ADR-0008](adr/0008-discord-interaction-model.md) | Ergonomic Hybrid Discord Interactions Model |
 | [ADR-0009](adr/0009-openai-standard-local-model-runtime.md) | Standard OpenAI-Compatible Local Model Runtime |
 | [ADR-0010](adr/0010-byoc-judge-decision-matrix.md) | BYOC Judge Decision Matrix |
+| [ADR-0011](adr/0011-channel-scoped-personalities-and-second-brain-isolation.md) | Channel-Scoped Personalities & Private 2nd-Brain Isolation |
+| [ADR-0012](adr/0012-discord-surface-decomposition-and-persona-delivery.md) | Discord Surface Decomposition & Persona Delivery |
 | [Product Requirements Document](PRD-Sentinel-of-Mnemosyne.md) | Vision, module specs, and milestone definitions |
 | [Roadmap](../ROADMAP.md) | High-level milestone status and upcoming releases |
 | [Release Audit & Roadmap 2026](plans/RELEASE-AUDIT-AND-ROADMAP-2026.md) | Detailed feature audit, gap plan, and `v0.6.0`–`v1.0.0` roadmap |

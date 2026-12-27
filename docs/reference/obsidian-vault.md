@@ -18,6 +18,8 @@ All paths are relative to the vault root.
 | `self/methodology.md` | Operator | Knowledge-working methodology |
 | `self/goals.md` | Operator | Current goals and active threads |
 | `self/relationships.md` | Operator | People and relationship context |
+| `self/identities/{persona_id}.md` | Core (`PersonalityEngine`) | Natural-prose persona identity compiled from `ops/derivation/{persona_id}.md` |
+| `ops/derivation/{persona_id}.md` | Core (`PersonalityEngine`) | Machine-readable 4-dimension `arscontexta` parameters (`warmth`, `opinionatedness`, `formality`, `emotional_awareness`) and derivation rationale |
 | `ops/reminders.md` | Operator/Core | Time-bound reminders |
 | `ops/sessions/{YYYY-MM-DD}/{user_id}-{HH-MM-SS}.md` | Core | Session summaries written after exchanges |
 | `ops/sweeps/` | Core | Vault sweep reports |

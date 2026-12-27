@@ -978,16 +978,46 @@ class Recall:
     # Public interface
     # ------------------------------------------------------------------
 
-    async def assemble(self, request: "MessageRequest", budget: int) -> RecalledContext:
+    async def assemble(
+        self,
+        request: "MessageRequest",
+        budget: int,
+        *,
+        scope: Any | None = None,
+    ) -> RecalledContext:
         """Assemble recalled memory for the given request.
 
         Gathers hot-tier self-context, hot-tier session summaries, and
         warm-tier search results concurrently.
 
+        When ``scope`` is provided and ``not scope.allow_owner_vault``:
+        - If ``not scope.read_namespaces``, returns an empty ``RecalledContext``
+          immediately with zero vault reads.
+        - If ``scope.read_namespaces`` is non-empty, skips owner ``_hot_self()``,
+          ``_hot_sessions()``, and ``load_inventory()``, and filters warm
+          results strictly to paths starting with ``tuple(scope.read_namespaces)``.
+
         The ``budget`` parameter is accepted for interface stability (D-03).
         Per-tier truncation is the responsibility of ``MessageProcessor``
         (D-04); ``assemble`` returns untruncated content.
         """
+        if scope is not None and not getattr(scope, "allow_owner_vault", True):
+            namespaces = tuple(getattr(scope, "read_namespaces", ()) or ())
+            if not namespaces:
+                return RecalledContext([], [], [], "")
+            try:
+                warm_raw = await self._warm_search(request.content)
+            except BaseException as exc:
+                logger.warning("scoped warm recall failed: %r", exc)
+                warm_raw = []
+            scoped_warm = [r for r in warm_raw if r.path.startswith(namespaces)]
+            return RecalledContext(
+                self_context=[],
+                sessions=[],
+                warm=scoped_warm,
+                inventory="",
+            )
+
         inventory_requested = is_inventory_query(request.content)
 
         gather_args = [

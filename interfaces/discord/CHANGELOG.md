@@ -9,6 +9,13 @@ Tag format: `discord-v<version>`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
+### Added
+- `SurfaceRouter` domain isolation routing Discord channels and threads to scoped second-brain spaces and personas (ADR-0012).
+- `/channel` Modals V2 admin surface for configuring channel bindings, spaces, and active personas.
+- `DiscordWebhookDeliveryAdapter` for persona-styled webhook delivery.
+
 ## [0.6.2] - 2026-12-27
 
 ### Changed

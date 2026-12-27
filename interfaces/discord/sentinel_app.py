@@ -19,7 +19,9 @@ import pathfinder_player_contract
 import pathfinder_rule_contract
 import pathfinder_session_contract
 from action_token import ActionToken, TokenExpiredError, TokenInvalidError
+from channel_admin_surface import ChannelAdminSurface
 from core_port import CoreError, CoreHttpError, CorePort, CoreTimeoutError, CoreUnreachableError
+from surface_router import SurfaceRouter
 from surface_model import (
     ActionButton,
     ActionRowBlock,
@@ -176,6 +178,12 @@ class SentinelApp:
         self._signing_secret = signing_secret
         self._policy = policy or AccessPolicy()
         self._clock = clock or (lambda: int(time.time()))
+        self._channel_admin = ChannelAdminSurface(
+            core,
+            policy=self._policy,
+            error_mapper=_map_core_error,
+        )
+        self._router = SurfaceRouter(core, channel_admin=self._channel_admin)
 
     def _admin_denied(self) -> Card:
         return Card(
@@ -208,6 +216,31 @@ class SentinelApp:
         *,
         files: tuple[UploadedFile, ...] = (),
     ) -> SurfaceResponse:
+        token_or_card = self._verify_token(ctx, raw_token)
+        if isinstance(token_or_card, Card):
+            return token_or_card
+        merged: dict[str, Any] = dict(token_or_card.params)
+        if submission:
+            merged.update(submission)
+        return self.invoke(ctx, token_or_card.action_id, merged, files=files)
+
+    async def invoke_token_async(
+        self,
+        ctx: ActorContext,
+        raw_token: str,
+        submission: Mapping[str, Any] | None = None,
+        *,
+        files: tuple[UploadedFile, ...] = (),
+    ) -> SurfaceResponse:
+        token_or_card = self._verify_token(ctx, raw_token)
+        if isinstance(token_or_card, Card):
+            return token_or_card
+        merged: dict[str, Any] = dict(token_or_card.params)
+        if submission:
+            merged.update(submission)
+        return await self.invoke_async(ctx, token_or_card.action_id, merged, files=files)
+
+    def _verify_token(self, ctx: ActorContext, raw_token: str) -> ActionToken | Card:
         try:
             token = ActionToken.verify(raw_token, self._signing_secret, now=self._clock())
         except TokenExpiredError:
@@ -232,11 +265,21 @@ class SentinelApp:
                 blocks=(TextSection("Only the user who triggered this command can use this control."),),
                 ephemeral=True,
             )
+        return token
 
-        merged: dict[str, Any] = dict(token.params)
-        if submission:
-            merged.update(submission)
-        return self.invoke(ctx, token.action_id, merged, files=files)
+    async def invoke_async(
+        self,
+        ctx: ActorContext,
+        action: str,
+        params: Mapping[str, Any] | None = None,
+        *,
+        files: tuple[UploadedFile, ...] = (),
+    ) -> SurfaceResponse:
+        return await self._router.route_async(
+            ctx,
+            action,
+            lambda: self._invoke_raw(ctx, action, params, files=files),
+        )
 
     def invoke(
         self,
@@ -246,7 +289,24 @@ class SentinelApp:
         *,
         files: tuple[UploadedFile, ...] = (),
     ) -> SurfaceResponse:
+        resp = self._invoke_raw(ctx, action, params, files=files)
+        if isinstance(resp, Deferred):
+            return self._router.wrap_deferred(ctx, action, resp)
+        return resp
+
+    def _invoke_raw(
+        self,
+        ctx: ActorContext,
+        action: str,
+        params: Mapping[str, Any] | None = None,
+        *,
+        files: tuple[UploadedFile, ...] = (),
+    ) -> SurfaceResponse:
         p = dict(params or {})
+
+        # --- Channel Admin ---
+        if action.startswith("channel."):
+            return self._channel_admin.handle(ctx, action, p)
 
         # --- Chat / Context Ask ---
         if action in {"sen.chat", "sen.reply_submit"}:
@@ -603,8 +663,16 @@ class SentinelApp:
         thread_title = None if (private or not ctx.surface.can_create_thread) else prompt[:50]
 
         async def _run() -> Card:
-            reply = await self._core.chat(user_id=ctx.user_id, content=prompt)
-            blocks: list[CardBlock] = [TextSection(reply or "_(empty response)_")]
+            channel_id = (ctx.channel_id or ctx.conversation_id) or None
+            result = await self._core.chat_with_persona(
+                user_id=ctx.user_id,
+                content=prompt,
+                source="discord",
+                channel_id=channel_id,
+                workspace_id=ctx.workspace_id,
+                thread_id=ctx.thread_id,
+            )
+            blocks: list[CardBlock] = [TextSection(result.content or "_(empty response)_")]
             needs_reply_btn = private or ctx.surface.is_user_install or not ctx.surface.has_message_content
             if needs_reply_btn:
                 blocks.append(
@@ -618,7 +686,13 @@ class SentinelApp:
                         )
                     )
                 )
-            return Card(blocks=tuple(blocks), accent="info", ephemeral=private)
+            return Card(
+                blocks=tuple(blocks),
+                accent="info",
+                ephemeral=private,
+                persona_name=result.display_name,
+                persona_avatar_url=result.avatar_url,
+            )
 
         return self._deferred(_run, ephemeral=private, open_thread_title=thread_title)
 

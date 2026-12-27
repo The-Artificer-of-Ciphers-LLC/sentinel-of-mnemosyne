@@ -10,7 +10,7 @@ Command reference for the Sentinel Discord interface. For setup and migration, s
 
 All application commands are registered with `allowed_installs(guilds=True, users=True)` and `allowed_contexts(guilds=True, dms=True, private_channels=True)` and work without the privileged `MESSAGE_CONTENT` Gateway intent.
 
-### 1. Global Slash Roots (4)
+### 1. Global Slash Roots (5)
 
 | Root | Subcommands / Options | Purpose |
 |---|---|---|
@@ -40,6 +40,10 @@ All application commands are registered with `allowed_installs(guilds=True, user
 | | `rule ask \| show \| history \| list` | Query PF2e Remaster rules and inspect cached rulings |
 | | `player onboard \| note \| ask \| npc \| recall \| todo \| style` | Per-player onboarding and isolated memory (`players/{slug}/`) |
 | | `admin ingest \| foundry-import` | *(Admin)* Archive ingest and Foundry chat-log import |
+| `/channel` | `bind` | *(Admin)* Open a Modals V2 form to bind the current channel to a `domain_id`, `persona_id`, and `arscontexta` dimensions |
+| | `status` | Show the current channel's resolved `domain_id`, `persona_id`, `display_name`, and `access_mode` |
+| | `unbind` | *(Admin)* Remove the current channel's explicit domain binding |
+| | `list` | List bound channels in the current server |
 
 ### 2. Message Context Menus (3)
 
@@ -56,7 +60,24 @@ Right-click (or long-press) any Discord message → **Apps**:
 - **Bot DMs and `@Sentinel` mentions:** Route straight to Sentinel Core chat without requiring `MESSAGE_CONTENT`.
 - **Inline buttons (`Reply`, `Reply in Scene`):** Open Modals V2 for follow-up input and carry a signed stateless `ActionToken`.
 
-### 4. Components V2, Modals V2 & `ActionToken` Limits
+### 4. Per-Channel Domain Gating (`SurfaceRouter`)
+
+`SurfaceRouter` resolves the channel's `ChannelBinding` via `GET /channels/resolve` before dispatching commands:
+
+| Command prefix | `second_brain` | `pathfinder` | `music` | Unbound `general` (guild) | DM (`workspace_id=None`) |
+|---|---|---|---|---|---|
+| `/sen` (`sen.*`) | Allowed | Allowed | Allowed | Allowed | Allowed |
+| `/channel` (`channel.*`) | Allowed | Allowed | Allowed | Allowed | Allowed |
+| `/vault` (`vault.*`) | Allowed (owner-only) | Blocked (ephemeral redirect) | Blocked (ephemeral redirect) | Blocked (ephemeral redirect) | Allowed (owner) |
+| `/pf` (`pf.*`) | Blocked (ephemeral redirect) | Allowed | Blocked (ephemeral redirect) | Allowed only if no `pathfinder` channel is bound in the guild | Allowed (if unbound) |
+| `/music` (`music.*`) | Blocked (ephemeral redirect) | Blocked (ephemeral redirect) | Allowed | Allowed only if no `music` channel is bound in the guild | Allowed (if unbound) |
+
+### 5. Persona Delivery (`DiscordWebhookDeliveryAdapter` vs `LayoutView`)
+
+- **Webhook delivery:** Non-ephemeral guild channel replies with a resolved `persona_name` post via a cached channel Webhook named `Sentinel Persona Relay`, setting `username` (up to 80 chars) and `avatar_url` from `ResponseEnvelope`.
+- **`ui.LayoutView` fallback:** DMs, user-installed contexts (`is_user_install=True`), ephemeral responses, channels without `Manage Webhooks`, or failed Webhook sends fall back to `channel.send(view=..., files=...)` using `ui.LayoutView` (`IS_COMPONENTS_V2`).
+
+### 6. Components V2, Modals V2 & `ActionToken` Limits
 
 | Constraint | Value | Notes |
 |---|---|---|
