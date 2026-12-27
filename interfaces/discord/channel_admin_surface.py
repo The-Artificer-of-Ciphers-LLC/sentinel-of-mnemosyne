@@ -39,6 +39,13 @@ _FORMALITY_OPTIONS: tuple[SelectOptionSpec, ...] = (
     SelectOptionSpec("Formal", "formal"),
 )
 
+_DEFAULT_PERSONA_BY_DOMAIN: dict[str, str] = {
+    "second_brain": "sentinel-default",
+    "pathfinder": "pf-chronicler",
+    "music": "music-coach",
+    "general": "general-assistant",
+}
+
 
 class ChannelAdminSurface:
     """Handles channel.* actions with fail-closed admin authorization."""
@@ -109,7 +116,7 @@ class ChannelAdminSurface:
                             name="persona_id",
                             label="Persona ID / Preset",
                             kind="short_text",
-                            placeholder="sentinel-default, amiri-chronicler, luthier",
+                            placeholder="sentinel-default, pf-chronicler, music-coach",
                             required=False,
                         ),
                         ModalField(
@@ -141,7 +148,9 @@ class ChannelAdminSurface:
             if not self._policy.is_admin(ctx.user_id):
                 return self._admin_denied()
             domain_id = str(p.get("domain_id") or "general").strip()
-            persona_id = str(p.get("persona_id") or "").strip()
+            persona_id = str(p.get("persona_id") or "").strip() or _DEFAULT_PERSONA_BY_DOMAIN.get(
+                domain_id, "general-assistant"
+            )
             display_name = str(p.get("display_name") or "").strip() or None
             dimensions: dict[str, str] = {}
             for key in ("warmth", "formality", "opinionatedness", "emotional_awareness"):

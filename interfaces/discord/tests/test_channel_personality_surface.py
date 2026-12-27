@@ -418,3 +418,61 @@ async def test_build_actor_context_thread_and_uniform_guard_channel():
 
     channel_group = next(c for c in tree.commands if getattr(c, "name", None) == "channel")
     assert {getattr(c, "name", None) for c in channel_group.commands} == {"bind", "status", "unbind", "list"}
+
+
+@pytest.mark.asyncio
+async def test_register_commands_dispatches_allowed_commands_without_recursion():
+    for allowlist in (set(), {111}):
+        tree = discord.app_commands.CommandTree(None)
+        dispatched: list[tuple[str, dict]] = []
+
+        async def _dispatch(_i, action, params, _f):
+            dispatched.append((action, dict(params)))
+
+        discord_commands.register_commands(tree, dispatch=_dispatch, allowed_channel_ids=allowlist)
+
+        allowed_inter = SimpleNamespace(
+            guild_id=77,
+            channel_id=111,
+            response=SimpleNamespace(send_message=AsyncMock()),
+        )
+
+        channel_group = next(c for c in tree.commands if getattr(c, "name", None) == "channel")
+        bind_cmd = next(c for c in channel_group.commands if getattr(c, "name", None) == "bind")
+        await bind_cmd.callback(allowed_inter)
+
+        sen_cmd = next(c for c in tree.commands if getattr(c, "name", None) == "sen")
+        await sen_cmd.callback(allowed_inter, prompt="hello", private=False)
+
+        music_group = next(c for c in tree.commands if getattr(c, "name", None) == "music")
+        stats_cmd = next(c for c in music_group.commands if getattr(c, "name", None) == "stats")
+        await stats_cmd.callback(allowed_inter)
+
+        assert dispatched == [
+            ("channel.bind_open", {}),
+            ("sen.chat", {"prompt": "hello", "private": False}),
+            ("music.stats", {}),
+        ]
+        allowed_inter.response.send_message.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_channel_bind_submit_defaults_blank_persona_id_by_domain():
+    core = InMemoryCoreAdapter()
+    app = SentinelApp(core, signing_secret=SECRET, policy=AccessPolicy(frozenset({"admin-1"})))
+    admin_ctx = _guild_ctx(user_id="admin-1", channel_id="ch-1")
+
+    for domain_id, expected_persona in (("music", "music-coach"), ("pathfinder", "pf-chronicler")):
+        form_resp = app.invoke(admin_ctx, "channel.bind_open", {})
+        assert isinstance(form_resp, OpenForm)
+        tok = form_resp.form.action.encode(SECRET)
+        submit_resp = app.invoke_token(
+            admin_ctx,
+            tok,
+            {"domain_id": domain_id, "persona_id": "", "display_name": ""},
+        )
+        assert isinstance(submit_resp, Deferred)
+        card = await submit_resp.work()
+        assert card.accent == "success"
+        bound = core.bindings[("discord", "ch-1", "guild-1", None)]
+        assert bound.persona_id == expected_persona
