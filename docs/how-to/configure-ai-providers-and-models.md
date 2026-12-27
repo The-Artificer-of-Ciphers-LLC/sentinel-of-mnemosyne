@@ -66,6 +66,24 @@ For sidecar variables and supported model-family formatting rules, see [Configur
 
 ---
 
+## Connect an optional BYOC Judge (Granite Guardian)
+
+To verify multi-rule rulings or policy criteria without adding a new Sentinel container:
+
+1. Serve IBM Granite Guardian 4.1 (e.g. `granite-guardian-4.1-8b-Q8_0.gguf` via `llama-server`, Ollama, or LM Studio) on a reachable OpenAI-compatible `/v1` endpoint.
+2. Add its URL to `.env` (or co-host it on `AI_BASE_URL`):
+
+   ```dotenv
+   JUDGE_BASE_URL=http://plex2.nomorestars.com:8000/v1
+   ```
+
+3. *(Optional)* If the server requires authentication, put the token in `secrets/judge_api_key` (or `JUDGE_API_KEY` in `.env`).
+4. Restart Sentinel Core (`./sentinel.sh up -d`) and confirm `"judge"` is `"ready"` in `GET /status`.
+
+See [Configuration reference](../reference/configuration.md#byoc-judge) for judge variables and [Architecture — BYOC Judge & Decision Matrix](../explanation/architecture.md#byoc-judge-and-decision-matrix) for how escalation and degradation work.
+
+---
+
 ## Enable cloud fallback (Claude or remote OpenAI)
 
 ### Anthropic Claude fallback

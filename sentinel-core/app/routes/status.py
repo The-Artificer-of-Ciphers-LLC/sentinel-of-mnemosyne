@@ -63,6 +63,8 @@ async def system_status(request: Request) -> JSONResponse:
                 for i in report.issues
             ],
         }
+    if ctx.judge is not None and hasattr(ctx.judge, "status_summary"):
+        payload["judge"] = await ctx.judge.status_summary()
 
     return JSONResponse(payload)
 

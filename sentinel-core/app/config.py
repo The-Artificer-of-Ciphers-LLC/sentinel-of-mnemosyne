@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     cloud_fallback: bool = True
     model_strict_disambiguation: bool = False
     embeddings_sidecar_url: str = "http://sentinel-embeddings:8081/v1"
+    judge_base_url: str | None = None
+    judge_api_key: str = ""
+    judge_model: str | None = None
+    judge_negative_ttl_seconds: float = 15.0
+    judge_max_auto_escalations: int = 1
 
     # Legacy vendor settings (kept for .env backward compatibility; resolved in
     # resolve_runtime_endpoints() with deprecation warnings when explicitly set).
@@ -113,6 +118,7 @@ class Settings(BaseSettings):
             "llamacpp_api_key": "llamacpp_api_key",
             "mlx_serve_api_key": "mlx_serve_api_key",
             "embedding_api_key": "embedding_api_key",
+            "judge_api_key": "judge_api_key",
             "anthropic_api_key": "anthropic_api_key",
             "alpaca_paper_api_key": "alpaca_paper_api_key",
             "alpaca_paper_secret_key": "alpaca_paper_secret_key",

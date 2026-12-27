@@ -18,7 +18,7 @@ from app.errors import (
 logger = logging.getLogger(__name__)
 
 ModelRole = Literal["chat", "structured", "fast", "embedding"]
-ModelKind = Literal["chat", "embedding"]
+ModelKind = Literal["chat", "embedding", "judge"]
 EmbeddingPurpose = Literal["document", "query", "raw"]
 ContextSource = Literal["loaded_context_length", "max_context_length", "declared_default"]
 EndpointOrigin = Literal["configured", "auto_discovered", "static", "cloud", "none"]
@@ -40,6 +40,19 @@ CURATED_CHAT_PATTERNS: tuple[str, ...] = (
     "gemma-4",
     "qwen2.5",
     "llama-3",
+)
+
+CURATED_JUDGE_PATTERNS: tuple[str, ...] = (
+    "granite-guardian-4",
+    "granite-guardian-3",
+    "granite-guardian",
+)
+
+JUDGE_NAME_MARKERS: tuple[str, ...] = (
+    "granite-guardian",
+    "guardian-",
+    "llama-guard",
+    "shieldgemma",
 )
 
 CURATED_EMBEDDING_PATTERNS: tuple[str, ...] = (
@@ -164,6 +177,7 @@ class WireMetadata:
     capabilities_observed: bool = False
     reasoning: Any | None = None
     family: str = ""
+    concurrency_slots: int | None = None
 
 
 @dataclass(frozen=True)
@@ -175,6 +189,84 @@ class WireCatalog:
     models: tuple[WireModel, ...] = ()
     metadata: Mapping[str, WireMetadata] = field(default_factory=dict)
     live: bool = True
+
+
+@dataclass(frozen=True)
+class TokenLogprob:
+    """Single generated token with optional top-K logprob alternatives."""
+
+    token: str
+    logprob: float
+    top_logprobs: tuple[tuple[str, float], ...] = ()
+
+
+@dataclass(frozen=True)
+class RawCompletion:
+    """Server-agnostic completion payload returned by ``chat_complete_raw``."""
+
+    content: str
+    reasoning_content: str = ""
+    logprobs: tuple[TokenLogprob, ...] = ()
+    finish_reason: str | None = None
+
+
+@dataclass(frozen=True)
+class JudgeSpec:
+    """Pure family-level BYOC judge prompt, sampling, and score-parsing contract."""
+
+    family: str
+    format_id: str
+    supports_think: bool
+    supports_logprobs: bool
+    supports_documents: bool
+    yes_tokens: frozenset[str]
+    no_tokens: frozenset[str]
+    default_max_tokens_fast: int
+    default_max_tokens_think: int
+    default_max_context: int
+
+
+def resolve_judge_spec(model_id: str, family_hint: str = "") -> JudgeSpec:
+    """Resolve the family-level ``JudgeSpec`` for a judge model."""
+    haystack = f"{model_id} {family_hint}".lower()
+    if "granite-guardian-4" in haystack or "granite4" in haystack:
+        return JudgeSpec(
+            family="granite-guardian-4",
+            format_id="gg4-byoc-v1",
+            supports_think=True,
+            supports_logprobs=True,
+            supports_documents=True,
+            yes_tokens=frozenset({"yes", "Yes", "YES"}),
+            no_tokens=frozenset({"no", "No", "NO"}),
+            default_max_tokens_fast=24,
+            default_max_tokens_think=768,
+            default_max_context=8192,
+        )
+    if "granite-guardian-3" in haystack or "granite-guardian" in haystack or "guardian" in haystack:
+        return JudgeSpec(
+            family="granite-guardian-3",
+            format_id="gg3-risk-v1",
+            supports_think="3.3" in haystack,
+            supports_logprobs=True,
+            supports_documents=True,
+            yes_tokens=frozenset({"yes", "Yes", "YES"}),
+            no_tokens=frozenset({"no", "No", "NO"}),
+            default_max_tokens_fast=24,
+            default_max_tokens_think=768,
+            default_max_context=8192,
+        )
+    return JudgeSpec(
+        family="instruct-judge",
+        format_id="instruct-v1",
+        supports_think=False,
+        supports_logprobs=True,
+        supports_documents=False,
+        yes_tokens=frozenset({"yes", "Yes", "YES"}),
+        no_tokens=frozenset({"no", "No", "NO"}),
+        default_max_tokens_fast=32,
+        default_max_tokens_think=512,
+        default_max_context=8192,
+    )
 
 
 @dataclass(frozen=True)
@@ -384,7 +476,7 @@ def classify_model_kind(
     *,
     force_embedding: bool = False,
 ) -> ModelKind:
-    """Classify a model as ``chat`` or ``embedding``."""
+    """Classify a model as ``chat``, ``embedding``, or ``judge``."""
     if force_embedding:
         return "embedding"
     if meta is not None and meta.kind is not None:
@@ -402,6 +494,9 @@ def classify_model_kind(
     lowered = wire_model.id.lower()
     if any(marker in lowered for marker in EMBEDDING_NAME_MARKERS):
         return "embedding"
+    family_lowered = meta.family.lower() if meta is not None and meta.family else ""
+    if any(marker in lowered or marker in family_lowered for marker in JUDGE_NAME_MARKERS):
+        return "judge"
     return "chat"
 
 
