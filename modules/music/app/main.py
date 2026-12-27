@@ -25,6 +25,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from app.config import settings
+from app.integrations.listenbrainz import ListenBrainzClient, ListenBrainzPoller
 from app.obsidian import ObsidianClient
 from app.routes import router as routes_router
 from app.routes.idea import router as idea_router
@@ -53,10 +54,26 @@ REGISTRATION_PAYLOAD = {
         {"path": "history/window", "description": "get practice history within a date window"},
         {"path": "history/summary", "description": "get overall practice summary and streak metrics"},
         {"path": "routine/build", "description": "build a history-aware practice routine"},
+        {"path": "routine/plan", "description": "generate a multi-week progressive practice plan"},
         {"path": "routine/list", "description": "list saved practice routines"},
         {"path": "routine/feedback", "description": "record feedback and rating for a practice routine"},
         {"path": "discovery/listenbrainz", "description": "get recent listens and recommendations from ListenBrainz"},
+        {"path": "discovery/listenbrainz/enrich", "description": "enrich a vault note with ListenBrainz listens"},
         {"path": "discovery/discogs", "description": "get Discogs wantlist and similar release recommendations"},
+        {"path": "discovery/discogs/wantlist", "description": "add a Discogs release to wantlist and enrich an idea note"},
+        {"path": "discovery/recommendations", "description": "get paired ListenBrainz and Discogs recommendations"},
+        {"path": "audio/metronome/grid", "description": "generate a deterministic metronome click grid"},
+        {"path": "audio/metronome/tap", "description": "calculate BPM from tap-tempo timestamps"},
+        {"path": "audio/tuner/analyze", "description": "analyze a pitch frequency against a tuning preset"},
+        {"path": "audio/tuner/presets", "description": "list built-in instrument tuning presets"},
+        {"path": "audio/analyze", "description": "analyze WAV audio DSP metrics and optionally attach to a note"},
+        {"path": "audio/transcribe", "description": "transcribe WAV audio to key, chords, melody, and ABC notation"},
+        {"path": "daw/parse", "description": "parse Ableton, FL Studio, or REAPER project metadata"},
+        {"path": "daw/link", "description": "link parsed DAW project metadata to a vault note"},
+        {"path": "gamification/report", "description": "get practice streak, XP, level, and challenge summary"},
+        {"path": "gamification/badges", "description": "list earned and locked practice achievement badges"},
+        {"path": "gamification/goals", "description": "list or create practice goals"},
+        {"path": "gamification/goals/update", "description": "update status of an existing practice goal"},
     ],
 }
 
@@ -132,9 +149,29 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         except Exception:
             logger.exception("Failed to seed music/ hub-mesh at startup")
         heartbeat_task = asyncio.create_task(_registration_heartbeat())
+        poller_task: asyncio.Task[None] | None = None
+        if settings.music_listenbrainz_enabled:
+            poller = ListenBrainzPoller(
+                ListenBrainzClient(
+                    username=settings.listenbrainz_user or None,
+                    token=settings.listenbrainz_token or None,
+                    enabled=True,
+                ),
+                poll_interval=float(settings.listenbrainz_poll_interval_seconds),
+            )
+            app.state.listenbrainz_poller = poller
+            poller_task = asyncio.create_task(poller.run_forever())
+        else:
+            app.state.listenbrainz_poller = None
         try:
             yield
         finally:
+            if poller_task is not None:
+                poller_task.cancel()
+                try:
+                    await poller_task
+                except asyncio.CancelledError:
+                    pass
             heartbeat_task.cancel()
             try:
                 await heartbeat_task
@@ -145,7 +182,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 app = FastAPI(
     title="Music Module",
-    version="0.4.4",
+    version="0.6.0",
     description="Music Lesson Tracker module for Sentinel of Mnemosyne",
     lifespan=lifespan,
 )

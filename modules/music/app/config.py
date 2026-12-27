@@ -32,6 +32,15 @@ class Settings(BaseSettings):
     obsidian_base_url: str = "http://host.docker.internal:27123"
     obsidian_api_key: str = ""  # blank if Obsidian REST API auth disabled
 
+    # ListenBrainz & Discogs integrations (Wave 1 / v0.6.0)
+    music_listenbrainz_enabled: bool = False
+    listenbrainz_user: str = ""
+    listenbrainz_token: str = ""
+    listenbrainz_poll_interval_seconds: int = 300
+    music_discogs_enabled: bool = False
+    discogs_username: str = ""
+    discogs_token: str = ""
+
     @model_validator(mode="before")
     @classmethod
     def load_secrets(cls, values: Any) -> Any:
@@ -41,6 +50,8 @@ class Settings(BaseSettings):
         for field_name, secret_name in (
             ("sentinel_api_key", "sentinel_api_key"),
             ("obsidian_api_key", "obsidian_api_key"),
+            ("listenbrainz_token", "listenbrainz_token"),
+            ("discogs_token", "discogs_token"),
         ):
             file_val = _read_secret(secret_name)
             if file_val:

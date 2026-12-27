@@ -29,10 +29,12 @@ from app.history import (
     _parse_frontmatter,
     load_practice_sessions,
 )
-from app.notes import _dump_yaml, resolve_unique_path
+from app.notes import _dump_yaml, mutate_note_document, parse_note_document, resolve_unique_path
 from app.pedagogy import (
     INSTRUMENT_PROFILES,
     allocate_time_budget,
+    build_periodization_skeleton,
+    check_prohibited_content,
     compute_tempo_progression,
     validate_routine_guardrails,
 )
@@ -41,12 +43,15 @@ from app.routine_models import (
     GeneratedRoutine,
     HistorySummaryInput,
     InstrumentType,
+    MultiWeekPlan,
+    MultiWeekPlanRequest,
     ProductionTrack,
     RoutineBlock,
     RoutineRequest,
     SkillCategory,
     SkillLevel,
     TempoProgression,
+    WeekPlan,
     normalize_instrument,
 )
 from app.slugs import slugify
@@ -224,6 +229,7 @@ def _deterministic_block(
     request: RoutineRequest,
     piece_tempos: dict[str, tuple[int, int]],
     due_pieces: list[str],
+    recent_ratings_avg: float | None = None,
 ) -> RoutineBlock:
     """Construct a guardrail-compliant deterministic ``RoutineBlock``."""
     inst_name = _INSTRUMENT_DISPLAY[request.instrument]
@@ -257,6 +263,7 @@ def _deterministic_block(
             default_curr,
             default_target,
             skill_level=request.skill_level,
+            recent_ratings_avg=recent_ratings_avg,
         )
         return RoutineBlock(
             title=f"{inst_name} Control & Tempo Ladder",
@@ -318,7 +325,12 @@ def _deterministic_block(
         tempo: Optional[TempoProgression] = None
         if primary_piece and primary_piece in piece_tempos:
             curr, target = piece_tempos[primary_piece]
-            tempo = compute_tempo_progression(curr, target, skill_level=request.skill_level)
+            tempo = compute_tempo_progression(
+                curr,
+                target,
+                skill_level=request.skill_level,
+                recent_ratings_avg=recent_ratings_avg,
+            )
         return RoutineBlock(
             title=f"Repertoire Focus: {topic}",
             category=SkillCategory.REPERTOIRE,
@@ -360,6 +372,9 @@ def build_deterministic_routine(
     )
 
     due_pieces = effective_history.due_pieces if effective_history else []
+    recent_ratings_avg = (
+        effective_history.recent_ratings_avg if effective_history else None
+    )
     tempos = piece_tempos or {}
 
     blocks: list[RoutineBlock] = []
@@ -374,18 +389,23 @@ def build_deterministic_routine(
                 request,
                 tempos,
                 due_pieces,
+                recent_ratings_avg=recent_ratings_avg,
             )
         )
 
     inst_display = _INSTRUMENT_DISPLAY[request.instrument]
     title = f"{inst_display} Practice Routine ({request.duration_minutes}m)"
     raw_slug = slug_override or f"{request.instrument.value}-{request.duration_minutes}m"
+    ratings_influenced = recent_ratings_avg is not None and (
+        recent_ratings_avg <= 2.5 or recent_ratings_avg >= 4.2
+    )
     adapted = bool(
         effective_history
         and (
             effective_history.total_sessions > 0
             or effective_history.under_practiced_categories
             or effective_history.due_pieces
+            or ratings_influenced
         )
     )
 
@@ -634,11 +654,8 @@ def append_feedback_to_note(
 ) -> str:
     """Update YAML frontmatter and append a feedback entry to a routine note."""
     date_str = recorded_date or datetime.now(timezone.utc).date().isoformat()
-    fm = _parse_frontmatter(content) or {}
-    if rating is not None:
-        fm["rating"] = rating
-    fm["completed"] = completed
-    existing_feedback = fm.get("feedback")
+    parsed = parse_note_document(content)
+    existing_feedback = parsed.frontmatter.get("feedback")
     feedback_list = list(existing_feedback) if isinstance(existing_feedback, list) else []
     feedback_list.append(
         {
@@ -648,35 +665,247 @@ def append_feedback_to_note(
             "notes": notes,
         }
     )
-    fm["feedback"] = feedback_list
-
-    # Strip existing frontmatter to rebuild cleanly.
-    body = content
-    if content.startswith("---"):
-        lines = content.splitlines()
-        for idx in range(1, len(lines)):
-            if lines[idx].strip() == "---":
-                body = "\n".join(lines[idx + 1 :]).lstrip("\n")
-                break
+    fm_updates: dict[str, Any] = {
+        "completed": completed,
+        "feedback": feedback_list,
+    }
+    if rating is not None:
+        fm_updates["rating"] = rating
 
     rating_label = f" | Rating: {rating}/5" if rating is not None else ""
     status_label = "Completed" if completed else "Incomplete"
     entry_line = f"- **{date_str}** ({status_label}{rating_label}): {notes}".rstrip()
+    return mutate_note_document(
+        content,
+        frontmatter_updates=fm_updates,
+        section_heading="## Feedback",
+        section_content=entry_line,
+        section_mode="append",
+    )
 
-    schema_match = re.search(r"\n```_schema\n", body)
-    if schema_match:
-        main_body = body[: schema_match.start()].rstrip("\n")
-        schema_tail = body[schema_match.start() :].lstrip("\n")
-    else:
-        main_body = body.rstrip("\n")
-        schema_tail = ""
 
-    if "## Feedback" in main_body:
-        main_body = f"{main_body}\n{entry_line}"
-    else:
-        main_body = f"{main_body}\n\n## Feedback\n{entry_line}"
+def record_routine_session_log(
+    content: str,
+    *,
+    session_date: str,
+    session_path: str,
+) -> str:
+    """Record a completed practice session log reference on a saved routine note (RTN-05)."""
+    parsed = parse_note_document(content)
+    existing_logs = parsed.frontmatter.get("session_logs")
+    logs_list = list(existing_logs) if isinstance(existing_logs, list) else []
+    logs_list.append({"date": session_date, "session_path": session_path})
 
-    fm_block = f"---\n{_dump_yaml(fm)}\n---"
-    if schema_tail:
-        return f"{fm_block}\n\n{main_body}\n\n{schema_tail}\n"
-    return f"{fm_block}\n\n{main_body}\n"
+    session_target = session_path.removesuffix(".md")
+    entry_line = f"- **{session_date}**: [[{session_target}]]"
+    return mutate_note_document(
+        content,
+        frontmatter_updates={"completed": True, "session_logs": logs_list},
+        section_heading="## Session Logs",
+        section_content=entry_line,
+        section_mode="append",
+    )
+
+
+def _apply_bpm_delta(session: GeneratedRoutine, delta: int) -> GeneratedRoutine:
+    """Shift tempo progression start_bpm forward by ``delta`` without exceeding target_bpm."""
+    if delta <= 0:
+        return session
+    updated_blocks: list[RoutineBlock] = []
+    changed = False
+    for block in session.blocks:
+        if block.tempo_progression is not None:
+            tp = block.tempo_progression
+            new_start = min(tp.target_bpm, tp.start_bpm + delta)
+            if new_start != tp.start_bpm:
+                changed = True
+                block = block.model_copy(
+                    update={
+                        "tempo_progression": tp.model_copy(
+                            update={"start_bpm": new_start}
+                        )
+                    }
+                )
+        updated_blocks.append(block)
+    if not changed:
+        return session
+    return session.model_copy(update={"blocks": updated_blocks})
+
+
+def _validate_plan_guardrails(plan: MultiWeekPlan) -> None:
+    """Ensure every week and session in ``plan`` passes Pitfall 8 guardrails."""
+    for text in (plan.title,):
+        matches = check_prohibited_content(text)
+        if matches:
+            raise ValueError(
+                f"Multi-week plan title failed Pitfall 8 guardrails: {', '.join(matches)}"
+            )
+    for week in plan.weekly_plans:
+        matches = check_prohibited_content(week.theme)
+        if matches:
+            raise ValueError(
+                f"Week {week.week_number} theme failed Pitfall 8 guardrails: {', '.join(matches)}"
+            )
+        for session in week.sessions:
+            validation = validate_routine_guardrails(session)
+            if not validation.valid:
+                raise ValueError(
+                    f"Week {week.week_number} session {session.slug!r} failed guardrails: "
+                    + "; ".join(validation.errors)
+                )
+
+
+def build_deterministic_multi_week_plan(
+    request: MultiWeekPlanRequest,
+    *,
+    history_summary: HistorySummaryInput | None = None,
+    piece_tempos: dict[str, tuple[int, int]] | None = None,
+) -> MultiWeekPlan:
+    """Build a deterministic, guardrail-validated ``MultiWeekPlan`` (RTN-06)."""
+    effective_history = history_summary or request.history
+    inst_display = _INSTRUMENT_DISPLAY[request.instrument]
+    skeleton = build_periodization_skeleton(request.weeks)
+
+    weekly_plans: list[WeekPlan] = []
+    for week_entry in skeleton:
+        week_num = int(week_entry["week_number"])  # type: ignore[arg-type]
+        theme = str(week_entry["theme"])
+        intensity = float(week_entry["intensity_factor"])  # type: ignore[arg-type]
+        bpm_delta = int(week_entry["target_bpm_delta"])  # type: ignore[arg-type]
+
+        sessions: list[GeneratedRoutine] = []
+        for session_idx in range(1, request.sessions_per_week + 1):
+            session_req = RoutineRequest(
+                instrument=request.instrument,
+                duration_minutes=request.session_duration_minutes,
+                skill_level=request.skill_level,
+                goal=request.goal,
+                history=effective_history,
+            )
+            session = build_deterministic_routine(
+                session_req,
+                history_summary=effective_history,
+                piece_tempos=piece_tempos,
+                slug_override=f"{request.instrument.value}-w{week_num}-s{session_idx}",
+            )
+            session = session.model_copy(
+                update={
+                    "title": (
+                        f"{inst_display} Week {week_num} Session {session_idx} "
+                        f"({request.session_duration_minutes}m)"
+                    )
+                }
+            )
+            session = _apply_bpm_delta(session, bpm_delta)
+            sessions.append(session)
+
+        weekly_plans.append(
+            WeekPlan(
+                week_number=week_num,
+                theme=theme,
+                intensity_factor=intensity,
+                target_bpm_delta=bpm_delta,
+                sessions=sessions,
+            )
+        )
+
+    plan = MultiWeekPlan(
+        title=f"{inst_display} {request.weeks}-Week Progressive Plan",
+        instrument=request.instrument,
+        weeks=request.weeks,
+        sessions_per_week=request.sessions_per_week,
+        weekly_plans=weekly_plans,
+        disclaimer=DEFAULT_SAFETY_DISCLAIMER,
+    )
+    _validate_plan_guardrails(plan)
+    return plan
+
+
+def render_multi_week_plan_note(
+    plan: MultiWeekPlan,
+    *,
+    slug_override: str | None = None,
+) -> str:
+    """Render a ``MultiWeekPlan`` as a zero-orphan Obsidian markdown note (RTN-06)."""
+    plan_slug = slug_override or slugify(plan.title)
+    frontmatter: dict[str, Any] = {
+        "type": "routine-plan",
+        "slug": plan_slug,
+        "title": plan.title,
+        "instrument": _INSTRUMENT_DISPLAY[plan.instrument],
+        "instrument_slug": plan.instrument.value,
+        "weeks": plan.weeks,
+        "sessions_per_week": plan.sessions_per_week,
+        "disclaimer": plan.disclaimer,
+        "listenbrainz_context": None,
+        "discogs_context": None,
+    }
+
+    table_lines = [
+        "## Weekly Periodization",
+        "| Week | Theme | Intensity | Target BPM Delta | Sessions |",
+        "|---|---|---|---|---|",
+    ]
+    for week in plan.weekly_plans:
+        table_lines.append(
+            f"| {week.week_number} | {week.theme} | {week.intensity_factor:.2f}x "
+            f"| +{week.target_bpm_delta} BPM | {len(week.sessions)} |"
+        )
+
+    sections = [
+        f"# {plan.title}",
+        f"> {plan.disclaimer}",
+        "\n".join(table_lines),
+        "## Links\n- [[index]]",
+    ]
+
+    schema: dict[str, Any] = {
+        "title": plan.title,
+        "slug": plan_slug,
+        "wikilinks": ["index"],
+        "instrument": plan.instrument.value,
+        "weeks": plan.weeks,
+        "sessions_per_week": plan.sessions_per_week,
+        "weekly_plans": [w.model_dump(mode="json") for w in plan.weekly_plans],
+        "disclaimer": plan.disclaimer,
+        "listenbrainz_context": None,
+        "discogs_context": None,
+    }
+
+    fm_block = f"---\n{_dump_yaml(frontmatter)}\n---"
+    body = "\n\n".join(sections)
+    schema_block = f"```_schema\n{_dump_yaml(schema)}\n```"
+    return f"{fm_block}\n\n{body}\n\n{schema_block}\n"
+
+
+async def generate_multi_week_plan(
+    request: MultiWeekPlanRequest,
+    vault_client: RoutineVaultClient | None = None,
+    *,
+    save: bool = True,
+) -> tuple[MultiWeekPlan, str | None]:
+    """Generate, guardrail-validate, and optionally persist a multi-week plan (RTN-06)."""
+    history_summary = request.history
+    piece_tempos: dict[str, tuple[int, int]] = {}
+    if vault_client is not None and history_summary is None:
+        history_summary, piece_tempos = await build_history_summary(
+            vault_client, request.instrument
+        )
+
+    plan = build_deterministic_multi_week_plan(
+        request,
+        history_summary=history_summary,
+        piece_tempos=piece_tempos,
+    )
+
+    saved_path: str | None = None
+    if save and vault_client is not None:
+        base_slug = slugify(plan.title)
+        path, unique_slug = await resolve_unique_path(
+            vault_client, ROUTINES_DIR, base_slug
+        )
+        note_markdown = render_multi_week_plan_note(plan, slug_override=unique_slug)
+        await vault_client.put_note(path, note_markdown)
+        saved_path = path
+
+    return plan, saved_path

@@ -12,17 +12,25 @@ import yaml
 from app.main import app
 from app.models import PieceEntry, PracticeLogRequest
 from app.notes import render_practice_note
-from app.pedagogy import validate_routine_guardrails
+from app.pedagogy import check_prohibited_content, validate_routine_guardrails
 from app.routine_builder import (
+    _validate_plan_guardrails,
+    append_feedback_to_note,
+    build_deterministic_multi_week_plan,
     build_deterministic_routine,
     build_history_summary,
+    generate_multi_week_plan,
     generate_routine,
+    record_routine_session_log,
+    render_multi_week_plan_note,
     render_routine_note,
 )
 from app.routine_models import (
     DEFAULT_SAFETY_DISCLAIMER,
     GeneratedRoutine,
+    HistorySummaryInput,
     InstrumentType,
+    MultiWeekPlanRequest,
     ProductionTrack,
     RoutineBlock,
     RoutineRequest,
@@ -293,3 +301,143 @@ async def test_http_routine_build_list_and_feedback_roundtrip() -> None:
                 },
             )
             assert missing_resp.status_code == 404
+
+
+def test_deterministic_routine_wires_ratings_and_adapted_flag() -> None:
+    low_req = RoutineRequest(
+        instrument=InstrumentType.ELECTRIC_GUITAR,
+        duration_minutes=45,
+        history=HistorySummaryInput(recent_ratings_avg=2.2),
+    )
+    low_routine = build_deterministic_routine(low_req)
+    assert low_routine.adapted_from_history is True
+    tech_block = next(b for b in low_routine.blocks if b.category == SkillCategory.TECHNIQUE)
+    assert tech_block.tempo_progression is not None
+    assert tech_block.tempo_progression.increment_bpm == 2
+    assert tech_block.tempo_progression.clean_reps_required == 4
+
+    neutral_req = RoutineRequest(
+        instrument=InstrumentType.ELECTRIC_GUITAR,
+        duration_minutes=45,
+        history=HistorySummaryInput(recent_ratings_avg=3.5),
+    )
+    neutral_routine = build_deterministic_routine(neutral_req)
+    assert neutral_routine.adapted_from_history is False
+
+
+def test_record_routine_session_log_updates_frontmatter_and_preserves_schema() -> None:
+    routine = build_deterministic_routine(
+        RoutineRequest(instrument=InstrumentType.PIANO, duration_minutes=30)
+    )
+    note = render_routine_note(routine)
+    logged = record_routine_session_log(
+        note,
+        session_date="2026-12-27",
+        session_path="music/practice-log/2026-12-27-piano.md",
+    )
+    assert "## Session Logs" in logged
+    assert "[[music/practice-log/2026-12-27-piano]]" in logged
+    assert "```_schema" in logged
+
+    fm = yaml.safe_load(logged.split("---", 2)[1])
+    assert fm["completed"] is True
+    assert fm["session_logs"] == [
+        {"date": "2026-12-27", "session_path": "music/practice-log/2026-12-27-piano.md"}
+    ]
+
+    # Appending feedback afterwards keeps Session Logs intact
+    with_fb = append_feedback_to_note(logged, rating=4, notes="Solid flow", completed=True)
+    assert "## Session Logs" in with_fb
+    assert "## Feedback" in with_fb
+    assert "```_schema" in with_fb
+
+
+@pytest.mark.parametrize("instrument", list(InstrumentType))
+def test_multi_week_plan_deterministic_and_pitfall8_safe(
+    instrument: InstrumentType,
+) -> None:
+    plan_req = MultiWeekPlanRequest(
+        instrument=instrument,
+        weeks=4,
+        sessions_per_week=3,
+        session_duration_minutes=40,
+        skill_level=SkillLevel.INTERMEDIATE,
+    )
+    plan = build_deterministic_multi_week_plan(plan_req)
+    assert plan.weeks == 4
+    assert len(plan.weekly_plans) == 4
+    assert plan.weekly_plans[3].intensity_factor == 0.85  # Consolidation week
+
+    for week in plan.weekly_plans:
+        assert len(week.sessions) == 3
+        assert check_prohibited_content(week.theme) == []
+        for session in week.sessions:
+            assert session.duration_minutes == 40
+            validation = validate_routine_guardrails(session)
+            assert validation.valid, validation.errors
+            assert validation.prohibited_matches == []
+
+    # Note rendering includes required frontmatter, disclaimer, table, wikilink, and _schema
+    note = render_multi_week_plan_note(plan)
+    assert DEFAULT_SAFETY_DISCLAIMER in note
+    assert "## Weekly Periodization" in note
+    assert "[[index]]" in note
+    assert "```_schema" in note
+
+    fm = yaml.safe_load(note.split("---", 2)[1])
+    assert fm["type"] == "routine-plan"
+    assert fm["listenbrainz_context"] is None
+    assert fm["discogs_context"] is None
+
+    schema_text = note.split("```_schema\n", 1)[1].rsplit("```", 1)[0]
+    schema_data = yaml.safe_load(schema_text)
+    assert schema_data["listenbrainz_context"] is None
+    assert schema_data["discogs_context"] is None
+
+
+def test_multi_week_plan_guardrail_rejects_prohibited_theme() -> None:
+    plan = build_deterministic_multi_week_plan(
+        MultiWeekPlanRequest(instrument=InstrumentType.ELECTRIC_GUITAR, weeks=2, sessions_per_week=1)
+    )
+    bad_week = plan.weekly_plans[0].model_copy(update={"theme": "Posture & Wrist Stretching"})
+    bad_plan = plan.model_copy(update={"weekly_plans": [bad_week, plan.weekly_plans[1]]})
+    with pytest.raises(ValueError, match="Pitfall 8"):
+        _validate_plan_guardrails(bad_plan)
+
+
+async def test_http_routine_plan_endpoint_save_and_nosave() -> None:
+    vault = FakeVault()
+    app.state.obsidian_client = vault
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://testserver",
+    ) as client:
+        resp = await client.post(
+            "/routine/plan",
+            json={
+                "instrument": "piano",
+                "weeks": 4,
+                "sessions_per_week": 2,
+                "session_duration_minutes": 30,
+                "skill_level": "beginner",
+                "save": True,
+            },
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["saved_path"] == "music/routines/piano-keys-4-week-progressive-plan.md"
+        assert data["saved_path"] in vault.notes
+        assert len(data["plan"]["weekly_plans"]) == 4
+
+        nosave_resp = await client.post(
+            "/routine/plan",
+            json={
+                "instrument": "bass",
+                "weeks": 2,
+                "sessions_per_week": 2,
+                "save": False,
+            },
+        )
+        assert nosave_resp.status_code == 200
+        assert nosave_resp.json()["saved_path"] is None

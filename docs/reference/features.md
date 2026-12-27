@@ -1,7 +1,7 @@
 # Feature reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.57.3`, Discord interface `v0.6.2`, Pathfinder module `v1.3.3`, Music module `v0.4.4`, Shared `v0.2.2` (Unified Release `sentinel-v0.58.2`)
+**Version audit:** Sentinel Core `v0.57.3`, Discord interface `v0.6.2`, Pathfinder module `v1.3.3`, Music module `v0.6.0`, Shared `v0.2.2` (Unified Release `sentinel-v0.58.2`)
 
 This is a reference list of shipped capabilities. For setup steps, see [How to install and run Sentinel](../how-to/install.md). For command syntax, see [Discord Command Reference](discord-commands.md). For route-level details, see [API and contracts reference](api-and-contracts.md).
 
@@ -64,18 +64,21 @@ The Pathfinder module registers with Sentinel Core as `pathfinder` and runs unde
 
 ---
 
-## Music Module (`v0.4.4`)
+## Music Module (`v0.6.0`)
 
-The Music module registers with Sentinel Core as `music` and runs under the Docker Compose profile `music`.
+The Music module registers with Sentinel Core as `music` and runs under the Docker Compose profile `music` (42 shipped requirements).
 
 | Area | Features |
 |---|---|
 | Service & health | FastAPI service (`music-module`) with startup registration, 30s heartbeat, and `GET /healthz` |
-| Practice & lesson logging | `POST /practice/log` and `POST /lesson/log` (`LOG-01..07`) writing structured notes with deterministic piece slugging and collision-safe paths |
-| Idea capture | `POST /idea/capture` (`IDEA-01..03`) writing structured idea notes with wikilinks |
+| Practice & lesson logging | `POST /practice/log` and `POST /lesson/log` (`LOG-01..07`) writing structured notes with deterministic piece slugging, collision-safe paths, routine linking, and DAW/audio metadata |
+| Idea capture | `POST /idea/capture` (`IDEA-01..03`) writing structured idea notes with wikilinks, DAW metadata, and discovery context |
 | History & streaks | Deterministic `POST /history/piece`, `POST /history/window`, and `GET /history/summary` (`HIST-01..04`) |
-| Routine builder | Phase 52 `AI-SPEC.md`, deterministic pedagogy allocator, and `POST /routine/build`, `GET /routine/list`, `POST /routine/feedback` (`RTN-01..07`) |
-| Discovery, audio, DAW & badges | Fail-soft ListenBrainz & Discogs integrations (`GET /discovery/listenbrainz`, `GET /discovery/discogs`), deterministic metronome/tuner (`AUDIO-01..04`), DAW `.als`/JSON metadata parser (`DAW-01..02`), and streak/milestone badge evaluator (`GAME-01..02`) |
+| Routines & multi-week plans | Phase 52 `AI-SPEC.md`, deterministic pedagogy allocator, multi-week progressive plans (`POST /routine/plan`), ratings feedback loop (`POST /routine/feedback`), `POST /routine/build`, and `GET /routine/list` (`RTN-01..07`) |
+| Discovery (ListenBrainz & Discogs) | Feature-flagged (`MUSIC_LISTENBRAINZ_ENABLED`, `MUSIC_DISCOGS_ENABLED`) fail-soft ListenBrainz poller/enrichment, Discogs wantlist + release lookup, and paired recommendations (`GET`/`POST /discovery/listenbrainz`, `/discovery/listenbrainz/enrich`, `/discovery/discogs`, `/discovery/discogs/wantlist`, `/discovery/recommendations`) |
+| Audio, metronome & transcription | Pure-Python WAV metronome click grid & tap-tempo (`POST /audio/metronome/grid`, `/audio/metronome/tap`), YIN pitch tuner & built-in presets (`POST /audio/tuner/analyze`, `GET /audio/tuner/presets`), WAV DSP analysis (`POST /audio/analyze`), and Goertzel chromagram + K-S key + ABC transcription (`POST /audio/transcribe`) (`AUDIO-01..04`) |
+| DAW integration | Ableton (`.als`), REAPER (`.rpp`), and JSON DAW project parser with plugin extraction (`POST /daw/parse`) and vault note linking (`POST /daw/link`) (`DAW-01..02`) |
+| Gamification & goals | Streak/XP/level report (`GET /gamification/report`), piece and routine achievement badges (`GET /gamification/badges`), and persistent markdown goals under `music/goals/` (`GET`/`POST /gamification/goals`, `POST /gamification/goals/update`) (`GAME-01..02`) |
 | Vault integration | Direct `ObsidianClient` (`sentinel-shared`) seeding a zero-orphan 4-note `_schema` hub mesh under `music/` and trailing `_schema` blocks on all generated notes |
 | Sweep protection | `music/` protected by default in Sentinel Core `sweep_skip_prefixes` and `protected_namespaces` (`MUS-03`) |
 

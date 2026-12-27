@@ -33,6 +33,7 @@ All application commands are registered with `allowed_installs(guilds=True, user
 | | `routine build <instrument> [minutes] [level] [focus]` | Generate a structured practice routine |
 | | `routine list` | List saved practice routines |
 | | `routine feedback <slug> <notes> [rating]` | Submit feedback on a routine |
+| | *(Extended `v0.6.0` commands)* | Available via `:music` (multi-week plans, discovery, audio, DAW, badges, goals) |
 | `/pf` | `harvest <monsters>` | Generate PF2e monster harvesting DCs and craftables |
 | | `npc show \| stat \| say \| create \| update \| relate \| export \| import` | Manage NPCs, generate dialogue, export Foundry JSON, or import via Modal V2 `FileUpload` |
 | | `session start \| log \| undo \| show \| end` | Track PF2e session logs and recaps |
@@ -73,7 +74,7 @@ When `MESSAGE_CONTENT` is enabled (`DISCORD_MESSAGE_CONTENT=auto` with Portal in
 
 - `:<subcommand>` — second-brain capture/recall verbs documented in [/sen Subcommands](#sen-subcommands).
 - `:pf <noun> <verb> ...` — Pathfinder 2e module commands (`npc`, `harvest`, `rule`, `session`, `ingest`, `cartosia`, `foundry`, `player`).
-- `:music <subcommand> ...` — Music module commands (`help`, `status`, `practice`, `lesson`, `idea`).
+- `:music <subcommand> ...` — Music module commands (`help`, `status`, `practice`/`log`, `lesson`, `idea`, `history`, `stats`/`streak`, `routine`, `routines`, `listens`, `enrich`, `discogs`, `want`, `recs`, `metronome`, `tap`, `tuner`, `audio`, `daw`, `badges`, `goals`/`goal`).
 - Plain text (no `:` prefix) inside a `/sen` thread — routed straight to the AI for free-form conversation.
 
 ---
@@ -666,19 +667,46 @@ The `question_id` is operator-chosen — there is no auto-generated id from `:pf
 |---|---|---|
 | `:music help` | — | Show Music module command usage guide |
 | `:music status` | — | Check Music module health (`GET /modules/music/healthz`) |
-| `:music practice <instrument> \| <minutes> [\| key=value ...]` | required | Log a practice session (`POST /modules/music/practice/log`) |
+| `:music practice <instrument> \| <minutes> [\| key=value ...]` | required | Log a practice session (`POST /modules/music/practice/log`); alias `:music log` |
 | `:music lesson <topics comma-separated> [\| key=value ...]` | required | Log a music lesson (`POST /modules/music/lesson/log`) |
 | `:music idea <title> [\| key=value ...]` | required | Capture a musical idea (`POST /modules/music/idea/capture`) |
-| `:music history <piece \| days=N \| YYYY-MM-DD..YYYY-MM-DD>` | required | Query piece BPM progression or practice window (`POST /modules/music/history/piece`, `/history/window`) |
+| `:music history [piece \| days=N \| YYYY-MM-DD..YYYY-MM-DD]` | optional | Query piece BPM progression or practice window (`POST /modules/music/history/piece`, `/history/window`) |
 | `:music stats` / `:music streak` | — | Show cumulative practice totals and streaks (`GET /modules/music/history/summary`) |
-| `:music routine <instrument> [minutes=N] [level=...] [focus=...]` | required | Build and save a pedagogy-balanced practice routine (`POST /modules/music/routine/build`) |
+| `:music routine <instrument> [minutes=N] [level=...] [focus=...] [pieces=...] [track=...] [save=true\|false]` | required | Build and optionally save a pedagogy-balanced practice routine (`POST /modules/music/routine/build`) |
+| `:music routine plan <instrument> [weeks=4] [sessions=4] [minutes=45] [level=...] [goal=...] [save=true\|false]` | required | Generate a multi-week progressive practice plan (`POST /modules/music/routine/plan`) |
 | `:music routines` | — | List saved practice routines (`GET /modules/music/routine/list`) |
-| `:music routine feedback <slug> <notes>` | required | Record routine completion feedback (`POST /modules/music/routine/feedback`) |
+| `:music routine feedback <slug> <notes> [\| rating=1..5 \| completed=true\|false]` | required | Record routine completion feedback (`POST /modules/music/routine/feedback`) |
+| `:music listens [count=10] [username=...]` | optional | Fetch recent ListenBrainz listens and recommendations (`GET /modules/music/discovery/listenbrainz`) |
+| `:music enrich <note_path> [count=5] [username=...]` | required | Attach recent ListenBrainz listens to a vault note (`POST /modules/music/discovery/listenbrainz/enrich`) |
+| `:music discogs [query=... \| release=123] [limit=10]` | optional | Query Discogs wantlist and similar releases (`GET /modules/music/discovery/discogs`) |
+| `:music want <release_id> [\| notes=... \| idea=<slug> \| rating=0..5]` | required | Add a Discogs release to wantlist and optionally enrich an idea note (`POST /modules/music/discovery/discogs/wantlist`) |
+| `:music recs [count=10] [limit=10]` | optional | Fetch paired ListenBrainz and Discogs recommendations (`POST /modules/music/discovery/recommendations`) |
+| `:music metronome <bpm> [time=4/4] [bars=4] [sub=1] [countin=0]` | required | Generate a deterministic metronome click grid (`POST /modules/music/audio/metronome/grid`) |
+| `:music tap <ms1,ms2,...>` | required | Estimate BPM from tap-tempo timestamps (`POST /modules/music/audio/metronome/tap`) |
+| `:music tuner <hz> [preset=guitar_standard]` | required | Analyze pitch frequency against a tuning preset (`POST /modules/music/audio/tuner/analyze`) |
+| `:music tuner presets` | — | List built-in instrument tuning presets (`GET /modules/music/audio/tuner/presets`) |
+| `:music audio analyze <file_or_b64> [\| note=<path>]` | required | Analyze WAV audio DSP metrics and optionally attach to a note (`POST /modules/music/audio/analyze`) |
+| `:music audio transcribe <file_or_b64> [\| title=... \| instrument=... \| save=true\|false \| note=<path>]` | required | Transcribe WAV audio to key, chords, melody, and ABC notation (`POST /modules/music/audio/transcribe`) |
+| `:music daw parse <file_path> [\| create=idea\|practice \| instrument=... \| minutes=... \| daw=... \| title=... \| date=YYYY-MM-DD]` | required | Parse Ableton, FL Studio, or REAPER project metadata (`POST /modules/music/daw/parse`) |
+| `:music daw link <note_path> \| <project_path> [\| daw=... \| title=... \| bpm=...]` | required | Link parsed DAW project metadata to a vault note (`POST /modules/music/daw/link`) |
+| `:music badges` | — | List earned and locked achievement badges (`GET /modules/music/gamification/badges`) |
+| `:music goals` | — | List practice goals (`GET /modules/music/gamification/goals`) |
+| `:music goal set <title> \| <metric>=<target> [\| piece=... \| instrument=... \| deadline=YYYY-MM-DD]` | required | Create or overwrite a practice goal (`POST /modules/music/gamification/goals`) |
+| `:music goal update <goal_id> \| status=<active\|completed\|paused\|archived> [\| target=... \| title=... \| deadline=YYYY-MM-DD]` | required | Update an existing practice goal (`POST /modules/music/gamification/goals/update`) |
 
 Optional `key=value` fields:
-- `:music practice`: `pieces=Name@118/128,Other`, `focus=`, `mood=`, `energy=` (1–5), `goal=`, `reflection=`, `audio=`, `notes=`, `date=YYYY-MM-DD`
+- `:music practice` / `:music log`: `pieces=Name@118/128,Other`, `focus=`, `mood=`, `energy=` (1–5), `goal=`, `reflection=`, `audio=`, `routine=`, `daw=`, `daw_type=`, `notes=`, `date=YYYY-MM-DD`
 - `:music lesson`: `instructor=`, `instrument=`, `assignments=a,b`, `pieces=p1,p2`, `notes=`, `date=YYYY-MM-DD`
-- `:music idea`: `key=`, `bpm=`, `time=4/4`, `chords=a,b`, `melody=`, `instrument=`, `pieces=p1,p2`, `sessions=s1,s2`, `notes=`
+- `:music idea`: `key=`, `bpm=`, `time=4/4`, `chords=a,b`, `melody=`, `instrument=`, `pieces=p1,p2`, `sessions=s1,s2`, `daw=`, `daw_type=`, `notes=`
+- `:music routine`: `minutes=`, `level=`, `focus=`, `pieces=`, `track=`, `save=true|false`
+- `:music routine plan`: `weeks=4`, `sessions=4`, `minutes=45`, `level=`, `goal=`, `save=true|false`
+- `:music routine feedback`: `rating=1..5`, `completed=true|false`
+- `:music listens` / `:music enrich`: `count=`, `username=`
+- `:music discogs` / `:music want` / `:music recs`: `query=`, `release=`, `limit=`, `count=`, `notes=`, `idea=`, `note=`, `rating=0..5`, `username=`
+- `:music metronome` / `:music tuner`: `time=4/4`, `bars=4`, `sub=1`, `countin=0`, `preset=guitar_standard`
+- `:music audio analyze` / `:music audio transcribe`: `note=<path>`, `title=`, `instrument=`, `save=true|false`
+- `:music daw parse` / `:music daw link`: `create=idea|practice`, `instrument=`, `minutes=`, `daw=`, `title=`, `date=YYYY-MM-DD`, `bpm=`
+- `:music goal set` / `:music goal update`: `piece=`, `instrument=`, `deadline=YYYY-MM-DD`, `status=`, `target=`, `title=`
 
 ---
 
