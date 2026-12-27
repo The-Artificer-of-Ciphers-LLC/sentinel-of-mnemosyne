@@ -1,14 +1,14 @@
 # Sentinel of Mnemosyne — Roadmap
 
-Current status: **Active Development — Unified Release `sentinel-v0.58.0` (Core `v0.57.2`, Discord `v0.6.1`, Pathfinder `v1.3.1`, Music `v0.4.2`, Shared `v0.2.1`).**
+Current status: **Active Development — Unified Release `sentinel-v0.58.1` (Core `v0.57.3`, Discord `v0.6.2`, Pathfinder `v1.3.2`, Music `v0.4.3`, Shared `v0.2.2`).**
 
 | Component | Version |
 |---|---|
-| `core` (`sentinel-core`) | `0.57.2` |
-| `discord` (`interfaces/discord`) | `0.6.1` |
-| `pathfinder` (`modules/pathfinder`) | `1.3.1` |
-| `music` (`modules/music`) | `0.4.2` |
-| `shared` (`shared/`) | `0.2.1` |
+| `core` (`sentinel-core`) | `0.57.3` |
+| `discord` (`interfaces/discord`) | `0.6.2` |
+| `pathfinder` (`modules/pathfinder`) | `1.3.2` |
+| `music` (`modules/music`) | `0.4.3` |
+| `shared` (`shared/`) | `0.2.2` |
 
 For the full verified feature audit, gap-resolution plan, and detailed `v0.6.0`–`v1.0.0` execution plan, see the [Release Audit & Roadmap (2026)](docs/plans/RELEASE-AUDIT-AND-ROADMAP-2026.md), [Backlog Parallel Execution Plan](docs/plans/BACKLOG-PARALLEL-EXECUTION-PLAN.md), [Finalization Plan (Operator, Org & Downstream)](docs/plans/FINALIZATION-PLAN-OTHER-AREAS.md), [PRD](docs/PRD-Sentinel-of-Mnemosyne.md), and [Architecture Doc](docs/explanation/architecture.md).
 

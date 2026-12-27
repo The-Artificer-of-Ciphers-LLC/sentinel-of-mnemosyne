@@ -3,7 +3,7 @@
   "solution": {
     "display_name": "Sentinel of Mnemosyne",
     "tag_prefix": "sentinel-v",
-    "version": "0.58.0",
+    "version": "0.58.1",
     "changelog": "CHANGELOG.md",
     "deploy_assets": [
       "docs/deploy/docker-compose.ghcr.yml",
@@ -15,7 +15,9 @@
     "core": {
       "display_name": "Sentinel Core",
       "tag_prefix": "core-v",
-      "legacy_tag_prefixes": ["v"],
+      "legacy_tag_prefixes": [
+        "v"
+      ],
       "path": "sentinel-core",
       "version_files": [
         {
@@ -28,7 +30,9 @@
         }
       ],
       "changelog": "sentinel-core/CHANGELOG.md",
-      "depends_on": ["shared"],
+      "depends_on": [
+        "shared"
+      ],
       "docker": {
         "context": "./sentinel-core",
         "dockerfile": "./sentinel-core/Dockerfile",
@@ -66,7 +70,9 @@
         }
       ],
       "changelog": "interfaces/discord/CHANGELOG.md",
-      "depends_on": ["shared"],
+      "depends_on": [
+        "shared"
+      ],
       "docker": {
         "context": ".",
         "dockerfile": "./interfaces/discord/Dockerfile",
@@ -91,7 +97,9 @@
       ],
       "foundry_module_json": "modules/pathfinder/foundry-client/module.json",
       "changelog": "modules/pathfinder/CHANGELOG.md",
-      "depends_on": ["shared"],
+      "depends_on": [
+        "shared"
+      ],
       "docker": {
         "context": "./modules/pathfinder",
         "dockerfile": "./modules/pathfinder/Dockerfile",
@@ -120,7 +128,9 @@
         }
       ],
       "changelog": "modules/music/CHANGELOG.md",
-      "depends_on": ["shared"],
+      "depends_on": [
+        "shared"
+      ],
       "docker": {
         "context": "./modules/music",
         "dockerfile": "./modules/music/Dockerfile",

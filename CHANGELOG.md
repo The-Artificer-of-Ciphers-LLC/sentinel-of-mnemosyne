@@ -9,6 +9,15 @@ Tag format: `sentinel-v<version>` (individual component tags remain `<component>
 
 ## [Unreleased]
 
+## [0.58.1] - 2026-12-27
+
+### Fixed
+- Added `/run/secrets/` Docker secret loading (`sentinel_api_key`, `obsidian_api_key`) to `modules/pathfinder` (`1.3.2`) and `modules/music` (`0.4.3`), and mounted `obsidian_api_key` in Compose templates.
+- Fixed release bundle upload so `.env.sample` is published as `env.sample` (`scripts/release.py`) with `shopt -s dotglob nullglob` in `release.yml`.
+
+### Docs
+- Refreshed `README.md` per Diátaxis and updated `run-obsidian-in-docker.md`, `full-install-walkthrough.md`, and `install.md` from live deployment validation on `holodeck`.
+
 ## [0.58.0] - 2026-12-27
 
 ### Added

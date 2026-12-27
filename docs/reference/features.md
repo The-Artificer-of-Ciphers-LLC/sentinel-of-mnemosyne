@@ -1,13 +1,13 @@
 # Feature reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.57.2`, Discord interface `v0.6.1`, Pathfinder module `v1.3.1`, Music module `v0.4.2`, Shared `v0.2.1` (Unified Release `sentinel-v0.58.0`)
+**Version audit:** Sentinel Core `v0.57.3`, Discord interface `v0.6.2`, Pathfinder module `v1.3.2`, Music module `v0.4.3`, Shared `v0.2.2` (Unified Release `sentinel-v0.58.1`)
 
 This is a reference list of shipped capabilities. For setup steps, see [How to install and run Sentinel](../how-to/install.md). For command syntax, see [Discord Command Reference](discord-commands.md). For route-level details, see [API and contracts reference](api-and-contracts.md).
 
 ---
 
-## Sentinel Core (`v0.57.2`)
+## Sentinel Core (`v0.57.3`)
 
 | Area | Features |
 |---|---|
@@ -32,7 +32,7 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 
 ---
 
-## Discord Interface (`v0.6.1`)
+## Discord Interface (`v0.6.2`)
 
 | Area | Features |
 |---|---|
@@ -46,7 +46,7 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 
 ---
 
-## Pathfinder 2e Module (`v1.3.1`)
+## Pathfinder 2e Module (`v1.3.2`)
 
 The Pathfinder module registers with Sentinel Core as `pathfinder` and runs under the Docker Compose profile `pf2e`.
 
@@ -64,7 +64,7 @@ The Pathfinder module registers with Sentinel Core as `pathfinder` and runs unde
 
 ---
 
-## Music Module (`v0.4.2`)
+## Music Module (`v0.4.3`)
 
 The Music module registers with Sentinel Core as `music` and runs under the Docker Compose profile `music`.
 
@@ -85,7 +85,7 @@ The Music module registers with Sentinel Core as `music` and runs under the Dock
 
 | Area | Features |
 |---|---|
-| `sentinel-shared` (`v0.2.1`) | `SentinelCoreClient` (`complete()`, `embed()`, `judge()`), `judge_contract` (`JudgePort`, `JudgeRequest`, `JudgeVerdict`), `ObsidianClientCore` + mixins, and `graph_check` |
+| `sentinel-shared` (`v0.2.2`) | `SentinelCoreClient` (`complete()`, `embed()`, `judge()`), `judge_contract` (`JudgePort`, `JudgeRequest`, `JudgeVerdict`), `ObsidianClientCore` + mixins, and `graph_check` |
 | Apple Messages bridge | Tier-2 macOS-native bridge (`interfaces/imessage/bridge.py`), disabled by default |
 | Security tooling | `pentest-agent` + `ofelia` scheduler included in `docker-compose.yml`; 41-case `jailbreak_baseline.py` suite |
 

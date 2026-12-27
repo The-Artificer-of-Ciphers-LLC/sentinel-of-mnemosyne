@@ -9,6 +9,11 @@ Tag format: `core-v<version>` (legacy tags `v<version>` prior to component-scope
 
 ## [Unreleased]
 
+## [0.57.3] - 2026-12-27
+
+### Changed
+- Aligned `sentinel-core` container image with unified release `sentinel-v0.58.1` (`sentinel-shared` `0.2.2`).
+
 ## [0.57.2] - 2026-12-27
 
 ### Changed

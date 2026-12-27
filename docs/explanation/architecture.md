@@ -1,7 +1,7 @@
 # Sentinel of Mnemosyne — Architecture Explanation
 
 **Type:** Explanation (Diataxis)
-**Version audit:** Sentinel Core `v0.57.2`, Discord interface `v0.6.1`, Pathfinder module `v1.3.1`, Music module `v0.4.2`, Shared `v0.2.1` (Unified Release `sentinel-v0.58.0`)
+**Version audit:** Sentinel Core `v0.57.3`, Discord interface `v0.6.2`, Pathfinder module `v1.3.2`, Music module `v0.4.3`, Shared `v0.2.2` (Unified Release `sentinel-v0.58.1`)
 **Scope:** Core system (Path B) — interface layer, Sentinel Core container, AI provider layer, module API gateway, Obsidian vault, and module integrations.
 
 For the full API specification, env vars, ports, schemas, and file formats, see [`../reference/api-and-contracts.md`](../reference/api-and-contracts.md).
