@@ -271,5 +271,7 @@ def test_solution_check_and_bundle_manifest(tmp_path: Path) -> None:
     assert "sentinel-music:sentinel-v0.58.0" in pinned
     for img in ("sentinel-core", "sentinel-discord", "sentinel-pathfinder", "sentinel-music"):
         assert f"{img}:latest" not in pinned
+    assert (out_dir / "env.sample").is_file()
     notes = (out_dir / "release-notes.md").read_text(encoding="utf-8")
+    assert "env.sample" in notes
     assert "Sentinel of Mnemosyne 0.58.0" in notes

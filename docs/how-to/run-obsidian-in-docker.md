@@ -78,21 +78,31 @@ Start Sentinel with the `obsidian` profile:
 
 ## 3. Complete first-time browser UI setup
 
-1. Open `https://<server-ip>:3001` in your browser (HTTPS with a self-signed certificate is recommended so modern browsers enable WebRTC and clipboard features; use `http://<server-ip>:3000` only on localhost or behind a TLS reverse proxy, and override `OBSIDIAN_UI_HTTP_PORT` / `OBSIDIAN_UI_HTTPS_PORT` in `.env` if needed). If host port `27123` is already in use by desktop Obsidian, also set `OBSIDIAN_REST_HOST_PORT` in `.env`.
-2. In Obsidian's welcome screen, choose **Open folder as vault** and select `/vaults/Mnemosyne`.
+The container streams Obsidian directly in your browser (no desktop Obsidian install is required). Because Selkies requires a **Browser Secure Context** and its auto-generated certificate on `:3001` is issued only for `localhost`, plain `http://<server-ip>:3000` is rejected and `https://<server-ip>:3001` can trigger a WebSocket reconnect loop (`wss://` cert mismatch) in browsers such as Safari.
+
+For first-time setup from another machine on your LAN, open a temporary SSH tunnel and connect to `http://localhost:3000` (which browsers always treat as a Secure Context):
+
+```bash
+ssh -N -L 127.0.0.1:3000:127.0.0.1:3000 <user>@<server-host>
+```
+
+1. Open `http://localhost:3000` in your browser (or use a trusted TLS reverse proxy if exposing `:3000` over HTTPS on your LAN; override `OBSIDIAN_UI_HTTP_PORT` / `OBSIDIAN_UI_HTTPS_PORT` in `.env` if needed). If host port `27123` is already in use by desktop Obsidian, also set `OBSIDIAN_REST_HOST_PORT` in `.env`.
+2. In Obsidian's welcome screen, choose **Open** next to **Open folder as vault** and select **`/vaults/Mnemosyne`** *(do **not** choose "Create new vault", which nests a subfolder and hides `sentinel/persona.md`)*.
 3. Enable community plugins in **Settings → Community plugins → Turn on community plugins**.
 
 ---
 
 ## 4. Enable the Local REST API plugin and configure `.env`
 
-1. In Obsidian, go to **Settings → Community plugins → Browse**, install **Local REST API**, and enable it.
+1. In Obsidian, go to **Settings → Community plugins → Browse**, search for **Local REST API** (listed as **Local REST API with MCP** by Adam Coddington), install it, and enable it.
 2. Open the **Local REST API** plugin settings and enable **Enable Non-encrypted (HTTP) Server** on port `27123`.
 3. Copy the API key shown in the plugin settings into `secrets/obsidian_api_key`:
 
    ```bash
    echo -n "<obsidian_api_key>" > secrets/obsidian_api_key
    ```
+
+   *(Sentinel Core, Pathfinder, and Music all read `/run/secrets/obsidian_api_key` automatically.)*
 
 4. Choose how Sentinel Core (and Pathfinder/Music) reach the Local REST API inside the Docker network:
 
@@ -125,6 +135,8 @@ Start Sentinel with the `obsidian` profile:
    ```bash
    ./sentinel.sh --obsidian --obsidian-proxy up -d --force-recreate sentinel-core discord-bot
    ```
+
+   *(Note: `obsidian-api-proxy` shares `obsidian`'s network namespace via `network_mode: "service:obsidian"`. If you ever stop/start or recreate `obsidian` manually, also restart `obsidian-api-proxy` so it reattaches to `obsidian`'s new network namespace.)*
 
 ---
 

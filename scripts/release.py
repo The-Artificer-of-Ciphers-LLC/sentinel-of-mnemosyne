@@ -530,9 +530,11 @@ def cmd_bundle_manifest(
                 compose_text,
             )
             (out_dir / src.name).write_text(pinned_text, encoding="utf-8")
+            asset_names.append(src.name)
         else:
-            shutil.copy2(src, out_dir / src.name)
-        asset_names.append(src.name)
+            dest_name = src.name.lstrip(".") or src.name
+            shutil.copy2(src, out_dir / dest_name)
+            asset_names.append(dest_name)
 
     bom = {
         "schema_version": 1,

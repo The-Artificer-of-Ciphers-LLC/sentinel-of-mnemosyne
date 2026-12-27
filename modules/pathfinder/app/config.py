@@ -3,9 +3,20 @@
 Reads from environment variables (injected by Docker Compose) and .env file.
 All env vars are UPPER_CASE. pydantic-settings maps them automatically.
 """
-from typing import Literal
+from typing import Any, Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings
+
+
+def _read_secret(name: str, env_fallback: str = "") -> str:
+    """Read a Docker secret from /run/secrets/<name>; fall back to env_fallback."""
+    path = f"/run/secrets/{name}"
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return env_fallback
 
 
 class Settings(BaseSettings):
@@ -56,6 +67,21 @@ class Settings(BaseSettings):
 
     # ADR-0010 multi-rule verification mode ("auto" | "always" | "off")
     rule_verification_mode: Literal["auto", "always", "off"] = "auto"
+
+    @model_validator(mode="before")
+    @classmethod
+    def load_secrets(cls, values: Any) -> Any:
+        """Populate secret fields from /run/secrets/ files when present."""
+        if not isinstance(values, dict):
+            return values
+        for field_name, secret_name in (
+            ("sentinel_api_key", "sentinel_api_key"),
+            ("obsidian_api_key", "obsidian_api_key"),
+        ):
+            file_val = _read_secret(secret_name)
+            if file_val:
+                values[field_name] = file_val
+        return values
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
 

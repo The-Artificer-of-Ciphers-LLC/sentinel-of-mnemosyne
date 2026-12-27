@@ -396,6 +396,7 @@ jobs:
           if [ "${{ needs.preflight.outputs.is_prerelease }}" = "true" ]; then
             ARGS+=(--prerelease)
           fi
+          shopt -s dotglob nullglob
           for f in dist/*; do
             base=$(basename "$f")
             if [ -f "$f" ] && [ "$base" != "release-manifest.txt" ] && [ "$base" != "release-notes.md" ]; then
