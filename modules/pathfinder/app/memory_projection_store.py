@@ -24,6 +24,8 @@ import logging
 import re
 from typing import Any
 
+import httpx
+
 logger = logging.getLogger(__name__)
 
 # Canonical section order (FCM-02). First-write builds the file with all four
@@ -118,6 +120,25 @@ async def write_player_map_section(
 # ---------------------------------------------------------------------------
 
 
+def _append_row_under_heading(body: str, heading: str, row: str) -> str:
+    """Insert ``row`` at the end of ``## {heading}`` (or EOF) via string splice."""
+    heading_re = re.compile(rf"^##\s+{re.escape(heading)}\s*$", re.MULTILINE)
+    match = heading_re.search(body)
+    clean_row = row.strip() + "\n"
+    if match is None:
+        base = body if body.endswith("\n") else body + "\n"
+        return f"{base}\n## {heading}\n{clean_row}"
+
+    section_start = match.end()
+    next_heading = re.search(r"^##\s+", body[section_start:], re.MULTILINE)
+    insert_at = section_start + next_heading.start() if next_heading else len(body)
+    before = body[:insert_at].rstrip("\n") + "\n"
+    after = body[insert_at:]
+    if after:
+        return f"{before}{clean_row}\n{after.lstrip(chr(10))}"
+    return f"{before}{clean_row}"
+
+
 async def append_npc_history_row(
     npc_slug: str,
     *,
@@ -127,7 +148,7 @@ async def append_npc_history_row(
     """Append `row` under the NPC note's `## Foundry Chat History` section.
 
     Returns one of:
-      - "appended" — section existed; patch_heading was used.
+      - "appended" — section existed; patch_heading (or GET-then-PUT fallback) was used.
       - "created"  — section missing; GET-then-PUT was used.
       - "skipped (npc note missing)" — NPC note absent; no writes.
     """
@@ -145,12 +166,26 @@ async def append_npc_history_row(
         # Obsidian patch_heading/append concatenates verbatim — without the
         # leading \n, successive rows would run together on the same line.
         safe_row = "\n" + row.strip() + "\n"
-        await obsidian.patch_heading(
-            path,
-            _NPC_HISTORY_HEADING,
-            safe_row,
-            operation="append",
-        )
+        try:
+            await obsidian.patch_heading(
+                path,
+                _NPC_HISTORY_HEADING,
+                safe_row,
+                operation="append",
+            )
+        except httpx.HTTPStatusError as exc:
+            if exc.response is not None and exc.response.status_code in (400, 404):
+                logger.warning(
+                    "append_npc_history_row: patch_heading %s returned %s; falling back to GET-then-PUT",
+                    path,
+                    exc.response.status_code,
+                )
+                await obsidian.put_note(
+                    path,
+                    _append_row_under_heading(body, _NPC_HISTORY_HEADING, row),
+                )
+            else:
+                raise
         return "appended"
 
     # Create the section at the end of the body.

@@ -972,3 +972,44 @@ async def test_project_npc_history_false_player_maps_true_skips_npc_writes(tmp_p
     assert player_put_calls, (
         "expected a put_note call targeting mnemosyne/pf2e/players/ for the player record"
     )
+
+
+@pytest.mark.asyncio
+async def test_append_npc_history_row_falls_back_to_put_on_400():
+    import httpx
+    from app.memory_projection_store import append_npc_history_row
+
+    req = httpx.Request("PATCH", "http://obsidian:27125/vault/mnemosyne/pf2e/npcs/dire-wolf.md")
+    resp = httpx.Response(400, request=req)
+    err = httpx.HTTPStatusError("400 Bad Request", request=req, response=resp)
+
+    # Case A: ## Foundry Chat History is at EOF
+    obsidian = AsyncMock()
+    obsidian.get_note = AsyncMock(
+        return_value="# Dire Wolf\n\n## Foundry Chat History\n- first row\n"
+    )
+    obsidian.patch_heading = AsyncMock(side_effect=err)
+    obsidian.put_note = AsyncMock(return_value=None)
+
+    status = await append_npc_history_row("dire-wolf", row="- second row", obsidian=obsidian)
+    assert status == "appended"
+    obsidian.put_note.assert_awaited_once()
+    written_path, written_body = obsidian.put_note.await_args.args
+    assert written_path == "mnemosyne/pf2e/npcs/dire-wolf.md"
+    assert written_body == "# Dire Wolf\n\n## Foundry Chat History\n- first row\n- second row\n"
+
+    # Case B: ## Foundry Chat History is followed by another ## Notes section
+    obsidian2 = AsyncMock()
+    obsidian2.get_note = AsyncMock(
+        return_value="# Dire Wolf\n\n## Foundry Chat History\n- first row\n\n## Notes\nKeep me.\n"
+    )
+    obsidian2.patch_heading = AsyncMock(side_effect=err)
+    obsidian2.put_note = AsyncMock(return_value=None)
+
+    status2 = await append_npc_history_row("dire-wolf", row="- second row", obsidian=obsidian2)
+    assert status2 == "appended"
+    obsidian2.put_note.assert_awaited_once()
+    _, written_body2 = obsidian2.put_note.await_args.args
+    assert written_body2 == (
+        "# Dire Wolf\n\n## Foundry Chat History\n- first row\n- second row\n\n## Notes\nKeep me.\n"
+    )
