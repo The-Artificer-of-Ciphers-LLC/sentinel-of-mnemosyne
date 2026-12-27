@@ -81,7 +81,10 @@ install -m 0644 -o "$OWNER_UID" -g "$OWNER_GID" "$LIVE_DIR/fullchain.pem" "$SSL_
 install -m 0600 -o "$OWNER_UID" -g "$OWNER_GID" "$LIVE_DIR/privkey.pem" "$SSL_DIR/cert.key"
 
 cd "$COMPOSE_DIR"
-docker compose -f docker-compose.ghcr.yml --profile obsidian --profile obsidian-proxy restart obsidian obsidian-api-proxy
+# Restart obsidian first so obsidian-api-proxy (network_mode: service:obsidian)
+# attaches to obsidian's new network namespace rather than racing in parallel.
+docker compose -f docker-compose.ghcr.yml --profile obsidian --profile obsidian-proxy restart obsidian
+docker compose -f docker-compose.ghcr.yml --profile obsidian --profile obsidian-proxy restart obsidian-api-proxy
 EOF
 sudo chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/sentinel-obsidian.sh
 ```
@@ -115,7 +118,7 @@ Confirm TLS verification succeeds **without** `-k` and test dry-run renewal:
 
 ```bash
 curl -fsS -o /dev/null -w "https_3001=%{http_code}\n" https://holodeck.nomorestars.com:3001/
-sudo certbot renew --dry-run
+sudo certbot renew --dry-run --no-random-sleep-on-renew
 ```
 
 Open `https://holodeck.nomorestars.com:3001` in your browser; Selkies connects over `wss://` with no certificate warnings or reconnect loops.
