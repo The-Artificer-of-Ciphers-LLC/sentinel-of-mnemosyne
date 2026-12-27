@@ -127,9 +127,9 @@ Defined in `interfaces/discord/bot.py`.
 | `DISCORD_BOT_TOKEN` | *(required)* | Fallback if `secrets/discord_bot_token` is absent |
 | `SENTINEL_API_KEY` | *(required)* | Fallback if `secrets/sentinel_api_key` is absent |
 | `SENTINEL_CORE_URL` | `http://sentinel-core:8000` | Sentinel Core base URL |
-| `DISCORD_ALLOWED_CHANNELS` | `""` | Comma-separated channel IDs (empty allows all channels) |
-| `DISCORD_NOTIFY_CHANNEL_ID` | unset | Dedicated channel ID for Foundry roll notifications |
-| `SENTINEL_ADMIN_USER_IDS` | `""` | Comma-separated Discord user IDs for admin commands (`/vault ops`, `/pf admin`, `:vault-sweep`, `:migrate`, `:pf ingest`, `:pf foundry import-messages`), or `*` |
+| `DISCORD_ALLOWED_CHANNELS` | `""` | Comma-separated channel IDs; leave empty when using `/channel bind` across multiple channels |
+| `DISCORD_NOTIFY_CHANNEL_ID` | unset | Dedicated channel ID for Foundry roll notifications and startup onboarding nudges |
+| `SENTINEL_ADMIN_USER_IDS` | `""` | Comma-separated Discord user IDs for admin commands (`/channel`, `/vault ops`, `/pf admin`, `:vault-sweep`, `:migrate`, `:pf ingest`, `:pf foundry import-messages`), or `*` |
 | `DISCORD_BOT_INTERNAL_PORT` | `8001` | Internal HTTP listener port for Foundry notifications |
 | `DISCORD_MESSAGE_CONTENT` | `auto` | `auto` (try `MESSAGE_CONTENT`, fall back to `False` on Gateway `4014`), `enabled`, or `disabled` |
 | `DISCORD_DEV_GUILD_ID` | unset | Optional guild ID for instant slash-command sync (bypasses 1h global propagation) |
@@ -172,10 +172,10 @@ Defined in `modules/music/app/config.py` and `modules/music/app/integrations/`.
 | `LISTENBRAINZ_USER` | `""` | Optional ListenBrainz username for discovery (`:music` / `/discovery/listenbrainz`) |
 | `MUSIC_LISTENBRAINZ_ENABLED` | `false` | Feature flag enabling ListenBrainz background polling and discovery enrichment |
 | `LISTENBRAINZ_POLL_INTERVAL_SECONDS` | `300` | Background ListenBrainz poll interval in seconds (when `MUSIC_LISTENBRAINZ_ENABLED=true`) |
-| `LISTENBRAINZ_TOKEN` | `""` | Optional ListenBrainz user token (or `/run/secrets/listenbrainz_token` / `LISTENBRAINZ_TOKEN_FILE`) |
+| `LISTENBRAINZ_TOKEN` | `""` | Optional ListenBrainz user token; set in `.env` for `docker-compose.ghcr.yml` (or `/run/secrets/listenbrainz_token` / `LISTENBRAINZ_TOKEN_FILE` when mounted) |
 | `MUSIC_DISCOGS_ENABLED` | `false` | Feature flag enabling Discogs wantlist and release discovery |
 | `DISCOGS_USERNAME` | `""` | Optional Discogs username for wantlist discovery (`/discovery/discogs`) |
-| `DISCOGS_TOKEN` | `""` | Optional Discogs personal access token (or `/run/secrets/discogs_token` / `DISCOGS_TOKEN_FILE`) |
+| `DISCOGS_TOKEN` | `""` | Optional Discogs personal access token; set in `.env` for `docker-compose.ghcr.yml` (or `/run/secrets/discogs_token` / `DISCOGS_TOKEN_FILE` when mounted) |
 
 ---
 

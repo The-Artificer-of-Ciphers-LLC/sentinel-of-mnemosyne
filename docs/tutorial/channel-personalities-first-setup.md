@@ -2,7 +2,7 @@
 
 In this tutorial, we will bind three Discord channels to separate domains and personas using `/channel bind`, verify that your private 2nd-brain commands stay isolated to `#second-brain`, and send a `/sen` message in each channel to see its persona respond.
 
-**Before you begin:** Ensure Sentinel Core and the Discord bot are running, your Discord user ID is listed in `SENTINEL_ADMIN_USER_IDS` in `.env`, and your server has three text channels named `#second-brain`, `#pathfinder`, and `#music`.
+**Before you begin:** Ensure Sentinel Core and the Discord bot are running, your Discord user ID is listed in `SENTINEL_ADMIN_USER_IDS` in `.env`, `DISCORD_ALLOWED_CHANNELS=` is blank (or includes those three channels), the bot has **Manage Webhooks** permission, and your server has three text channels named `#second-brain`, `#pathfinder`, and `#music`.
 
 ---
 
@@ -87,7 +87,7 @@ Now switch to `#second-brain` and run the same command:
 /vault stats
 ```
 
-This time Sentinel runs the command and posts your vault note, orphan, and link-density counts. We keep domain memory separated at the gateway so private vault notes never leak into game or music channels; see [About channel personalities and isolation](../explanation/channel-personalities-and-isolation.md) for how that boundary works.
+This time Sentinel runs the command and posts your vault note, orphan, and link-density counts (`/vault stats` measures permanent notes inside `notes/`, so `Notes: 0` is expected on a fresh vault). We keep domain memory separated at the gateway so private vault notes never leak into game or music channels; see [About channel personalities and isolation](../explanation/channel-personalities-and-isolation.md) for how that boundary works.
 
 ---
 

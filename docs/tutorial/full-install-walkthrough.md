@@ -243,7 +243,7 @@ echo
 
 ## Step 8 — Verify Discord, channel binding, Pathfinder 2e, and Music commands
 
-In an allowed Discord channel (`DISCORD_ALLOWED_CHANNELS`), send:
+In an allowed Discord channel (leave `DISCORD_ALLOWED_CHANNELS=` blank in `.env` when using multi-channel `/channel bind`), send:
 
 ```text
 /sen prompt:Hello Sentinel!
@@ -265,7 +265,7 @@ In the **Bind Channel Domain & Persona** modal, set **Domain** to `Second Brain 
 
 An ephemeral **Channel Bound** card confirms the channel is bound to `second_brain` with `owner_only` access. To set up separate `second_brain`, `pathfinder`, and `music` channels, see [Set up channel personalities and 2nd-brain isolation](channel-personalities-first-setup.md).
 
-Next, test **Pathfinder 2e** (`v1.3.3`):
+Next, test **Pathfinder 2e** (`v1.3.5`):
 
 ```text
 /pf rule list
@@ -287,13 +287,14 @@ Finally, test the **Music Module** (`v0.6.0`):
 - `/music status` reports the music module is healthy.
 - `/music practice ...` logs a 25-minute guitar practice session to `music/` in your Obsidian vault and confirms the entry.
 
-We now have a running Sentinel `sentinel-v0.59.0` stack with verified HTTP health, channel routing, Discord slash commands, Pathfinder 2e rules lookup, and Music practice tracking.
+We now have a running Sentinel `sentinel-v0.59.2` stack with verified HTTP health, channel routing, Discord slash commands, Pathfinder 2e rules lookup, and Music practice tracking.
 
 ---
 
 ## Next steps
 
 - [Set up channel personalities and 2nd-brain isolation](channel-personalities-first-setup.md) — bind dedicated `#second-brain`, `#pathfinder`, and `#music` channels
+- [How to import a Foundry / Forge world export into Sentinel](../how-to/import-foundry-world-export.md) — import Forge chat history, NPCs, and PC timelines
 - [Your first Music practice workflow](music-first-practice-workflow.md) — log a session, query history, generate a routine, and check badges
 - [Have your first conversation with Sentinel](first-conversation.md) — run `/vault onboard` and inspect saved sessions in `ops/sessions/`
 - [How to set up and migrate the Discord bot](../how-to/setup-and-migrate-discord.md) — configure Portal intents, `DISCORD_DEV_GUILD_ID`, and migrate from `:cmd`

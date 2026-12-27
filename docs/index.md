@@ -30,6 +30,7 @@ Goal-oriented recipes that assume you know the basics and need to accomplish a s
 | [How to configure AI providers and models](how-to/configure-ai-providers-and-models.md) | Switch between LM Studio, mlx-serve, llama.cpp, Claude, and Ollama, and tune `ActiveModel` |
 | [How to run the second-brain pipeline](how-to/run-the-second-brain-pipeline.md) | Capture notes, triage `inbox/`, run the 6 Rs pipeline, and check graph health |
 | [How to onboard a Pathfinder player](how-to/onboard-a-player.md) | Add a new player to the Pathfinder 2e module |
+| [How to import a Foundry / Forge world export into Sentinel](how-to/import-foundry-world-export.md) | Stage `data/messages/` and `data/actors/`, import NPCs/PCs, and project Foundry chat history |
 | [How to configure Tailscale HTTPS for Forge-hosted games](how-to/foundry-forge-tailscale.md) | Expose a local Sentinel instance over HTTPS for Forge VTT |
 | [How to set up and migrate the Discord bot](how-to/setup-and-migrate-discord.md) | Configure Discord Portal intents, `DISCORD_DEV_GUILD_ID`, and migrate `:cmd` workflows |
 | [How to configure channel-scoped personalities](how-to/configure-channel-personalities.md) | Bind channels, customize `arscontexta` persona dimensions, and manage `second_brain` access |

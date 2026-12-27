@@ -8,36 +8,33 @@ Use this guide to enable ListenBrainz and Discogs integrations, analyze and tran
 
 ## Enable ListenBrainz polling and note enrichment
 
-1. Create the Docker secret file with your ListenBrainz user token:
+1. Configure your ListenBrainz user token and integration flags in `.env`:
 
-   ```bash
-   echo -n "<your_listenbrainz_token>" > secrets/listenbrainz_token
-   ```
+   - **If using `docker-compose.ghcr.yml` (default):** set `LISTENBRAINZ_TOKEN` directly in `.env` (Compose loads `.env` into `music-module` automatically):
 
-   If you are not using Docker secrets, set `LISTENBRAINZ_TOKEN=<your_listenbrainz_token>` in `.env` instead.
+     ```dotenv
+     MUSIC_LISTENBRAINZ_ENABLED=true
+     LISTENBRAINZ_USER=<your_listenbrainz_username>
+     LISTENBRAINZ_TOKEN=<your_listenbrainz_token>
+     ```
 
-2. Add the integration flags to `.env`:
-
-   ```dotenv
-   MUSIC_LISTENBRAINZ_ENABLED=true
-   LISTENBRAINZ_USER=<your_listenbrainz_username>
-   ```
+   - **If using custom Docker secrets:** write `secrets/listenbrainz_token`, mount it under `music-module.secrets` in Compose, and set `MUSIC_LISTENBRAINZ_ENABLED=true` and `LISTENBRAINZ_USER=<your_listenbrainz_username>` in `.env`.
 
    If you want a custom polling cadence, also set `LISTENBRAINZ_POLL_INTERVAL_SECONDS` (default `300`).
 
-3. Restart the Music module to load the updated environment and secret:
+2. Restart the Music module to load the updated environment:
 
    ```bash
    docker compose -f docker-compose.ghcr.yml --profile music up -d music-module
    ```
 
-4. Verify recent listens from Discord:
+3. Verify recent listens from Discord:
 
    ```text
    :music listens
    ```
 
-5. Attach recent listens to an existing vault note:
+4. Attach recent listens to an existing vault note:
 
    ```text
    :music enrich music/practice-log/2026-12-27-guitar.md 5
@@ -47,39 +44,36 @@ Use this guide to enable ListenBrainz and Discogs integrations, analyze and tran
 
 ## Enable Discogs wantlist and paired recommendations
 
-1. Create the Docker secret file with your Discogs personal access token:
+1. Configure your Discogs personal access token and integration flags in `.env`:
 
-   ```bash
-   echo -n "<your_discogs_token>" > secrets/discogs_token
-   ```
+   - **If using `docker-compose.ghcr.yml` (default):** set `DISCOGS_TOKEN` directly in `.env`:
 
-   If you are not using Docker secrets, set `DISCOGS_TOKEN=<your_discogs_token>` in `.env` instead.
+     ```dotenv
+     MUSIC_DISCOGS_ENABLED=true
+     DISCOGS_USERNAME=<your_discogs_username>
+     DISCOGS_TOKEN=<your_discogs_token>
+     ```
 
-2. Add the Discogs flags to `.env`:
+   - **If using custom Docker secrets:** write `secrets/discogs_token`, mount it under `music-module.secrets` in Compose, and set `MUSIC_DISCOGS_ENABLED=true` and `DISCOGS_USERNAME=<your_discogs_username>` in `.env`.
 
-   ```dotenv
-   MUSIC_DISCOGS_ENABLED=true
-   DISCOGS_USERNAME=<your_discogs_username>
-   ```
-
-3. Restart the Music module:
+2. Restart the Music module:
 
    ```bash
    docker compose -f docker-compose.ghcr.yml --profile music up -d music-module
    ```
 
-4. Search Discogs releases or look up a specific release ID:
+3. Search Discogs releases or look up a specific release ID:
 
    - **By search query:** `:music discogs query=Kind of Blue limit=5`
    - **By release ID:** `:music discogs release=123456`
 
-5. Add a release to your Discogs wantlist (optionally linking an idea note slug or path):
+4. Add a release to your Discogs wantlist (optionally linking an idea note slug or path):
 
    ```text
    :music want 123456 | notes=Modal jazz voicing study | idea=autumn-leaves-reharm
    ```
 
-6. If both ListenBrainz and Discogs are enabled, fetch paired recommendations:
+5. If both ListenBrainz and Discogs are enabled, fetch paired recommendations:
 
    ```text
    :music recs

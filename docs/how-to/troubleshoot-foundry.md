@@ -17,9 +17,10 @@
 
 ## "Mixed content" error in browser console (Forge users)
 
-You're trying to make an HTTP call from an HTTPS page. Two solutions:
+You're trying to make an HTTP call from an HTTPS page. Three solutions:
 - Use **webhook-only mode** (leave Sentinel Base URL empty) — no mixed content issue
-- Set up **Tailscale** ([How to configure Tailscale HTTPS for Forge-hosted games](foundry-forge-tailscale.md)) so Sentinel has an HTTPS address
+- Set up **Tailscale** ([How to configure Tailscale HTTPS for Forge-hosted games](foundry-forge-tailscale.md)) so Sentinel has a private HTTPS address
+- Put `sentinel-core` (`:8000`) behind a **Cloudflare Tunnel** or HTTPS reverse proxy and ensure `CORS_ALLOW_ORIGIN_REGEX=https://.*\.forge-vtt\.com` is set in `.env`
 
 ---
 
