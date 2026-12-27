@@ -19,26 +19,20 @@ from typing import TYPE_CHECKING, Any, Awaitable, Callable
 from app.state import RouteContext
 from app.vault import VaultUnreachableError
 
-from app.clients.embeddings import DEFAULT_LMSTUDIO_BASE_URL, Embeddings
-from app.clients.litellm_provider import LiteLLMProvider
-from app.model import (
-    DECLARED_DEFAULT_CONTEXT_WINDOW,
-    ActiveModel,
-    LMStudioModelSource,
-    LlamaCppModelSource,
-    MlxServeModelSource,
-    ModelProfile,
-    _normalize_openai_base_url,
-    static_model_source,
+from app.clients.embeddings import Embeddings
+from app.clients.openai_wire import (
+    HttpOpenAIWireAdapter,
+    LiteLLMCloudAdapter,
+    OpenAICloudAdapter,
+    StaticOpenAIWireAdapter,
 )
+from app.model_policy import DECLARED_DEFAULT_CONTEXT_WINDOW, ModelProfile
+from app.model_runtime import ModelRuntime, VaultEmbeddingLock
 from app.services.injection_filter import InjectionFilter
 from app.services.message_processing import MessageProcessor
 from app.services.recall import Recall, RecallConfig, RetentionPolicy, SemanticRecall
 from app.services.model_registry import build_model_registry
-from app.services.model_selector import (
-    ensure_litellm_prefix,
-    probe_embedding_model_loaded,
-)
+from app.services.model_selector import ensure_litellm_prefix
 from app.services.note_classifier import classify_note
 from app.services.output_scanner import OutputScanner
 from app.services.provider_router import ProviderRouter
@@ -103,350 +97,159 @@ class AppGraph:
     module_registry: dict[str, Any]
     embeddings: "Embeddings"
     note_classifier_fn: Callable[[str], Awaitable[Any]]
-    # The Active model seam (ADR-0007). ``context_window`` and
-    # ``lmstudio_stop_sequences`` used to sit here as scalars pinned at startup;
-    # step 4 removed them, and the request path asks this object instead.
-    # Defaulted so test fakes constructed before this field existed keep working.
-    active_model: "ActiveModel | None" = None
-    # The seam describing the PRIMARY provider. Usually the same object as
-    # ``active_model``, which is LM STUDIO's seam whatever AI_PROVIDER says
-    # (SC-3); for any other primary it is a separate, I/O-free seam over that
-    # provider's own config-derived profile, so the chat path never budgets
-    # against — or names — a model from the wrong catalogue.
-    primary_model: "ActiveModel | None" = None
+    active_model: "Any | None" = None
+    primary_model: "Any | None" = None
     vault_jobs: "VaultJobs | None" = None
 
 
 @dataclass(frozen=True)
 class ProviderGraph:
-    """What :func:`build_provider_router` hands back.
-
-    ADR-0007 step 4 deleted ``ProviderRouterBundle``, whose job was carrying
-    three separately-fetched scalars — the model name, its context window and
-    its stop sequences — from startup to the request path. The seam answers all
-    three, so what is left is the router, the registry (seed data plus whatever
-    a provider API could add) and the two seams. Nothing here is a pinned fact
-    about which model is loaded; that question has one owner now.
-    """
+    """What :func:`build_provider_router` hands back."""
 
     router: ProviderRouter
     model_registry: "dict[str, ModelInfo]"
-    active_model: ActiveModel
-    primary_model: ActiveModel
+    active_model: Any
+    primary_model: Any
+
+
+async def build_model_runtime(
+    settings: "Settings",
+    http_client: "httpx.AsyncClient",
+    *,
+    vault: "Vault | None" = None,
+) -> ModelRuntime:
+    """Compose the single deep ``ModelRuntime`` (ADR-0009)."""
+    resolved = (
+        settings.resolve_runtime_endpoints()
+        if hasattr(settings, "resolve_runtime_endpoints")
+        else {
+            "ai_base_url": getattr(settings, "ai_base_url", None),
+            "ai_api_key": getattr(settings, "ai_api_key", ""),
+            "ai_model": getattr(settings, "ai_model", None),
+            "embedding_base_url": getattr(settings, "embedding_base_url", None) or None,
+            "embedding_api_key": getattr(settings, "embedding_api_key", ""),
+            "embedding_model": getattr(settings, "embedding_model", None) or None,
+            "cloud_only": False,
+            "cloud_fallback_active": bool(getattr(settings, "anthropic_api_key", "")),
+        }
+    )
+    policy = settings.to_policy_config() if hasattr(settings, "to_policy_config") else None
+
+    if getattr(settings, "model_auto_discover", True) and not resolved["cloud_only"]:
+        wire: Any = HttpOpenAIWireAdapter(
+            http_client,
+            base_url=resolved["ai_base_url"],
+            api_key=resolved["ai_api_key"],
+        )
+    else:
+        static_ids = [
+            x
+            for x in (
+                resolved["ai_model"],
+                getattr(settings, "model_name", None),
+                resolved["embedding_model"],
+            )
+            if x
+        ]
+        wire = StaticOpenAIWireAdapter(
+            static_ids,
+            base_url=resolved["ai_base_url"],
+            live=False,
+        )
+
+    embedding_wire = wire
+    if resolved["embedding_base_url"] and resolved["embedding_base_url"] != resolved["ai_base_url"]:
+        embedding_wire = HttpOpenAIWireAdapter(
+            http_client,
+            base_url=resolved["embedding_base_url"],
+            api_key=resolved["embedding_api_key"],
+        )
+
+    lock = VaultEmbeddingLock(vault) if vault is not None else None
+    return ModelRuntime(
+        wire,
+        policy,
+        embedding_wire=embedding_wire,
+        embedding_lock=lock,
+        cloud_configured=resolved["cloud_fallback_active"],
+        cloud_only=resolved["cloud_only"],
+    )
 
 
 async def build_active_model(
     settings: "Settings", http_client: "httpx.AsyncClient"
-) -> ActiveModel:
-    """Compose the Active model seam over LM Studio (ADR-0007).
-
-    This is LM STUDIO's seam specifically, not the active provider's, for the
-    same reason ``discover_lmstudio_model`` was independent of
-    ``settings.ai_provider``: the LM Studio entry in ``provider_map`` is
-    unconditionally paired with ``settings.lmstudio_base_url`` and must always
-    name a model LM Studio actually serves, so LM Studio works as either the
-    primary OR the fallback provider (SC-3 bidirectional fallback, D-07).
-
-    ``StaticModelSource`` carries ``settings.model_name`` as the answer for when
-    there is no live backend at all — which, per ADR decision 4 as amended, is
-    that setting's ONLY remaining role. It is consulted only when the live
-    source RAISES; a reachable backend reporting nothing reaches the refusal
-    rung instead.
-
-    ``MODEL_AUTO_DISCOVER=false`` keeps its documented meaning: the live source
-    is left out entirely and resolution answers from configuration alone.
-    """
-    sources: list[Any] = []
-    if settings.model_auto_discover:
-        sources.append(LMStudioModelSource(http_client, settings.lmstudio_base_url))
-    else:
-        logger.info(
-            "MODEL_AUTO_DISCOVER=false — the Active model seam will answer from "
-            "configuration (MODEL_NAME=%s) without querying the backend",
-            settings.model_name,
-        )
-    sources.append(await static_model_source(settings, provider="lmstudio"))
-    return ActiveModel(sources, settings)
+) -> ModelRuntime:
+    """Back-compat alias returning ``ModelRuntime``."""
+    return await build_model_runtime(settings, http_client)
 
 
-async def _resolve_lmstudio_profile(
-    active_model: ActiveModel, settings: "Settings"
-) -> ModelProfile:
-    """Resolve LM Studio's chat profile, never raising.
-
-    ``build_provider_router`` has always been non-fatal — startup must not fail
-    because a backend is unreachable — so a resolution failure degrades to the
-    configured name with a loud WARNING. This is composition's startup posture,
-    not a resolution rung: the ladder itself still refuses to invent a model,
-    and the request path (Plan 02) re-resolves through the same seam and
-    surfaces the refusal properly rather than answering with a phantom.
-    """
-    try:
-        return await active_model.for_task("chat")
-    except Exception as exc:
-        logger.warning(
-            "Active model resolution failed at startup (%s: %s) — the LM Studio "
-            "provider will be built with MODEL_NAME=%s, which the backend has NOT "
-            "confirmed it serves",
-            type(exc).__name__,
-            exc,
-            settings.model_name,
-        )
-        return ModelProfile(
-            model_id=settings.model_name,
-            litellm_model=ensure_litellm_prefix(settings.model_name),
-            api_base=settings.lmstudio_base_url,
-            context_window=DECLARED_DEFAULT_CONTEXT_WINDOW,
-            task_kind="chat",
-        )
-
-
-def _warn_if_provider_unrecognised(settings: "Settings") -> None:
-    """One WARNING when AI_PROVIDER names a backend composition cannot build.
-
-    ADR-0007 step 4 deleted the two provider-keyed tables whose Pitfall-1/2/3
-    fixes existed to stop an unlisted ``ai_provider`` silently falling through
-    to another backend's model name or base URL. The tables are gone; the
-    guarantee is not. ``Settings.ai_provider`` is a validated ``Literal``, so an
-    unrecognised value cannot normally get this far — but the check is cheap and
-    the alternative is that a future widening of that field re-opens the exact
-    hole the tables were introduced to close, silently.
-    """
-    if settings.ai_provider not in _KNOWN_PROVIDERS:
-        logger.warning(
-            "Unknown AI_PROVIDER=%r — no provider entry can be built for it; "
-            "falling back to LM Studio rather than adopting another backend's "
-            "model or base URL",
-            settings.ai_provider,
-        )
-
-
-async def _build_primary_model(
-    settings: "Settings",
-    active_model: ActiveModel,
-    model_registry: "dict[str, ModelInfo] | None",
-    http_client: "httpx.AsyncClient | None" = None,
-) -> ActiveModel:
-    """The seam describing the PRIMARY provider.
-
-    For LM Studio that is ``active_model`` itself. For ``llamacpp`` and
-    ``mlx-serve`` with ``MODEL_AUTO_DISCOVER=true``, it pairs their live
-    ``ModelSource`` adapter with ``StaticModelSource``. For any other primary it
-    is an I/O-free seam over that provider's config-derived profile seeded from
-    the model registry.
-    """
-    if settings.ai_provider == "lmstudio":
-        return active_model
-    if settings.ai_provider in ("llamacpp", "mlx-serve"):
-        sources: list[Any] = []
-        if settings.model_auto_discover and http_client is not None:
-            if settings.ai_provider == "llamacpp":
-                sources.append(
-                    LlamaCppModelSource(
-                        http_client,
-                        settings.llamacpp_base_url,
-                        api_key=settings.llamacpp_api_key,
-                    )
-                )
-            else:
-                sources.append(
-                    MlxServeModelSource(
-                        http_client,
-                        settings.mlx_serve_base_url,
-                        api_key=settings.mlx_serve_api_key,
-                    )
-                )
-        sources.append(
-            await static_model_source(
-                settings, provider=settings.ai_provider, seed=model_registry
-            )
-        )
-        return ActiveModel(sources, settings)
-    return ActiveModel(
-        [
-            await static_model_source(
-                settings, provider=settings.ai_provider, seed=model_registry
-            )
-        ],
-        settings,
+def _build_cloud_fallback(settings: "Settings", http_client: "httpx.AsyncClient") -> Any | None:
+    resolved = (
+        settings.resolve_runtime_endpoints()
+        if hasattr(settings, "resolve_runtime_endpoints")
+        else {}
     )
-
-
-async def _resolve_primary_profile(
-    primary_seam: ActiveModel, settings: "Settings"
-) -> ModelProfile | None:
-    """Resolve a discoverable non-LM-Studio primary provider's chat profile, never raising."""
-    try:
-        return await primary_seam.for_task("chat")
-    except Exception as exc:
-        logger.warning(
-            "Primary model resolution failed for %s (%s: %s) — falling back to configured model",
-            settings.ai_provider,
-            type(exc).__name__,
-            exc,
-        )
+    if not resolved.get("cloud_fallback_active", False):
         return None
+    fb_url = getattr(settings, "ai_fallback_base_url", None)
+    if fb_url:
+        fb_wire = HttpOpenAIWireAdapter(
+            http_client,
+            base_url=fb_url,
+            api_key=getattr(settings, "ai_fallback_api_key", ""),
+        )
+        fb_model = getattr(settings, "ai_fallback_model", None) or getattr(settings, "claude_model", "")
+        return OpenAICloudAdapter(fb_wire, fb_model)
+    if getattr(settings, "anthropic_api_key", ""):
+        return LiteLLMCloudAdapter(
+            model_string=settings.claude_model,
+            api_key=settings.anthropic_api_key,
+        )
+    return None
 
 
 async def build_provider_router(
-    settings: "Settings", http_client: "httpx.AsyncClient"
+    settings: "Settings",
+    http_client: "httpx.AsyncClient",
+    *,
+    vault: "Vault | None" = None,
 ) -> ProviderGraph:
-    """Construct the ProviderRouter, the registry and the two model seams.
+    """Construct ``ProviderRouter``, ``model_registry``, and ``ModelRuntime``."""
+    runtime = await build_model_runtime(settings, http_client, vault=vault)
+    try:
+        await runtime.resolve("chat")
+    except Exception:
+        pass
+    try:
+        await runtime.resolve("embedding")
+    except Exception:
+        pass
+    report = await runtime.setup_report(refresh=True)
+    for issue in report.issues:
+        logger.warning("[%s] %s — %s", issue.code, issue.summary, issue.next_step)
 
-    Performs:
-      * ONE metadata refresh through the Active model seam, which answers the
-        model id, the context window and the stop sequences together.
-      * Model registry build (seed data plus a live fetch where a provider has
-        one of its own).
-      * Provider map construction (4 backends route through LiteLLMProvider).
-      * Primary + fallback selection per ``settings.ai_provider`` and
-        ``settings.ai_fallback_provider``.
-
-    ADR-0007 step 2: this function used to make three independent HTTP fetches
-    of its own for those three facts — a ``/v1/models`` discovery call, a
-    registry context-window lookup backed by ``/api/v0/models/{id}``, and a
-    second ``/api/v0/models/{id}`` fetch for the stop-sequence profile. They are
-    now one ``ActiveModel.for_task("chat")``. Step 4 removed the last of the
-    machinery that existed to reconcile those three separately-fetched scalars
-    against ``settings.ai_provider``.
-
-    Non-fatal where the pre-refactor code was non-fatal (model resolution,
-    profile fetch, fallback instantiation). The function never raises.
-    """
-    _warn_if_provider_unrecognised(settings)
-
-    # ONE metadata refresh. Everything below reads the resolved profile —
-    # including the registry, which is handed the answer rather than repeating
-    # the discovery call and the per-model context fetch itself.
-    active_model = await build_active_model(settings, http_client)
-    lmstudio_profile = await _resolve_lmstudio_profile(active_model, settings)
-    lmstudio_model_name = lmstudio_profile.model_id
-    lmstudio_model_str = lmstudio_profile.litellm_model
-    logger.info(
-        "LM Studio model: %s (%d tokens, resolved from %s); stop sequences: %s",
-        lmstudio_model_name,
-        lmstudio_profile.context_window,
-        lmstudio_profile.context_window_source,
-        list(lmstudio_profile.stop_sequences),
-    )
-
-    primary_model: ActiveModel | None = None
-    primary_model_id: str | None = None
-    primary_context_window: int | None = None
-    llamacpp_model_str = ensure_litellm_prefix(settings.llamacpp_model)
-    mlx_serve_model_str = ensure_litellm_prefix(settings.mlx_serve_model)
-    if settings.ai_provider in ("llamacpp", "mlx-serve"):
-        primary_model = await _build_primary_model(
-            settings, active_model, None, http_client
-        )
-        primary_profile = await _resolve_primary_profile(primary_model, settings)
-        if primary_profile is not None:
-            primary_model_id = primary_profile.model_id
-            primary_context_window = primary_profile.context_window
-            if settings.ai_provider == "llamacpp":
-                llamacpp_model_str = primary_profile.litellm_model
-            else:
-                mlx_serve_model_str = primary_profile.litellm_model
-
-    # Build model registry (seed + cloud fetch) — non-fatal if providers unavailable
+    primary_model_id = report.chat.active_model
+    primary_context_window = report.chat.context_window
     model_registry = await build_model_registry(
         settings,
         http_client,
-        lmstudio_model=lmstudio_model_name,
-        lmstudio_context_window=lmstudio_profile.context_window,
+        lmstudio_model=primary_model_id,
+        lmstudio_context_window=primary_context_window,
         primary_model=primary_model_id,
         primary_context_window=primary_context_window,
     )
 
-    # All backends route through LiteLLMProvider (RD-02 — eliminate stub providers).
-    # lmstudio, llamacpp, and mlx-serve are openai-compatible entries.
-    provider_map = {
-        "lmstudio": LiteLLMProvider(
-            model_string=lmstudio_model_str,  # discovered, not hardcoded
-            api_base=settings.lmstudio_base_url,
-            api_key=settings.lmstudio_api_key or "lmstudio",
-        ),
-        "ollama": LiteLLMProvider(
-            model_string=f"ollama/{settings.ollama_model}",
-            api_base=settings.ollama_base_url,
-        ),
-        "llamacpp": LiteLLMProvider(
-            model_string=llamacpp_model_str,
-            api_base=_normalize_openai_base_url(settings.llamacpp_base_url),
-            api_key=settings.llamacpp_api_key or "llamacpp",
-        ),
-        "mlx-serve": LiteLLMProvider(
-            model_string=mlx_serve_model_str,
-            api_base=_normalize_openai_base_url(settings.mlx_serve_base_url),
-            api_key=settings.mlx_serve_api_key or "mlx-serve",
-        ),
-    }
-    if settings.anthropic_api_key:
-        provider_map["claude"] = LiteLLMProvider(
-            model_string=settings.claude_model,
-            api_key=settings.anthropic_api_key,
-        )
-
-    lmstudio_provider = provider_map["lmstudio"]
-    primary = provider_map.get(settings.ai_provider, lmstudio_provider)
-    if primary is None:
-        logger.error(
-            f"AI_PROVIDER='{settings.ai_provider}' selected but provider could not be instantiated "
-            "(likely missing API key). Falling back to LM Studio."
-        )
-        primary = lmstudio_provider
-
-    # Select fallback provider — generalized to any configured provider name
-    # (D-05), not just claude; "none" means no fallback.
-    fallback = None
-    if settings.ai_fallback_provider != "none":
-        fallback = provider_map.get(settings.ai_fallback_provider)
-        if fallback is None:
-            logger.warning(
-                "AI_FALLBACK_PROVIDER=%r but provider could not be instantiated — "
-                "no fallback available",
-                settings.ai_fallback_provider,
-            )
-
-    # ADR-0007 step 3/4. `active_model` is LM STUDIO's seam unconditionally
-    # (SC-3: provider_map["lmstudio"] must name a model LM Studio serves whatever
-    # AI_PROVIDER says), so a non-LM-Studio primary gets its OWN seam rather than
-    # this one — see _build_primary_model.
-    if primary_model is None:
-        primary_model = await _build_primary_model(
-            settings, active_model, model_registry, http_client
-        )
-
-    # The fallback's OWN seam (ADR decision 8 / Flagged call 12). Config-derived
-    # and I/O-free: `StaticModelSource` is the whole source list, so resolving it
-    # costs nothing and cannot hand Anthropic LM Studio's base URL.
-    fallback_model = None
-    if fallback is not None:
-        fallback_model = ActiveModel(
-            [
-                await static_model_source(
-                    settings, provider=settings.ai_fallback_provider
-                )
-            ],
-            settings,
-        )
-
+    fallback = _build_cloud_fallback(settings, http_client)
     router = ProviderRouter(
-        primary,
+        runtime,
         fallback_provider=fallback,
-        active_model=primary_model,
-        fallback_model=fallback_model,
+        active_model=runtime,
     )
-    logger.info(
-        f"AI provider: {settings.ai_provider} "
-        f"(fallback: {settings.ai_fallback_provider})"
-    )
-
     return ProviderGraph(
         router=router,
         model_registry=model_registry,
-        active_model=active_model,
-        primary_model=primary_model,
+        active_model=runtime,
+        primary_model=runtime,
     )
 
 
@@ -484,24 +287,6 @@ async def build_application(
     a startup-failure decision and stays in lifespan(); ``build_application``
     only constructs the graph.
     """
-    # Provider router — a supplied graph wins; an explicit ai_provider override
-    # is honored (no metadata in that path); otherwise build from scratch.
-    if provider_graph is None and ai_provider is None:
-        provider_graph = await build_provider_router(settings, http_client)
-    ai_provider_name = settings.ai_provider
-    if provider_graph is not None:
-        ai_provider = ai_provider or provider_graph.router
-        model_registry = provider_graph.model_registry
-        active_model = provider_graph.active_model
-        primary_model = provider_graph.primary_model
-    else:
-        # Caller supplied an ai_provider directly (test fake) and no graph. The
-        # seam is left unwired, which is the pre-seam posture: a processor with
-        # no ActiveModel resolves nothing and says so.
-        model_registry = {}
-        active_model = None
-        primary_model = None
-
     if vault is None:
         vault = ObsidianVault(
             http_client,
@@ -509,37 +294,51 @@ async def build_application(
             settings.obsidian_api_key,
         )
 
+    if provider_graph is None and ai_provider is None:
+        provider_graph = await build_provider_router(settings, http_client, vault=vault)
+    ai_provider_name = settings.ai_provider
+    if provider_graph is not None:
+        ai_provider = ai_provider or provider_graph.router
+        model_registry = provider_graph.model_registry
+        active_model = provider_graph.active_model
+        primary_model = provider_graph.primary_model
+    else:
+        model_registry = {}
+        active_model = None
+        primary_model = None
+
     if injection_filter is None:
         injection_filter = InjectionFilter()
 
     if output_scanner is None:
         output_scanner = OutputScanner(ai_provider=ai_provider)
 
-    # Embeddings MUST be constructed before the recall guard so embeddings.embed
-    # is available to inject into SemanticRecall (D-12 / wiring constraint).
     if embeddings is None:
-        embeddings = Embeddings(
-            http_client,
-            settings.embedding_base_url or DEFAULT_LMSTUDIO_BASE_URL,
-            settings.embedding_model,
-            api_key=settings.embedding_api_key or "lm-studio",
-        )
+        if primary_model is not None and hasattr(primary_model, "embed"):
+            embeddings = Embeddings(runtime=primary_model)
+        else:
+            embeddings = Embeddings(
+                http_client,
+                settings.embedding_base_url or DEFAULT_LMSTUDIO_BASE_URL,
+                settings.embedding_model,
+                api_key=settings.embedding_api_key,
+            )
 
     if recall is None:
-        # Construct SemanticRecall with the no-prefix active_model (D-12).
-        # active_model is settings.embedding_model (no "openai/" prefix) so the
-        # exact-string comparison in SemanticRecall matches the embedding_model
-        # written by vault_sweeper.py.  Do NOT use embeddings._model — it has
-        # the "openai/" prefix and would make every model-match fail.
         _config = RecallConfig.from_settings(settings)
         _policy = RetentionPolicy(
             hot_limit=settings.retention_hot_limit,
             hot_window_days=settings.retention_hot_window_days,
         )
+        active_emb_model = (
+            primary_model.active_embedding_model_id()
+            if primary_model is not None and hasattr(primary_model, "active_embedding_model_id")
+            else None
+        ) or settings.embedding_model
         _semantic = SemanticRecall(
             vault,
             embed_fn=embeddings.embed,
-            active_model=settings.embedding_model,
+            active_model=active_emb_model,
             config=_config,
         )
         recall = Recall(vault=vault, config=_config, semantic_strategy=_semantic, policy=_policy)
@@ -561,22 +360,17 @@ async def build_application(
         note_classifier_fn = classify_note
 
     if embedding_model_loaded is None:
-        # Graceful degrade — never raises. Surfaces via /health and via WARNING
-        # log so operators see the problem at boot rather than via opaque
-        # BadRequestError when the vault sweeper / note classifier first runs.
-        embedding_model_loaded = await probe_embedding_model_loaded(
-            http_client,
-            settings.embedding_base_url,
-            settings.embedding_model,
-        )
+        if primary_model is not None and hasattr(primary_model, "is_ready"):
+            verdict = await primary_model.is_ready("embedding")
+            embedding_model_loaded = verdict.ready
+        else:
+            embedding_model_loaded = False
         if embedding_model_loaded:
-            logger.info("Embedding model `%s` loaded ✓", settings.embedding_model)
+            logger.info("Embedding model ready ✓")
         else:
             logger.warning(
-                "Embedding model `%s` NOT loaded on LM Studio — vault sweeper / "
-                "note classifier will fail until you `lms load %s`.",
-                settings.embedding_model,
-                settings.embedding_model,
+                "No compatible embedding model available — load an embedding model "
+                "(e.g. nomic-embed-text-v1.5) to enable semantic recall."
             )
 
     if vault_jobs is None:
@@ -587,6 +381,7 @@ async def build_application(
             settings=settings,
             http_client=http_client,
             task_runner=task_runner,
+            model_runtime=primary_model,
         )
 
     return AppGraph(

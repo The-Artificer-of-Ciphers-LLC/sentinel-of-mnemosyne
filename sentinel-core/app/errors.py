@@ -149,17 +149,53 @@ class ModelSelectorError(InternalError):
     """Raised when no model can be resolved: empty discovery AND no default."""
 
 
+class ModelSetupError(ModelSelectorError):
+    """Raised when a live or local backend lacks a usable model for a role."""
+
+    def __init__(self, message: str, *, issue: object | None = None) -> None:
+        self.issue = issue
+        super().__init__(message)
+
+
+class BackendUnreachableError(InfrastructureError):
+    """Raised when an AI backend cannot be reached over the network."""
+
+
+class BackendTimeoutError(InfrastructureError):
+    """Raised when an AI backend request times out."""
+
+
+class ModelNotServedError(InfrastructureError):
+    """Raised when the backend reports the requested model is not served (HTTP 404)."""
+
+
 # ── Infrastructure errors that live in clients/ or services/ but should
 #    also be typed here for hierarchy completeness ───────────────────────────
 
 
 class EmbeddingModelUnavailable(InfrastructureError):
-    """Raised when LM Studio reports no embedding model loaded.
+    """Raised when no compatible embedding model is available on the backend."""
 
-    Originally defined in ``app.clients.embeddings``; vendor SDK exception
-    translation lives there for the AI-agnostic guardrail.  This subclass
-    gives it a stable type for tests and future route handling.
-    """
+
+class EmbeddingModelDriftError(EmbeddingModelUnavailable):
+    """Raised when the vault embedding index is locked to a missing model."""
+
+    def __init__(
+        self,
+        expected_model: str,
+        available_models: tuple[str, ...] = (),
+        *,
+        issue: object | None = None,
+        message: str | None = None,
+    ) -> None:
+        self.expected_model = expected_model
+        self.available_models = available_models
+        self.issue = issue
+        detail = message or (
+            f"Vault embedding index is locked to {expected_model!r}, which is not "
+            f"available on the embedding backend (available: {list(available_models)})."
+        )
+        super().__init__(detail)
 
 
 class TokenLimitError(InternalError):

@@ -644,7 +644,7 @@ async def test_reweave_draft_completes_against_the_static_profile_when_unreachab
 
     canned = {"addition_text": "Drafted while the backend was down."}
     with patch(
-        "app.services.pipeline_orchestrator.acompletion_with_profile",
+        "sentinel_shared.llm_call.acompletion_with_profile",
         new=AsyncMock(
             return_value={"choices": [{"message": {"content": json.dumps(canned)}}]}
         ),
@@ -670,7 +670,7 @@ async def test_reweave_draft_falls_back_without_completing_on_an_ambiguous_backe
 
     completion = AsyncMock()
     with patch(
-        "app.services.pipeline_orchestrator.acompletion_with_profile", new=completion
+        "sentinel_shared.llm_call.acompletion_with_profile", new=completion
     ):
         text = await pipeline_orchestrator._draft_reweave_addition(
             "member-note", "A claim title", "an excerpt"

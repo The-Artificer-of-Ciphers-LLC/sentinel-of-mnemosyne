@@ -73,7 +73,15 @@ async def post_embeddings(
             status_code=503, detail="Embedding backend unavailable"
         )
 
+    active_emb_model = ""
+    if ctx.active_model is not None and hasattr(ctx.active_model, "cached"):
+        cached_emb = ctx.active_model.cached("embedding")
+        if cached_emb is not None:
+            active_emb_model = cached_emb.model_id
+    if not active_emb_model and ctx.settings:
+        active_emb_model = ctx.settings.embedding_model
+
     return EmbeddingsResponse(
         embeddings=vectors,
-        model=ctx.settings.embedding_model if ctx.settings else "",
+        model=active_emb_model,
     )

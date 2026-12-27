@@ -286,41 +286,61 @@ def _project_migration_report(
 def _build_default_safe_to_mutate_probe(
     http_client: Any,
     settings: Any,
+    *,
+    model_runtime: Any = None,
 ) -> SafeToMutateProbe:
-    """Build the fail-closed live sweep readiness probe over http_client + settings."""
+    """Build the fail-closed live sweep readiness probe."""
 
     async def _probe() -> bool:
-        if http_client is None or settings is None:
-            return False
         try:
+            if model_runtime is not None and hasattr(model_runtime, "is_ready"):
+                emb = await model_runtime.is_ready("embedding")
+                if not emb.ready:
+                    return False
+                clf = await model_runtime.is_ready("structured")
+                return clf.ready
+
+            if http_client is None or settings is None:
+                return False
+            if hasattr(settings, "resolve_runtime_endpoints"):
+                resolved = settings.resolve_runtime_endpoints()
+                emb_url = resolved.get("embedding_base_url") or resolved.get("ai_base_url") or getattr(settings, "embedding_base_url", "")
+                emb_key = resolved.get("embedding_api_key", "")
+                emb_model = resolved.get("embedding_model") or getattr(settings, "embedding_model", "")
+                chat_url = resolved.get("ai_base_url") or getattr(settings, "lmstudio_base_url", "")
+                chat_key = resolved.get("ai_api_key", "")
+                chat_model = resolved.get("ai_model") or getattr(settings, "model_name", "")
+            else:
+                emb_url = getattr(settings, "embedding_base_url", "")
+                emb_key = getattr(settings, "embedding_api_key", "")
+                emb_model = getattr(settings, "embedding_model", "")
+                provider = getattr(settings, "ai_provider", "lmstudio")
+                if provider == "mlx-serve":
+                    chat_url = getattr(settings, "mlx_serve_base_url", "")
+                    chat_model = getattr(settings, "mlx_serve_model", getattr(settings, "model_name", ""))
+                    chat_key = getattr(settings, "mlx_serve_api_key", "")
+                elif provider == "llamacpp":
+                    chat_url = getattr(settings, "llamacpp_base_url", "")
+                    chat_model = getattr(settings, "llamacpp_model", getattr(settings, "model_name", ""))
+                    chat_key = getattr(settings, "llamacpp_api_key", "")
+                else:
+                    chat_url = getattr(settings, "lmstudio_base_url", "")
+                    chat_model = getattr(settings, "model_name", "")
+                    chat_key = getattr(settings, "lmstudio_api_key", "")
             embedding_ready = await probe_embedding_model_loaded(
                 http_client,
-                settings.embedding_base_url,
-                settings.embedding_model,
-                api_key=getattr(settings, "embedding_api_key", ""),
+                emb_url,
+                emb_model,
+                api_key=emb_key,
             )
             if not embedding_ready:
                 return False
-            provider = getattr(settings, "ai_provider", "lmstudio")
-            if provider == "mlx-serve":
-                base_url = settings.mlx_serve_base_url
-                probe_model = getattr(settings, "mlx_serve_model", settings.model_name)
-                probe_api_key = getattr(settings, "mlx_serve_api_key", "")
-            elif provider == "llamacpp":
-                base_url = settings.llamacpp_base_url
-                probe_model = getattr(settings, "llamacpp_model", settings.model_name)
-                probe_api_key = getattr(settings, "llamacpp_api_key", "")
-            else:
-                base_url = settings.lmstudio_base_url
-                probe_model = settings.model_name
-                probe_api_key = getattr(settings, "lmstudio_api_key", "")
             return await probe_classifier_model_ready(
                 http_client,
-                base_url,
-                model_name=probe_model,
-                model_preferred=settings.model_preferred,
-                provider=provider,
-                api_key=probe_api_key,
+                chat_url,
+                model_name=chat_model,
+                model_preferred=getattr(settings, "model_preferred", None),
+                api_key=chat_key,
             )
         except Exception:
             return False
@@ -393,6 +413,7 @@ class VaultJobs:
         http_client: Any = None,
         task_runner: TaskRunner | None = None,
         safe_to_mutate: SafeToMutateProbe | None = None,
+        model_runtime: Any = None,
     ) -> None:
         self._vault = vault
         self._classifier = classifier
@@ -401,6 +422,7 @@ class VaultJobs:
         self._http_client = http_client
         self._task_runner: TaskRunner = task_runner or AsyncioTaskRunner()
         self._safe_to_mutate = safe_to_mutate
+        self._model_runtime = model_runtime
         self._sweep: _JobSlot[SweepStatus] = _JobSlot(_idle_sweep_status())
         self._pipeline: _JobSlot[PipelineStatus] = _JobSlot(_idle_pipeline_status())
         self._migration: _JobSlot[MigrationStatus] = _JobSlot(_idle_migration_status())
@@ -491,7 +513,9 @@ class VaultJobs:
             return {"sweep_id": sweep_id, "status": "dry-running", "report_path": report_path}
 
         probe = self._safe_to_mutate or _build_default_safe_to_mutate_probe(
-            self._http_client, self._settings
+            self._http_client,
+            self._settings,
+            model_runtime=self._model_runtime,
         )
         initial_live: SweepStatus = {
             "sweep_id": sweep_id,

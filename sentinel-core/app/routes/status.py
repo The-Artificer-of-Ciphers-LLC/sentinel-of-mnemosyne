@@ -27,14 +27,44 @@ async def system_status(request: Request) -> JSONResponse:
     )
 
     ai_provider = ctx.ai_provider_name or getattr(ctx.settings, "ai_provider_name", None)
-
-    return JSONResponse(
-        {
-            "status": "ok" if snapshot.obsidian_ok else "degraded",
-            "obsidian": "ok" if snapshot.obsidian_ok else "unreachable",
-            "ai_provider": ai_provider,
+    payload: dict = {
+        "status": "ok" if snapshot.obsidian_ok else "degraded",
+        "obsidian": "ok" if snapshot.obsidian_ok else "unreachable",
+        "ai_provider": ai_provider,
+    }
+    if ctx.active_model is not None and hasattr(ctx.active_model, "setup_report"):
+        report = await ctx.active_model.setup_report(refresh=True)
+        payload["setup"] = {
+            "ready": report.ready,
+            "mode": report.mode,
+            "endpoint_url": report.endpoint_url,
+            "endpoint_origin": report.endpoint_origin,
+            "chat": {
+                "status": report.chat.status,
+                "active_model": report.chat.active_model,
+                "available_models": list(report.chat.available_models),
+                "context_window": report.chat.context_window,
+            },
+            "embeddings": {
+                "status": report.embeddings.status,
+                "active_model": report.embeddings.active_model,
+                "locked_model": report.embeddings.locked_model,
+                "available_models": list(report.embeddings.available_models),
+            },
+            "sweep_ready": report.sweep_ready,
+            "issues": [
+                {
+                    "code": i.code,
+                    "severity": i.severity,
+                    "summary": i.summary,
+                    "recommended_models": list(i.recommended_models),
+                    "next_step": i.next_step,
+                }
+                for i in report.issues
+            ],
         }
-    )
+
+    return JSONResponse(payload)
 
 
 @router.get("/context/{user_id}")

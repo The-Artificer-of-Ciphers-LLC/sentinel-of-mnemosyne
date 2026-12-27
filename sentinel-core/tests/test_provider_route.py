@@ -136,6 +136,7 @@ def _profile(model_id: str, *, capabilities=frozenset({"tool_use"})):
         api_base="http://lmstudio.test/v1",
         context_window=119552,
         capabilities=capabilities,
+        capabilities_observed=True,
     )
 
 

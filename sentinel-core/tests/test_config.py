@@ -97,3 +97,61 @@ def test_mlx_serve_and_llamacpp_defaults_and_provider_selection(
     assert s.llamacpp_base_url == "http://host.docker.internal:8080/v1"
     assert s.mlx_serve_model == "local-model"
     assert s.llamacpp_model == "local-model"
+
+
+def test_resolve_runtime_endpoints_zero_config_leaves_ai_base_url_none(monkeypatch):
+    from app.config import Settings
+
+    for var in (
+        "AI_BASE_URL",
+        "AI_PROVIDER",
+        "LMSTUDIO_BASE_URL",
+        "OLLAMA_BASE_URL",
+        "LLAMACPP_BASE_URL",
+        "MLX_SERVE_BASE_URL",
+        "EMBEDDING_BASE_URL",
+        "EMBEDDING_MODEL",
+        "MODEL_NAME",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    s = Settings(sentinel_api_key="k", _env_file=None)
+    resolved = s.resolve_runtime_endpoints()
+    assert resolved["ai_base_url"] is None
+    assert resolved["embedding_base_url"] is None
+    assert resolved["embedding_model"] is None
+
+
+def test_resolve_runtime_endpoints_canonical_and_legacy_translation(monkeypatch):
+    from app.config import Settings
+
+    for var in (
+        "AI_BASE_URL",
+        "AI_MODEL",
+        "AI_PROVIDER",
+        "MODEL_PREFERRED",
+        "LMSTUDIO_BASE_URL",
+        "MODEL_NAME",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    s_canon = Settings(
+        sentinel_api_key="k",
+        ai_base_url="http://10.0.0.5:11434/v1",
+        ai_model="qwen3:14b",
+        _env_file=None,
+    )
+    res_canon = s_canon.resolve_runtime_endpoints()
+    assert res_canon["ai_base_url"] == "http://10.0.0.5:11434/v1"
+    assert res_canon["ai_model"] == "qwen3:14b"
+
+    s_legacy = Settings(
+        sentinel_api_key="k",
+        ai_provider="ollama",
+        ollama_base_url="http://localhost:11434",
+        ollama_model="qwen3:8b",
+        _env_file=None,
+    )
+    res_legacy = s_legacy.resolve_runtime_endpoints()
+    assert res_legacy["ai_base_url"] == "http://localhost:11434"
+    assert res_legacy["ai_model"] == "qwen3:8b"

@@ -18,11 +18,7 @@ import json
 import logging
 from typing import Any
 
-from app.services.structured_model import structured_profile
-from sentinel_shared.llm_call import (
-    acompletion_with_profile,
-    extract_completion_text,
-)
+from app.services.structured_model import structured_complete
 
 logger = logging.getLogger(__name__)
 
@@ -101,20 +97,14 @@ async def _triage_one(item_path: str, item_text: str) -> dict:
     disposition = "KEEP"
     reasoning = ""
     try:
-        profile = await structured_profile()
-        response = await acompletion_with_profile(
-            model=profile.litellm_model,
-            messages=[
+        raw_content = await structured_complete(
+            [
                 {"role": "system", "content": _RETHINK_SYSTEM_PROMPT},
                 {"role": "user", "content": item_text or ""},
             ],
-            profile=profile,
-            api_base=profile.api_base,
-            api_key="lmstudio",
             response_format={"type": "json_schema", "json_schema": _RETHINK_SCHEMA},
             temperature=0.0,
         )
-        raw_content = extract_completion_text(response)
         parsed = json.loads(raw_content) if raw_content else {}
         candidate = parsed.get("disposition") if isinstance(parsed, dict) else None
         if candidate in _DISPOSITIONS:

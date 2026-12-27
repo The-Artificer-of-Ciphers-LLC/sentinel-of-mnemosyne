@@ -24,44 +24,30 @@ def _read_secret(name: str, env_fallback: str = "") -> str:
 
 
 class Settings(BaseSettings):
-    # Local OpenAI-compatible inference backend (LM Studio) reached via Docker's
-    # host-gateway alias -- NOT "localhost", which inside this container resolves
-    # to the container itself rather than the host machine running the backend
-    # (T-lmstudio-provider-switch). Override via LMSTUDIO_BASE_URL in .env.
-    # The default points at LM Studio on port 1234, which implements
-    # POST /v1/embeddings.
+    # Canonical OpenAI-compatible runtime settings (ADR-0009)
+    ai_base_url: str | None = None
+    ai_api_key: str = ""
+    ai_model: str | None = None
+    ai_fallback_base_url: str | None = None
+    ai_fallback_api_key: str = ""
+    ai_fallback_model: str | None = None
+    cloud_fallback: bool = True
+    model_strict_disambiguation: bool = False
+
+    # Legacy vendor settings (kept for .env backward compatibility; resolved in
+    # resolve_runtime_endpoints() with deprecation warnings when explicitly set).
     lmstudio_base_url: str = "http://host.docker.internal:1234/v1"
     sentinel_api_key: str  # Required — no default. Startup fails fast if missing.
-    # Tracked default kept in sync with the model actually loaded in LM Studio
-    # (exo-model-notfound-502). A local backend may advertise more catalog entries
-    # than it will actually serve, so this MUST match the loaded model exactly, or
-    # override via MODEL_NAME in .env when the loaded model changes.
     model_name: str = "google/gemma-4-31b"
-    # LM Studio embedding model id (no provider prefix — `openai/` is added at
-    # the litellm call site). Single source of truth: previously duplicated as
-    # hardcoded constants in app/clients/embeddings.py and
-    # app/services/vault_sweeper.py (260502-1zv D-03).
-    embedding_model: str = "text-embedding-nomic-embed-text-v1.5"
-    # Embeddings backend — fully independent of the chat `ai_provider` (D-04).
-    # Defaults to LM Studio's nomic endpoint on port 1234 (D-01). LM Studio was
-    # chosen specifically because the prior local backend never implemented
-    # POST /v1/embeddings (see exo-explore/exo#1047, D-02) — that history is
-    # why this field exists as its own independently-configurable setting
-    # rather than reusing `lmstudio_base_url`. Setting `lmstudio_base_url`
-    # (chat-only) does NOT affect this field and vice versa. Override via
-    # EMBEDDING_BASE_URL in .env (D-03).
-    embedding_base_url: str = "http://host.docker.internal:1234/v1"
+    embedding_model: str = ""
+    embedding_base_url: str = ""
     embedding_api_key: str = ""  # optional — only if the embeddings backend requires auth
     log_level: str = "INFO"
     obsidian_api_url: str = "http://host.docker.internal:27123"  # HTTP mode (port 27123, not 27124)
     obsidian_api_key: str = ""  # blank = no Authorization header sent
 
-    # AI provider selection (PROV-01, PROV-02). Literal (not bare str) so a
-    # stale/typo'd AI_PROVIDER (e.g. the retired "exo") fails fast at startup
-    # with a clear pydantic ValidationError instead of silently degrading to
-    # LM Studio at the primary-provider selection call site.
     ai_provider: Literal["lmstudio", "claude", "ollama", "llamacpp", "mlx-serve"] = "lmstudio"
-    ai_fallback_provider: Literal["lmstudio", "claude", "ollama", "llamacpp", "mlx-serve", "none"] = "none"  # (D-05)
+    ai_fallback_provider: Literal["lmstudio", "claude", "ollama", "llamacpp", "mlx-serve", "none"] = "none"
 
     # Claude / Anthropic (PROV-02)
     anthropic_api_key: str = ""  # blank = Claude provider disabled
@@ -120,6 +106,8 @@ class Settings(BaseSettings):
         secret_map = {
             "sentinel_api_key": "sentinel_api_key",
             "obsidian_api_key": "obsidian_api_key",
+            "ai_api_key": "ai_api_key",
+            "ai_fallback_api_key": "ai_fallback_api_key",
             "lmstudio_api_key": "lmstudio_api_key",
             "llamacpp_api_key": "llamacpp_api_key",
             "mlx_serve_api_key": "mlx_serve_api_key",
@@ -203,6 +191,118 @@ class Settings(BaseSettings):
     music_ambient_recall_enabled: bool = False  # env: MUSIC_AMBIENT_RECALL_ENABLED
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
+
+    def resolve_runtime_endpoints(self) -> dict[str, Any]:
+        """Translate canonical + explicitly-set legacy env vars into normalized endpoint settings.
+
+        Untouched legacy defaults do NOT override ``ai_base_url=None``, preserving
+        zero-config local port auto-probing for new installs.
+        """
+        import logging  # noqa: PLC0415
+
+        log = logging.getLogger(__name__)
+        fields_set = self.model_fields_set
+
+        ai_base_url = self.ai_base_url
+        ai_api_key = self.ai_api_key
+        ai_model = self.ai_model or self.model_preferred
+        cloud_only = False
+
+        if ai_base_url is None and "ai_provider" in fields_set:
+            if self.ai_provider == "claude":
+                cloud_only = True
+            elif self.ai_provider == "ollama":
+                ai_base_url = self.ollama_base_url
+                ai_model = ai_model or (self.ollama_model if "ollama_model" in fields_set else None)
+            elif self.ai_provider == "llamacpp":
+                ai_base_url = self.llamacpp_base_url
+                ai_api_key = ai_api_key or self.llamacpp_api_key
+                ai_model = ai_model or (self.llamacpp_model if "llamacpp_model" in fields_set else None)
+            elif self.ai_provider == "mlx-serve":
+                ai_base_url = self.mlx_serve_base_url
+                ai_api_key = ai_api_key or self.mlx_serve_api_key
+                ai_model = ai_model or (self.mlx_serve_model if "mlx_serve_model" in fields_set else None)
+            elif self.ai_provider == "lmstudio":
+                ai_base_url = self.lmstudio_base_url
+                ai_api_key = ai_api_key or self.lmstudio_api_key
+            log.warning(
+                "AI_PROVIDER=%r is deprecated (ADR-0009); set AI_BASE_URL directly instead.",
+                self.ai_provider,
+            )
+        elif ai_base_url is None:
+            for legacy_attr, key_attr in (
+                ("lmstudio_base_url", "lmstudio_api_key"),
+                ("ollama_base_url", ""),
+                ("llamacpp_base_url", "llamacpp_api_key"),
+                ("mlx_serve_base_url", "mlx_serve_api_key"),
+            ):
+                if legacy_attr in fields_set:
+                    ai_base_url = getattr(self, legacy_attr)
+                    if key_attr and not ai_api_key:
+                        ai_api_key = getattr(self, key_attr, "")
+                    log.warning(
+                        "%s is deprecated (ADR-0009); set AI_BASE_URL instead.",
+                        legacy_attr.upper(),
+                    )
+                    break
+
+        if "model_name" in fields_set and not ai_model:
+            ai_model = self.model_name
+
+        embedding_base_url = self.embedding_base_url or None
+        embedding_api_key = self.embedding_api_key or ai_api_key
+        embedding_model = self.embedding_model or None
+
+        cloud_fallback_active = bool(
+            self.cloud_fallback
+            and (
+                bool(self.anthropic_api_key)
+                or bool(self.ai_fallback_base_url)
+                or self.ai_fallback_provider != "none"
+            )
+        )
+        if "ai_fallback_provider" in fields_set and self.ai_fallback_provider == "none":
+            cloud_fallback_active = False
+
+        return {
+            "ai_base_url": ai_base_url,
+            "ai_api_key": ai_api_key,
+            "ai_model": ai_model,
+            "embedding_base_url": embedding_base_url,
+            "embedding_api_key": embedding_api_key,
+            "embedding_model": embedding_model,
+            "cloud_only": cloud_only,
+            "cloud_fallback_active": cloud_fallback_active,
+        }
+
+    def to_policy_config(self) -> Any:
+        """Build a pure ``PolicyConfig`` from these settings."""
+        from app.model_policy import PolicyConfig  # noqa: PLC0415
+
+        resolved = self.resolve_runtime_endpoints()
+        task_pins: dict[str, str] = {}
+        if self.model_task_chat:
+            task_pins["chat"] = self.model_task_chat
+        if self.model_task_structured:
+            task_pins["structured"] = self.model_task_structured
+        if self.model_task_fast:
+            task_pins["fast"] = self.model_task_fast
+
+        offline_fallback: str | None = None
+        if resolved["cloud_only"]:
+            offline_fallback = self.claude_model
+        elif "model_name" in self.model_fields_set or not self.model_auto_discover:
+            offline_fallback = self.model_name
+
+        return PolicyConfig(
+            preferred_model=resolved["ai_model"],
+            task_pins=task_pins,
+            embedding_pin=resolved["embedding_model"],
+            context_cap=self.model_context_cap,
+            ttl_seconds=self.model_ttl_seconds,
+            offline_fallback_model=offline_fallback,
+            strict_disambiguation=self.model_strict_disambiguation,
+        )
 
 
 settings = Settings()

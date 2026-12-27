@@ -127,17 +127,13 @@ Open `.env` in your editor and set:
 3. `DISCORD_ALLOWED_CHANNELS=<comma_separated_channel_ids>`
 4. `SENTINEL_ADMIN_USER_IDS=<your_discord_user_id>`
 
-Next, configure **one** of the 5 supported inference backends in `.env`:
+Next, configure your inference backend in `.env`:
 
-| Backend | Settings in `.env` | Notes |
-|---|---|---|
-| **LM Studio** *(default)* | `AI_PROVIDER=lmstudio`, `LMSTUDIO_BASE_URL=http://host.docker.internal:1234/v1`, `MODEL_NAME=google/gemma-4-31b` | Also serves `EMBEDDING_BASE_URL` on port `1234` |
-| **`mlx-serve`** | `AI_PROVIDER=mlx-serve`, `MLX_SERVE_BASE_URL=http://host.docker.internal:11234/v1`, `MLX_SERVE_MODEL=local-model` | Native Apple Silicon MLX server; set `MLX_SERVE_API_KEY` if auth is enabled |
-| **`llama.cpp`** | `AI_PROVIDER=llamacpp`, `LLAMACPP_BASE_URL=http://host.docker.internal:8080/v1`, `LLAMACPP_MODEL=local-model` | `llama-server`; set `LLAMACPP_API_KEY` if auth is enabled |
-| **Claude API** | `AI_PROVIDER=claude`, `CLAUDE_MODEL=claude-haiku-4-5` | Put your Anthropic key in `secrets/anthropic_api_key` |
-| **Ollama** | `AI_PROVIDER=ollama`, `OLLAMA_BASE_URL=http://host.docker.internal:11434`, `OLLAMA_MODEL=qwen2.5:14b` | Use `host.docker.internal` when Ollama runs on the Docker host |
+- **Plug-and-play (recommended):** Leave `AI_BASE_URL` unset. Sentinel Core automatically probes standard local OpenAI-compatible ports (LM Studio `:1234/v1`, Ollama `:11434/v1`, `mlx-serve` `:11234/v1`, `llama.cpp` `:8080/v1`), discovers your loaded chat and embedding models, and assigns roles automatically.
+- **Explicit URL:** Set `AI_BASE_URL=http://host.docker.internal:<port>/v1` (or your LAN server's `/v1` URL).
+- **Optional cloud fallback:** Put your Anthropic key in `secrets/anthropic_api_key` to enable automatic Claude fallback when your local server is offline.
 
-*(Optional)* For Music module ListenBrainz or Discogs discovery, also set `LISTENBRAINZ_USER` / `LISTENBRAINZ_TOKEN` or `DISCOGS_USERNAME` / `DISCOGS_TOKEN` in `.env`. See [Configuration reference](../reference/configuration.md) for every variable and default.
+See [How to configure AI providers and models](../how-to/configure-ai-providers-and-models.md) for split embeddings and power-user overrides, and [Configuration reference](../reference/configuration.md) for every variable and default.
 
 ---
 

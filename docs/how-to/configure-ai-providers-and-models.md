@@ -1,36 +1,59 @@
 # How to configure AI providers and models
 
-Use this guide to switch Sentinel Core's AI backend, enable a fallback provider, or tune `ActiveModel` context limits and embeddings. For the full list of variables and defaults, see [Configuration reference](../reference/configuration.md).
+Use this guide to connect Sentinel Core to any local OpenAI-compatible AI server (LM Studio, Ollama, `llama.cpp`, `mlx-serve`, vLLM, Jan), split embeddings onto a separate server, or enable cloud fallback. For the full list of variables and defaults, see [Configuration reference](../reference/configuration.md).
 
 ---
 
-## Use LM Studio (default)
+## Zero-config plug-and-play (recommended)
 
-1. Start LM Studio on your host machine, load a chat model, and start the Local Server on port `1234`.
-2. In `.env`, set:
-
-   ```dotenv
-   AI_PROVIDER=lmstudio
-   LMSTUDIO_BASE_URL=http://host.docker.internal:1234/v1
-   MODEL_NAME=google/gemma-4-31b
-   ```
-
-3. If LM Studio authentication is enabled, write the token to `secrets/lmstudio_api_key`.
-4. Restart Sentinel Core:
+1. Start your preferred local AI server on your host machine with at least one chat model and one embedding model loaded (or available):
+   - **LM Studio:** port `1234`
+   - **Ollama:** port `11434`
+   - **`mlx-serve`:** port `11234` (or `8000`)
+   - **`llama.cpp` (`llama-server`):** port `8080`
+2. Leave `AI_BASE_URL` unset in `.env`. Sentinel Core automatically probes standard local ports (`:1234/v1`, `:11434/v1`, `:11234/v1`, `:8000/v1`, `:8080/v1`), discovers available models via `GET /v1/models`, separates chat vs. embedding models, and auto-assigns roles cleanly.
+3. Start Sentinel Core and check `/status`:
 
    ```bash
    ./sentinel.sh up -d
-   ```
-
-5. Verify the active provider:
-
-   ```bash
    curl -s -H "X-Sentinel-Key: $(cat secrets/sentinel_api_key)" http://localhost:8000/status
    ```
 
+   If no chat or embedding model is installed yet, `/status` returns plain-English `issues` recommending curated models (`qwen3`, `gemma-4`, `nomic-embed-text-v1.5`, `mxbai-embed-large`).
+
 ---
 
-## Use Claude (Anthropic) as primary or fallback
+## Point to a specific OpenAI-compatible URL
+
+Use this when your server runs on a custom port, a LAN machine, or a hosted OpenAI-compatible endpoint:
+
+1. In `.env`, set `AI_BASE_URL`:
+
+   ```dotenv
+   AI_BASE_URL=http://192.168.1.50:11434/v1
+   ```
+
+2. *(Optional)* If the server requires authentication, put the token in `secrets/ai_api_key` (or `AI_API_KEY` in `.env`).
+3. *(Optional)* To pin a specific chat model when multiple models are installed, set `AI_MODEL=<model_id>`.
+4. Restart Sentinel Core (`./sentinel.sh up -d`).
+
+---
+
+## Split embeddings onto a separate server
+
+If your chat server only serves one model at a time (such as `llama-server`), run a second OpenAI-compatible server for embeddings and set:
+
+```dotenv
+EMBEDDING_BASE_URL=http://host.docker.internal:8081/v1
+```
+
+On a fresh vault, Sentinel Core auto-selects an embedding model and locks it once `ops/sweeps/embedding-index.json` is written. If you later switch embedding models, `/status` reports `embedding_model_drift` rather than silently corrupting vector recall.
+
+---
+
+## Enable cloud fallback (Claude or remote OpenAI)
+
+### Anthropic Claude fallback
 
 1. Write your Anthropic API key to `secrets/anthropic_api_key`:
 
@@ -38,78 +61,15 @@ Use this guide to switch Sentinel Core's AI backend, enable a fallback provider,
    echo -n "sk-ant-..." > secrets/anthropic_api_key
    ```
 
-2. In `.env`, choose one of the following:
-   - **Primary provider:** set `AI_PROVIDER=claude` and `CLAUDE_MODEL=claude-haiku-4-5` (or another Claude model id).
-   - **Fallback on connectivity failure:** keep `AI_PROVIDER=lmstudio` and set `AI_FALLBACK_PROVIDER=claude`.
+2. *(Optional)* Override `CLAUDE_MODEL=claude-haiku-4-5` in `.env`.
+3. Restart Sentinel Core (`./sentinel.sh up -d`). Cloud fallback activates automatically whenever the local server is unreachable (set `CLOUD_FALLBACK=false` to disable).
 
-3. Restart Sentinel Core:
+### Second OpenAI-compatible endpoint as fallback
 
-   ```bash
-   ./sentinel.sh up -d
-   ```
+Set `AI_FALLBACK_BASE_URL`, `AI_FALLBACK_MODEL`, and (optionally) `secrets/ai_fallback_api_key`.
 
 ---
 
-## Use mlx-serve (Apple Silicon MLX)
+## Legacy `.env` compatibility
 
-1. Start `mlx-serve` on your Apple Silicon host (default port `11234`) and load or download your MLX model.
-2. In `.env`, set:
-
-   ```dotenv
-   AI_PROVIDER=mlx-serve
-   MLX_SERVE_BASE_URL=http://host.docker.internal:11234/v1
-   MLX_SERVE_MODEL=local-model
-   ```
-
-   With `MODEL_AUTO_DISCOVER=true` (default), `ActiveModel` discovers loaded models and context lengths live from `GET /v1/models` via `MlxServeModelSource` and falls back to `MLX_SERVE_MODEL` if the server is offline.
-3. If `mlx-serve` requires bearer authentication, write the token to `secrets/mlx_serve_api_key` (or set `MLX_SERVE_API_KEY`).
-4. Restart Sentinel Core with `./sentinel.sh up -d`.
-
----
-
-## Use llama.cpp (`llama-server`)
-
-1. Start `llama-server` on your host (default port `8080`), for example:
-
-   ```bash
-   llama-server -m /path/to/model.gguf --host 0.0.0.0 --port 8080
-   ```
-
-2. In `.env`, set:
-
-   ```dotenv
-   AI_PROVIDER=llamacpp
-   LLAMACPP_BASE_URL=http://host.docker.internal:8080/v1
-   LLAMACPP_MODEL=local-model
-   ```
-
-   `LlamaCppModelSource` discovers models from `GET /v1/models` and reads `n_ctx` from `GET /props` when available.
-3. If `llama-server` is started with `--api-key`, write the token to `secrets/llamacpp_api_key` (or set `LLAMACPP_API_KEY`).
-4. Restart Sentinel Core with `./sentinel.sh up -d`.
-
----
-
-## Use Ollama
-
-1. In `.env`, set `AI_PROVIDER=ollama` (with `OLLAMA_BASE_URL` and `OLLAMA_MODEL`).
-2. Restart Sentinel Core with `./sentinel.sh up -d`.
-
----
-
-## Tune `ActiveModel` discovery and context caps
-
-Sentinel Core resolves the active model at request time (`ActiveModel`, cached for `MODEL_TTL_SECONDS`).
-
-- **If your local model loops or times out on large prompts**, set `MODEL_CONTEXT_CAP` in `.env` (for example, `MODEL_CONTEXT_CAP=16384`) to clamp the effective context window below the server's advertised maximum.
-- **If you want to pin a specific model per task kind**, set `MODEL_TASK_CHAT`, `MODEL_TASK_STRUCTURED`, or `MODEL_TASK_FAST` in `.env`.
-- **If you swap models frequently in LM Studio**, leave `MODEL_AUTO_DISCOVER=true` and adjust `MODEL_TTL_SECONDS` (default `60.0`) to control refresh frequency.
-
----
-
-## Configure embeddings separately from chat
-
-Embeddings use `EMBEDDING_BASE_URL` and `EMBEDDING_MODEL` independently of `AI_PROVIDER`.
-
-1. Load an embedding model (default: `text-embedding-nomic-embed-text-v1.5`) in LM Studio, `mlx-serve`, `llama-server`, or another OpenAI-compatible server.
-2. In `.env`, set `EMBEDDING_BASE_URL` and `EMBEDDING_MODEL` (and `secrets/embedding_api_key` if required).
-3. If running the Pathfinder module, set `LITELLM_API_BASE` and `RULES_EMBEDDING_MODEL` in `.env` to match.
+Existing `.env` files using `AI_PROVIDER` (`lmstudio`, `ollama`, `llamacpp`, `mlx-serve`, `claude`), `LMSTUDIO_BASE_URL`, `OLLAMA_BASE_URL`, `LLAMACPP_BASE_URL`, `MLX_SERVE_BASE_URL`, and `MODEL_NAME` continue to work via `Settings.resolve_runtime_endpoints()` (with a deprecation warning). When `AI_BASE_URL` is set, canonical settings take precedence.
