@@ -80,7 +80,7 @@ Start Sentinel with the `obsidian` profile:
 
 The container streams Obsidian directly in your browser (no desktop Obsidian install is required). Because Selkies requires a **Browser Secure Context** and its auto-generated certificate on `:3001` is issued only for `localhost`, plain `http://<server-ip>:3000` is rejected and `https://<server-ip>:3001` can trigger a WebSocket reconnect loop (`wss://` cert mismatch) in browsers such as Safari.
 
-For first-time setup from another machine on your LAN, open a temporary SSH tunnel and connect to `http://localhost:3000` (which browsers always treat as a Secure Context):
+For first-time setup from another machine on your LAN, either configure trusted HTTPS with Certbot + Cloudflare DNS-01 ([How to configure trusted HTTPS for Docker Obsidian](configure-obsidian-tls-certbot-cloudflare.md)), or open a temporary SSH tunnel and connect to `http://localhost:3000` (which browsers always treat as a Secure Context):
 
 ```bash
 ssh -N -L 127.0.0.1:3000:127.0.0.1:3000 <user>@<server-host>
@@ -183,5 +183,6 @@ Treat the vault and the Obsidian container config with separate backup policies:
 
 ## See also
 
+- [How to configure trusted HTTPS for Docker Obsidian with Certbot and Cloudflare DNS-01](configure-obsidian-tls-certbot-cloudflare.md) (How-to)
 - [Containerized Obsidian environment variables](../reference/configuration.md#containerized-obsidian-environment-variables---profile-obsidian) (Reference)
 - [Containerized Obsidian and the Local REST API proxy](../explanation/architecture.md#containerized-obsidian-and-the-local-rest-api-proxy) (Explanation)
