@@ -21,6 +21,7 @@ services:
       - ../../.env
     secrets:
       - sentinel_api_key
+      - obsidian_api_key
     environment:
       - SENTINEL_CORE_URL=http://sentinel-core:8000
       # OBSIDIAN_BASE_URL, OBSIDIAN_API_KEY are loaded from ../../.env via
@@ -40,3 +41,5 @@ services:
 secrets:
   sentinel_api_key:
     file: ../../secrets/sentinel_api_key
+  obsidian_api_key:
+    file: ../../secrets/obsidian_api_key

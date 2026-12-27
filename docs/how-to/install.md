@@ -27,7 +27,7 @@ cd sentinel-deploy
 
 # Pinned unified release bundle (recommended):
 curl -fsSLO https://github.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne/releases/latest/download/docker-compose.ghcr.yml
-curl -fsSLo .env https://github.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne/releases/latest/download/.env.sample
+curl -fsSLo .env https://github.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne/releases/latest/download/env.sample
 ```
 
 *(To track rolling `main` instead, download `docs/deploy/docker-compose.ghcr.yml` and `docs/deploy/.env.sample` from `raw.githubusercontent.com`.)*

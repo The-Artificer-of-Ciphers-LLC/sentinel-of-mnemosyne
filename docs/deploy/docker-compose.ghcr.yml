@@ -57,6 +57,7 @@ services:
       - ${OBSIDIAN_VAULT_PATH:-./vault}:/vault:rw
     secrets:
       - sentinel_api_key
+      - obsidian_api_key
     depends_on:
       sentinel-core:
         condition: service_healthy
@@ -74,6 +75,7 @@ services:
       - SENTINEL_CORE_URL=http://sentinel-core:8000
     secrets:
       - sentinel_api_key
+      - obsidian_api_key
     depends_on:
       sentinel-core:
         condition: service_healthy
