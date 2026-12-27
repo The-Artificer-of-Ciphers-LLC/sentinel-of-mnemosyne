@@ -1,5 +1,5 @@
 # services/obsidian/compose.yml
-# Opt-in headless Obsidian via LinuxServer.io KasmVNC image.
+# Opt-in headless Obsidian via LinuxServer.io Selkies image.
 # Profiles:
 #   obsidian       — ./sentinel.sh --obsidian up -d
 #   obsidian-proxy — ./sentinel.sh --obsidian --obsidian-proxy up -d
@@ -20,12 +20,18 @@ services:
       - CUSTOM_USER=${OBSIDIAN_UI_USER:-}
       - PASSWORD=${OBSIDIAN_UI_PASSWORD:-}
     volumes:
-      - ${OBSIDIAN_CONFIG_PATH:-../../obsidian-config}:/config
-      - ${OBSIDIAN_VAULT_PATH:-../../vault}:/vaults/Mnemosyne:rw
+      - ${OBSIDIAN_CONFIG_PATH:-./obsidian-config}:/config
+      - ${OBSIDIAN_VAULT_PATH:-./vault}:/vaults/Mnemosyne:rw
     ports:
       - "${OBSIDIAN_UI_HTTP_PORT:-3000}:3000"
       - "${OBSIDIAN_UI_HTTPS_PORT:-3001}:3001"
-      - "127.0.0.1:27123:27123"
+      - "127.0.0.1:${OBSIDIAN_REST_HOST_PORT:-27123}:27123"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ | grep -qE '^(200|301|302|401)$'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     restart: unless-stopped
 
   obsidian-api-proxy:

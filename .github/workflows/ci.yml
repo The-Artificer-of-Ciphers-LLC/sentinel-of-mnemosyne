@@ -30,6 +30,7 @@ jobs:
       docker_matrix: ${{ steps.affected.outputs.docker_matrix }}
       has_tests: ${{ steps.affected.outputs.has_tests }}
       has_docker: ${{ steps.affected.outputs.has_docker }}
+      has_obsidian: ${{ steps.affected.outputs.has_obsidian }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -62,6 +63,22 @@ jobs:
           echo "docker_matrix=$DOCKER_MATRIX" >> "$GITHUB_OUTPUT"
           echo "has_tests=$HAS_TESTS" >> "$GITHUB_OUTPUT"
           echo "has_docker=$HAS_DOCKER" >> "$GITHUB_OUTPUT"
+
+          HAS_OBSIDIAN="false"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            HAS_OBSIDIAN="true"
+          else
+            DIFF_BASE="$BASE"
+            if [ "$DIFF_BASE" = "0000000000000000000000000000000000000000" ]; then
+              DIFF_BASE="${{ github.event.before }}"
+            fi
+            if [ -z "$DIFF_BASE" ] || [ "$DIFF_BASE" = "0000000000000000000000000000000000000000" ]; then
+              HAS_OBSIDIAN="true"
+            elif git diff --name-only "$DIFF_BASE" "$HEAD" | grep -qE '^(services/obsidian/|docs/deploy/|docker-compose\.yml|\.github/workflows/ci\.yml)'; then
+              HAS_OBSIDIAN="true"
+            fi
+          fi
+          echo "has_obsidian=$HAS_OBSIDIAN" >> "$GITHUB_OUTPUT"
 
   release-tooling:
     name: Release Tooling & Manifest
@@ -140,10 +157,111 @@ jobs:
           push: false
           build-contexts: ${{ matrix.build_contexts }}
 
+  obsidian-smoke:
+    name: Obsidian Container Smoke Test
+    needs: changes
+    if: needs.changes.outputs.has_obsidian == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate Compose layouts and path resolution
+        run: |
+          cp -n .env.example .env || true
+          mkdir -p secrets
+          for s in obsidian_api_key sentinel_api_key discord_bot_token lmstudio_api_key anthropic_api_key alpaca_paper_api_key alpaca_paper_secret_key alpaca_live_api_key alpaca_live_secret_key; do
+            touch "secrets/$s"
+          done
+          docker compose --profile obsidian --profile obsidian-proxy --profile embeddings config --quiet
+
+          RESOLVED_VAULT=$(OBSIDIAN_VAULT_PATH=./vault docker compose --profile obsidian config --format json | python3 -c '
+          import json, sys
+          cfg = json.load(sys.stdin)
+          vols = cfg["services"]["obsidian"]["volumes"]
+          for v in vols:
+              if v.get("target") == "/vaults/Mnemosyne":
+                  print(v["source"])
+          ')
+          echo "Resolved /vaults/Mnemosyne source: $RESOLVED_VAULT"
+          test "$RESOLVED_VAULT" = "${{ github.workspace }}/vault"
+
+          (
+            cd docs/deploy
+            cp -n .env.sample .env || true
+            mkdir -p secrets
+            for s in obsidian_api_key sentinel_api_key discord_bot_token lmstudio_api_key anthropic_api_key alpaca_paper_api_key alpaca_paper_secret_key alpaca_live_api_key alpaca_live_secret_key; do
+              touch "secrets/$s"
+            done
+            docker compose -f docker-compose.ghcr.yml --profile obsidian --profile obsidian-proxy --profile embeddings config --quiet
+            docker compose -f docker-compose.ghcr.yml -f docker-compose.obsidian-volumes.yml --profile obsidian --profile obsidian-proxy config --quiet
+          )
+
+      - name: Boot Obsidian and proxy containers and verify functionality
+        run: |
+          mkdir -p /tmp/obsidian-smoke-vault/sentinel /tmp/obsidian-smoke-config
+          printf "Smoke Persona OK\n" > /tmp/obsidian-smoke-vault/sentinel/persona.md
+          chmod -R 777 /tmp/obsidian-smoke-vault /tmp/obsidian-smoke-config
+
+          OBSIDIAN_VAULT_PATH=/tmp/obsidian-smoke-vault \
+          OBSIDIAN_CONFIG_PATH=/tmp/obsidian-smoke-config \
+          OBSIDIAN_REST_HOST_PORT=27123 \
+            docker compose --profile obsidian --profile obsidian-proxy up -d obsidian obsidian-api-proxy
+
+          HEALTH=""
+          for i in $(seq 1 40); do
+            HEALTH=$(docker inspect -f '{{.State.Health.Status}}' sentinel-obsidian || echo "missing")
+            echo "Poll $i/40: sentinel-obsidian health=$HEALTH"
+            if [ "$HEALTH" = "healthy" ]; then
+              break
+            fi
+            if [ "$HEALTH" = "unhealthy" ]; then
+              echo "sentinel-obsidian became unhealthy"
+              exit 1
+            fi
+            sleep 3
+          done
+          test "$HEALTH" = "healthy"
+
+          HTTP_CODE=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)
+          HTTPS_CODE=$(curl -skS -o /dev/null -w '%{http_code}' https://127.0.0.1:3001/)
+          echo "Selkies UI codes: http=$HTTP_CODE https=$HTTPS_CODE"
+          test "$HTTP_CODE" = "200"
+          test "$HTTPS_CODE" = "200"
+
+          docker exec sentinel-obsidian grep -q "Smoke Persona OK" /vaults/Mnemosyne/sentinel/persona.md
+          docker exec sentinel-obsidian sh -c 'echo "ok" > /vaults/Mnemosyne/.smoke-write-ok'
+          test -f /tmp/obsidian-smoke-vault/.smoke-write-ok
+
+          docker exec -d sentinel-obsidian python3 -m http.server 27123 --bind 127.0.0.1 --directory /vaults/Mnemosyne
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:27123/sentinel/persona.md | grep -q "Smoke Persona OK"; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:27123/sentinel/persona.md | grep -q "Smoke Persona OK"
+
+          NET=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' sentinel-obsidian)
+          echo "Checking obsidian-api-proxy on network: $NET"
+          docker run --rm --network "$NET" curlimages/curl:latest -fsS http://obsidian:27125/sentinel/persona.md | grep -q "Smoke Persona OK"
+
+      - name: Cleanup smoke containers
+        if: always()
+        run: |
+          if [ "${{ job.status }}" != "success" ]; then
+            docker ps -a || true
+            docker logs --tail 50 sentinel-obsidian || true
+            docker logs --tail 50 sentinel-obsidian-api-proxy || true
+          fi
+          OBSIDIAN_VAULT_PATH=/tmp/obsidian-smoke-vault \
+          OBSIDIAN_CONFIG_PATH=/tmp/obsidian-smoke-config \
+            docker compose --profile obsidian --profile obsidian-proxy down -v --remove-orphans || true
+
   ci-gate:
     name: CI Gate
     if: always()
-    needs: [changes, release-tooling, test, docker-build]
+    needs: [changes, release-tooling, test, docker-build, obsidian-smoke]
     runs-on: ubuntu-latest
     steps:
       - name: Check upstream job results
@@ -152,7 +270,8 @@ jobs:
             "${{ needs.changes.result }}" \
             "${{ needs.release-tooling.result }}" \
             "${{ needs.test.result }}" \
-            "${{ needs.docker-build.result }}"; do
+            "${{ needs.docker-build.result }}" \
+            "${{ needs.obsidian-smoke.result }}"; do
             if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
               echo "CI Gate failed: upstream job result was $result"
               exit 1

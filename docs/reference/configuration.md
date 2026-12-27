@@ -180,10 +180,11 @@ Optional variables used by `services/obsidian/compose.yml` and `docs/deploy/dock
 
 | Variable | Default | Notes |
 |---|---|---|
-| `OBSIDIAN_CONFIG_PATH` | `./obsidian-config` (`../../obsidian-config` in `services/obsidian/compose.yml`) | Host path mounted at `/config` for Obsidian app/KasmVNC state |
+| `OBSIDIAN_CONFIG_PATH` | `./obsidian-config` | Host path mounted at `/config` for Obsidian app/Selkies state |
 | `OBSIDIAN_PUID` | `1000` | User ID (`PUID`) inside the `lscr.io/linuxserver/obsidian` container |
 | `OBSIDIAN_PGID` | `1000` | Group ID (`PGID`) inside the `lscr.io/linuxserver/obsidian` container |
-| `OBSIDIAN_UI_USER` | `""` | Optional KasmVNC web UI basic auth username (`CUSTOM_USER`) |
-| `OBSIDIAN_UI_PASSWORD` | `""` | Optional KasmVNC web UI basic auth password (`PASSWORD`) |
+| `OBSIDIAN_UI_USER` | `""` | Optional Selkies web UI basic auth username (`CUSTOM_USER`) |
+| `OBSIDIAN_UI_PASSWORD` | `""` | Optional Selkies web UI basic auth password (`PASSWORD`) |
 | `OBSIDIAN_UI_HTTP_PORT` | `3000` | Host port mapped to container HTTP UI port `3000` |
 | `OBSIDIAN_UI_HTTPS_PORT` | `3001` | Host port mapped to container HTTPS UI port `3001` |
+| `OBSIDIAN_REST_HOST_PORT` | `27123` | Loopback host port (`127.0.0.1`) mapped to container Local REST API port `27123` |

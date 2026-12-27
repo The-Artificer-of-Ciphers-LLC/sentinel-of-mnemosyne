@@ -16,7 +16,7 @@ Use this guide to run Obsidian headlessly inside Docker alongside Sentinel of Mn
 
 ## 1. Choose your Docker storage layout
 
-Keep your Markdown vault separate from Obsidian's desktop/KasmVNC application state (`/config`).
+Keep your Markdown vault separate from Obsidian's desktop/Selkies application state (`/config`).
 
 ### Option A — External host bind mount (server directory, NAS, or ZFS/Btrfs dataset)
 
@@ -78,7 +78,7 @@ Start Sentinel with the `obsidian` profile:
 
 ## 3. Complete first-time browser UI setup
 
-1. Open `http://<server-ip>:3000` in your browser (or `https://<server-ip>:3001` for HTTPS; override with `OBSIDIAN_UI_HTTP_PORT` / `OBSIDIAN_UI_HTTPS_PORT` in `.env` if port `3000` is already in use).
+1. Open `https://<server-ip>:3001` in your browser (HTTPS with a self-signed certificate is recommended so modern browsers enable WebRTC and clipboard features; use `http://<server-ip>:3000` only on localhost or behind a TLS reverse proxy, and override `OBSIDIAN_UI_HTTP_PORT` / `OBSIDIAN_UI_HTTPS_PORT` in `.env` if needed). If host port `27123` is already in use by desktop Obsidian, also set `OBSIDIAN_REST_HOST_PORT` in `.env`.
 2. In Obsidian's welcome screen, choose **Open folder as vault** and select `/vaults/Mnemosyne`.
 3. Enable community plugins in **Settings → Community plugins → Turn on community plugins**.
 
@@ -96,7 +96,7 @@ Start Sentinel with the `obsidian` profile:
 
 4. Choose how Sentinel Core (and Pathfinder/Music) reach the Local REST API inside the Docker network:
 
-   - **Direct (`0.0.0.0` binding):** If your Local REST API plugin configuration binds to `0.0.0.0:27123`, set `.env` to:
+   - **Direct (`0.0.0.0` binding):** Configure the Local REST API plugin to bind to `0.0.0.0` (either in the plugin's **Advanced Settings** or by setting `"bindingHost": "0.0.0.0"` in `<vault>/.obsidian/plugins/obsidian-local-rest-api/data.json` and reloading the plugin), then set `.env` to:
 
      ```dotenv
      OBSIDIAN_API_URL=http://obsidian:27123
@@ -145,16 +145,18 @@ EOF
 
 ## 6. Verify connectivity
 
-Check that `sentinel-core` is healthy and reports Obsidian as reachable:
+Check that `sentinel-obsidian` and `sentinel-core` are healthy and report Obsidian as reachable:
 
 ```bash
+docker inspect --format '{{.State.Health.Status}}' sentinel-obsidian
+
 SENTINEL_KEY=$(cat secrets/sentinel_api_key)
 
 curl -s http://localhost:8000/health
 curl -s -H "X-Sentinel-Key: $SENTINEL_KEY" http://localhost:8000/status
 ```
 
-Verify that `/health` returns `200 OK` and `/status` shows Obsidian connectivity without errors.
+Verify that `sentinel-obsidian` reports `healthy`, `/health` returns `200 OK`, and `/status` shows Obsidian connectivity without errors.
 
 ---
 
@@ -163,4 +165,11 @@ Verify that `/health` returns `200 OK` and `/status` shows Obsidian connectivity
 Treat the vault and the Obsidian container config with separate backup policies:
 
 - **Vault (`OBSIDIAN_VAULT_PATH` or `obsidian_vault` volume):** Contains your Markdown notes, `.obsidian/` vault settings, and `sentinel/persona.md`. Back this up on your primary snapshot/backup schedule (e.g., ZFS/Btrfs snapshots, `restic`, or `borg`).
-- **Config (`OBSIDIAN_CONFIG_PATH` or `obsidian_config` volume):** Contains KasmVNC desktop state, Chromium/Electron cache, and Obsidian app binaries. It is large and ephemeral compared to your notes; exclude caches or back it up less frequently, and never mix it into vault sync tools.
+- **Config (`OBSIDIAN_CONFIG_PATH` or `obsidian_config` volume):** Contains Selkies desktop state, Chromium/Electron cache, and Obsidian app binaries. It is large and ephemeral compared to your notes; exclude caches or back it up less frequently, and never mix it into vault sync tools.
+
+---
+
+## See also
+
+- [Containerized Obsidian environment variables](../reference/configuration.md#containerized-obsidian-environment-variables---profile-obsidian) (Reference)
+- [Containerized Obsidian and the Local REST API proxy](../explanation/architecture.md#containerized-obsidian-and-the-local-rest-api-proxy) (Explanation)
