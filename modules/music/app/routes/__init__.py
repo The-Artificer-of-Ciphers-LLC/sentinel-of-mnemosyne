@@ -26,7 +26,10 @@ async def write_vault_note(client: ObsidianClient, path: str, content: str) -> N
         ) from exc
 
 
+from app.routes.audio import router as audio_router  # noqa: E402
+from app.routes.daw import router as daw_router  # noqa: E402
 from app.routes.discovery import router as discovery_router  # noqa: E402
+from app.routes.gamification import router as gamification_router  # noqa: E402
 from app.routes.history import router as history_router  # noqa: E402
 from app.routes.routine import router as routine_router  # noqa: E402
 
@@ -34,3 +37,6 @@ router = APIRouter()
 router.include_router(history_router)
 router.include_router(routine_router)
 router.include_router(discovery_router)
+router.include_router(audio_router)
+router.include_router(daw_router)
+router.include_router(gamification_router)

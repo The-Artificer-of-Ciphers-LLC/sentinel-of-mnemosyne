@@ -1,7 +1,7 @@
 # Obsidian vault reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.55.0`, Pathfinder module `v1.1.3`, Music module `v0.2.0`
+**Version audit:** Sentinel Core `v0.55.0`, Pathfinder module `v1.1.3`, Music module `v0.6.0`
 
 Sentinel uses an Obsidian vault as its system of record. The vault remains plain markdown owned by the operator. Sentinel Core and modules access it through the Obsidian Local REST API, and Pathfinder also mounts the vault at `/vault` for archive and Foundry import flows.
 
@@ -149,6 +149,7 @@ security/
 ops/sessions/
 ops/sweeps/
 .obsidian/
+music/
 ```
 
 `inbox/` is no longer in the skip list — staged captures are swept and embedded like other vault content. They remain excluded from warm recall, so sweeping `inbox/` makes captures searchable without surfacing them in recency-weighted recall.
@@ -160,6 +161,7 @@ sentinel/
 self/
 security/
 templates/
+music/
 ```
 
 Live sweeps also require runtime model readiness. Dry-runs do not mutate the vault.
@@ -200,7 +202,7 @@ Per-player routes enforce path-prefix isolation so one player's writes do not la
 
 ## Music Module Vault Layout
 
-The Music module (`v0.2.0`) seeds a zero-orphan 4-note hub mesh under `music/` on startup and writes structured practice, lesson, and idea notes:
+The Music module (`v0.6.0`) seeds a zero-orphan 4-note hub mesh under `music/` on startup and writes structured practice, lesson, idea, routine, and goal notes:
 
 | Path | Purpose |
 |---|---|
@@ -211,8 +213,18 @@ The Music module (`v0.2.0`) seeds a zero-orphan 4-note hub mesh under `music/` o
 | `music/practice-log/{YYYY-MM-DD}-{instrument_slug}.md` | Practice session note (`POST /practice/log`), with deterministic piece slugging |
 | `music/ideas/ideas-index.md` | Song and technique ideas hub |
 | `music/ideas/{slug}.md` | Captured musical idea note (`POST /idea/capture`), with wikilink references |
+| `music/routines/{slug}.md` | Saved single-session practice routines (`POST /routine/build`) and multi-week plans (`POST /routine/plan`), including rating/feedback history (`POST /routine/feedback`) |
+| `music/goals/{slug}.md` | Persistent practice goal notes (`POST /gamification/goals`, `POST /gamification/goals/update`) |
 
-Each generated note uses YAML frontmatter, structured markdown sections, hub wikilinks (zero orphans), and a trailing `_schema` block with `listenbrainz_context: null` and `discogs_context: null` reserved for future integrations. Sentinel Core includes `music/` by default in both `sweep_skip_prefixes` and `protected_namespaces` (`MUS-03`) so the vault sweeper never classifies or moves Music module notes.
+Each generated note uses YAML frontmatter, structured markdown sections, hub wikilinks (zero orphans), and a trailing `_schema` block. `v0.6.0` notes populate additional frontmatter and `_schema` fields depending on attached integrations:
+
+- **Routine link:** `routine_slug`
+- **DAW metadata:** `daw_type`, `daw_project`, `daw_bpm`, `daw_tracks`, `daw_plugins`
+- **Audio & transcription:** `audio_analysis`, `transcription`
+- **ListenBrainz:** `listenbrainz_context`, `listenbrainz_recording_mbid`
+- **Discogs:** `discogs_context`, `discogs_release_id`, `discogs_wantlist`, `discogs_notes`
+
+Sentinel Core includes `music/` by default in both `sweep_skip_prefixes` and `protected_namespaces` (`MUS-03`) so the vault sweeper never classifies or moves Music module notes.
 
 ---
 

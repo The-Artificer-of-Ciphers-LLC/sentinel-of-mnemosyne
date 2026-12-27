@@ -59,6 +59,9 @@ class PracticeLogRequest(BaseModel):
     pre_goal: Optional[str] = None
     post_reflection: Optional[str] = None
     audio_ref: Optional[str] = None
+    routine_slug: Optional[str] = None
+    daw_project: Optional[str] = None
+    daw_type: Optional[str] = None
     notes: Optional[str] = None
 
     @field_validator("date", mode="before")
@@ -85,6 +88,7 @@ class PracticeLogResponse(BaseModel):
     instrument: str
     duration_minutes: int
     piece_slugs: list[str]
+    routine_slug: Optional[str] = None
 
 
 class LessonLogRequest(BaseModel):
@@ -150,6 +154,8 @@ class IdeaCaptureRequest(BaseModel):
     instrument: Optional[str] = None
     linked_pieces: list[str] = Field(default_factory=list)
     linked_sessions: list[str] = Field(default_factory=list)
+    daw_project: Optional[str] = None
+    daw_type: Optional[str] = None
     notes: Optional[str] = None
 
     @field_validator("title")

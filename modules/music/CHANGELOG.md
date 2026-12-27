@@ -9,6 +9,21 @@ Tag format: `music-v<version>`.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
+### Added
+- **Module Foundation (`MUS-01..05`, `XMOD-01`):** Standalone `music-module` FastAPI service registering 28 routes with Sentinel Core, shared `sentinel_shared.obsidian.ObsidianClientCore`, `music/` sweeper skip prefix in Core, `:music` Discord dispatch & contract parity, and zero-orphan `_schema` hub mesh.
+- **Practice, Lesson & Idea Capture (`LOG-01..07`, `IDEA-01..03`):** Practice logging (`POST /practice/log`) with BPM/target, mood/energy, pre-goal/post-reflection, audio ref, routine/DAW links, and deterministic piece slugs; lesson logging (`POST /lesson/log`); structured chord/melody idea capture (`POST /idea/capture`) with reserved `discogs_*` fields.
+- **Deterministic History & Ambient Recall (`HIST-01..04`, `RCL-01`):** Exhaustive piece/window/summary history and streak engine (`POST /history/piece`, `POST /history/window`, `GET /history/summary`), plus opt-in `MUSIC_AMBIENT_RECALL_ENABLED` warm Recall gate in `sentinel-core`.
+- **Pedagogy & Routine Builder (`RTN-01..07`):** `AI-SPEC.md`-constrained structural practice routine builder (`POST /routine/build`), multi-week progressive periodization plans (`POST /routine/plan`), saved routine listing (`GET /routine/list`), and feedback/rating loop (`POST /routine/feedback`).
+- **Fail-Soft ListenBrainz & Discogs (`LBZ-01..03`, `DSC-01..03`):** Feature-flagged async ListenBrainz poller/enrichment/recs (`GET/POST /discovery/listenbrainz`, `POST /discovery/listenbrainz/enrich`), Discogs similarity search & idempotent wantlist writes (`GET/POST /discovery/discogs`, `POST /discovery/discogs/wantlist`), and paired recommendations (`POST /discovery/recommendations`).
+- **Audio Tools (`AUDIO-01..04`):** Deterministic metronome grid & tap-tempo (`POST /audio/metronome/grid`, `POST /audio/metronome/tap`), instrument tuner & presets (`POST /audio/tuner/analyze`, `GET /audio/tuner/presets`), WAV DSP analysis (`POST /audio/analyze`), and audio-to-notation/ABC transcription (`POST /audio/transcribe`).
+- **DAW & Gamification (`DAW-01..02`, `GAME-01..02`):** Ableton/FL Studio/REAPER/JSON DAW project parser & note linker (`POST /daw/parse`, `POST /daw/link`), plus XP/level/badge evaluator and persistent goal tracker (`GET /gamification/report`, `GET /gamification/badges`, `GET/POST /gamification/goals`, `POST /gamification/goals/update`).
+- **End-to-End Verification:** Added `tests/test_music_e2e_smoke.py` exercising the full `:music` Discord lifecycle against `app.main::app` with zero vault orphans under `sentinel_shared.graph_check.build_graph_report`.
+
+### Changed
+- **Deepened `app/notes.py` & `interfaces/discord/music_dispatch.py`:** Consolidated note parsing and read-modify-write mutation onto `ParsedNoteDocument`, `parse_note_document()`, and `mutate_note_document()` in `app/notes.py`, and refactored `:music` Discord dispatch onto a table-driven `_SUBCOMMANDS` registry and `_execute_call()` seam.
+
 ## [0.4.4] - 2026-12-27
 
 ### Fixed

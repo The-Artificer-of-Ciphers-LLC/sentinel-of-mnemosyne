@@ -1,13 +1,13 @@
 # Sentinel of Mnemosyne — Roadmap
 
-Current status: **Active Development — Unified Release `sentinel-v0.58.2` (Core `v0.57.3`, Discord `v0.6.2`, Pathfinder `v1.3.3`, Music `v0.4.4`, Shared `v0.2.2`).**
+Current status: **Active Development — Unified Release `sentinel-v0.58.2` (Core `v0.57.3`, Discord `v0.6.2`, Pathfinder `v1.3.3`, Music `v0.6.0`, Shared `v0.2.2`).**
 
 | Component | Version |
 |---|---|
 | `core` (`sentinel-core`) | `0.57.3` |
 | `discord` (`interfaces/discord`) | `0.6.2` |
 | `pathfinder` (`modules/pathfinder`) | `1.3.3` |
-| `music` (`modules/music`) | `0.4.4` |
+| `music` (`modules/music`) | `0.6.0` |
 | `shared` (`shared/`) | `0.2.2` |
 
 For the full verified feature audit, gap-resolution plan, and detailed `v0.6.0`–`v1.0.0` execution plan, see the [Release Audit & Roadmap (2026)](docs/plans/RELEASE-AUDIT-AND-ROADMAP-2026.md), [Backlog Parallel Execution Plan](docs/plans/BACKLOG-PARALLEL-EXECUTION-PLAN.md), [Finalization Plan (Operator, Org & Downstream)](docs/plans/FINALIZATION-PLAN-OTHER-AREAS.md), [PRD](docs/PRD-Sentinel-of-Mnemosyne.md), and [Architecture Doc](docs/explanation/architecture.md).
@@ -67,13 +67,12 @@ For the full verified feature audit, gap-resolution plan, and detailed `v0.6.0`�
 - Isolated per-player memory (`players/{slug}/`) with multi-step Discord onboarding (`:pf player`)
 - *Remaining `v0.5.x` polish:* complete ADR-0006 noun contracts for 5 remaining adapters and close `38-VERIFICATION.md`
 
-### v0.6.0 — The Practice Room (Music Lesson Tracker) 🔜 In Progress (Phase 50/57)
-- **Shipped (Phases 48–50):** `sentinel_shared` (`ObsidianClientCore` + mixins + `graph_check`), `music-module` (`v0.2.0`, `profiles: ["music"]`), zero-orphan `_schema` hub-mesh seed, practice/lesson logging (`POST /practice/log`, `POST /lesson/log`), idea capture (`POST /idea/capture`), `:music` Discord surface, and `music/` default sweep protection (`sweep_skip_prefixes` + `protected_namespaces`)
-- **Planned (Phases 51–57):**
-  - `music-v0.3.0` (Ph 51–52): Deterministic practice-history engine, ambient Recall opt-in, routine builder (`AI-SPEC.md`)
-  - `music-v0.4.0` (Ph 53–54): ListenBrainz & Discogs stretch integrations
-  - `music-v0.5.0` (Ph 55–56): Audio tools (metronome, tuner, DSP, transcription) & DAW project integration
-  - `music-v0.6.0` (Ph 57): Gamification (achievements & practice goals)
+### v0.6.0 — The Practice Room (Music Lesson Tracker) ✅ Shipped (Phases 48–57)
+- **Phases 48–50:** `sentinel_shared` (`ObsidianClientCore` + mixins + `graph_check`), `music-module` (`profiles: ["music"]`), zero-orphan `_schema` hub-mesh seed, practice/lesson logging (`POST /practice/log`, `POST /lesson/log`), idea capture (`POST /idea/capture`), `:music` Discord surface, and `music/` default sweep protection (`sweep_skip_prefixes` + `protected_namespaces`)
+- **Phases 51–52 (`HIST-01..04`, `RCL-01`, `RTN-01..07`):** Deterministic practice-history & streak engine, opt-in `MUSIC_AMBIENT_RECALL_ENABLED` warm Recall gate, and `AI-SPEC.md`-guarded practice-routine & multi-week plan builder
+- **Phases 53–54 (`LBZ-01..03`, `DSC-01..03`):** Fail-soft ListenBrainz & Discogs discovery, enrichment, and wantlist integrations
+- **Phases 55–56 (`AUDIO-01..04`, `DAW-01..02`):** Pure-Python stdlib metronome, tuner, WAV DSP analyzer, audio-to-ABC transcription, and Ableton/FL Studio/REAPER/JSON DAW project parser + vault linking
+- **Phase 57 (`GAME-01..02`):** Practice XP/level/streak report, milestone badges, persistent practice goals, and `music_contract.py` + AST contract-parity coverage across all 28 routes
 
 ### v0.7.0 — The Workshop (Coder Interface)
 - Isolated Pi-harness coding environment (`./sentinel.sh --pi`), separate from production Sentinel

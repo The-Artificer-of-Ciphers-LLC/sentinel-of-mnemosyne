@@ -1118,3 +1118,554 @@ async def test_bot_handle_sentask_subcommand_routes_music_help():
     ):
         res = await bot.handle_sentask_subcommand("music", "help", "u1")
     assert res == music_dispatch.MUSIC_HELP
+
+
+# ---------------------------------------------------------------------------
+# v0.6.0 subcommands & alias coverage
+# ---------------------------------------------------------------------------
+
+
+async def test_dispatch_music_log_alias_and_daw_routine_options():
+    sentinel_client = _make_sentinel_client(
+        {"path": "music/practice-log/2026-12-27-guitar.md", "instrument": "guitar", "duration_minutes": 40}
+    )
+    http_client = _make_http_client()
+    res = await music_dispatch.dispatch_music(
+        args="log guitar | 40 | routine=2026-12-27-guitar | daw=projects/riff.als | daw_type=ableton",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_client.post_to_module.assert_awaited_once_with(
+        "modules/music/practice/log",
+        {
+            "instrument": "guitar",
+            "duration_minutes": 40,
+            "pieces": [],
+            "routine_slug": "2026-12-27-guitar",
+            "daw_project": "projects/riff.als",
+            "daw_type": "ableton",
+        },
+        http_client,
+    )
+    assert "Logged practice: **guitar** (40m)" in res
+
+
+async def test_dispatch_music_idea_with_daw_options():
+    sentinel_client = _make_sentinel_client(
+        {"path": "music/ideas/synth-hook.md", "title": "Synth Hook"}
+    )
+    http_client = _make_http_client()
+    res = await music_dispatch.dispatch_music(
+        args="idea Synth Hook | bpm=124 | daw=projects/hook.als | daw_type=ableton",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_client.post_to_module.assert_awaited_once_with(
+        "modules/music/idea/capture",
+        {
+            "title": "Synth Hook",
+            "time_signature": "4/4",
+            "bpm": 124,
+            "daw_project": "projects/hook.als",
+            "daw_type": "ableton",
+        },
+        http_client,
+    )
+    assert "Captured idea **Synth Hook**" in res
+
+
+async def test_dispatch_music_routine_plan():
+    sentinel_client = _make_sentinel_client(
+        {
+            "plan": {
+                "title": "Piano 4-Week Plan",
+                "instrument": "piano",
+                "weeks": 4,
+                "sessions_per_week": 5,
+                "session_duration_minutes": 45,
+                "weekly_plans": [{"week_number": 1, "theme": "Scales & Arpeggios"}],
+            },
+            "saved_path": "music/routines/plan-piano.md",
+        }
+    )
+    http_client = _make_http_client()
+    res = await music_dispatch.dispatch_music(
+        args="routine plan piano weeks=4 sessions=5 minutes=45 level=advanced goal=recital save=true",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_client.post_to_module.assert_awaited_once_with(
+        "modules/music/routine/plan",
+        {
+            "instrument": "piano",
+            "weeks": 4,
+            "sessions_per_week": 5,
+            "session_duration_minutes": 45,
+            "skill_level": "advanced",
+            "goal": "recital",
+            "save": True,
+        },
+        http_client,
+    )
+    assert "Multi-Week Plan: Piano 4-Week Plan" in res
+    assert "Week 1 — Scales & Arpeggios" in res
+
+
+@pytest.mark.parametrize(
+    "args,expected",
+    [
+        ("routine plan", "Usage:"),
+        ("routine plan guitar weeks=1", "Weeks must be between 2 and 12"),
+        ("routine plan guitar sessions=8", "Sessions per week must be between 1 and 7"),
+        ("routine plan guitar bogus=1", "Unknown routine plan option"),
+    ],
+)
+async def test_dispatch_music_routine_plan_validation(args: str, expected: str):
+    res = await music_dispatch.dispatch_music(
+        args=args,
+        user_id="u1",
+        sentinel_client=_make_sentinel_client(),
+        http_client=_make_http_client(),
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    assert expected in res
+
+
+async def test_dispatch_music_listens_and_enrich():
+    sentinel_client = _make_sentinel_client(
+        {
+            "status": "ok",
+            "listens": [{"artist_name": "Miles Davis", "track_name": "So What"}],
+            "recommendations": [{"artist_name": "Bill Evans", "recording_name": "Waltz for Debby"}],
+        }
+    )
+    http_client = _make_http_client()
+    res = await music_dispatch.dispatch_music(
+        args="listens count=5",
+        user_id="u1",
+        sentinel_client=sentinel_client,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_client.post_to_module.assert_awaited_once_with(
+        "modules/music/discovery/listenbrainz",
+        {"count": 5},
+        http_client,
+    )
+    assert "**So What** — Miles Davis" in res
+    assert "**Waltz for Debby** — Bill Evans" in res
+
+    sentinel_enrich = _make_sentinel_client(
+        {"status": "ok", "note_path": "music/ideas/riff.md", "listen_count": 3}
+    )
+    res_enrich = await music_dispatch.dispatch_music(
+        args="enrich music/ideas/riff.md count=3",
+        user_id="u1",
+        sentinel_client=sentinel_enrich,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_enrich.post_to_module.assert_awaited_once_with(
+        "modules/music/discovery/listenbrainz/enrich",
+        {"note_path": "music/ideas/riff.md", "count": 3},
+        http_client,
+    )
+    assert "Enriched `music/ideas/riff.md` with **3** ListenBrainz listen(s)" in res_enrich
+
+
+async def test_dispatch_music_discogs_want_and_recs():
+    http_client = _make_http_client()
+    sentinel_dsc = _make_sentinel_client(
+        {"status": "ok", "results": [{"id": 999, "title": "Kind of Blue", "year": 1959}]}
+    )
+    res_dsc = await music_dispatch.dispatch_music(
+        args="discogs query=kind of blue | limit=5",
+        user_id="u1",
+        sentinel_client=sentinel_dsc,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_dsc.post_to_module.assert_awaited_once_with(
+        "modules/music/discovery/discogs",
+        {"limit": 5, "query": "kind of blue"},
+        http_client,
+    )
+    assert "`999` — **Kind of Blue** (1959)" in res_dsc
+
+    sentinel_want = _make_sentinel_client({"added": True, "note_path": "music/ideas/riff.md"})
+    res_want = await music_dispatch.dispatch_music(
+        args="want 999 | notes=original mono | idea=riff",
+        user_id="u1",
+        sentinel_client=sentinel_want,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_want.post_to_module.assert_awaited_once_with(
+        "modules/music/discovery/discogs/wantlist",
+        {"release_id": 999, "notes": "original mono", "note_path": "music/ideas/riff.md"},
+        http_client,
+    )
+    assert "Added Discogs release `999` in wantlist and linked to `music/ideas/riff.md`" in res_want
+
+    sentinel_recs = _make_sentinel_client(
+        {"status": "ok", "recommendations": [{"artist": "Coltrane", "title": "Blue Train", "release_id": 42}]}
+    )
+    res_recs = await music_dispatch.dispatch_music(
+        args="recs count=4 limit=6",
+        user_id="u1",
+        sentinel_client=sentinel_recs,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_recs.post_to_module.assert_awaited_once_with(
+        "modules/music/discovery/recommendations",
+        {"count": 4, "limit": 6},
+        http_client,
+    )
+    assert "**Blue Train** — Coltrane (`42`)" in res_recs
+
+
+async def test_dispatch_music_metronome_tap_and_tuner():
+    http_client = _make_http_client()
+    sentinel_met = _make_sentinel_client(
+        {"bpm": 120.0, "time_signature": "3/4", "bars": 8, "subdivisions": 2, "count_in_bars": 1, "events": [{}] * 48}
+    )
+    res_met = await music_dispatch.dispatch_music(
+        args="metronome 120 time=3/4 bars=8 sub=2 countin=1",
+        user_id="u1",
+        sentinel_client=sentinel_met,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_met.post_to_module.assert_awaited_once_with(
+        "modules/music/audio/metronome/grid",
+        {
+            "bpm": 120.0,
+            "bars": 8,
+            "numerator": 3,
+            "denominator": 4,
+            "subdivisions": 2,
+            "count_in_bars": 1,
+            "start_offset_ms": 0.0,
+            "include_wav": False,
+            "sample_rate": 22050,
+        },
+        http_client,
+    )
+    assert "**120.0 BPM** | `3/4` | **8** bars" in res_met
+
+    sentinel_tap = _make_sentinel_client(
+        {"bpm": 120.0, "average_interval_ms": 500.0, "tap_count": 3, "confidence": 0.99}
+    )
+    res_tap = await music_dispatch.dispatch_music(
+        args="tap 0,500,1000",
+        user_id="u1",
+        sentinel_client=sentinel_tap,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_tap.post_to_module.assert_awaited_once_with(
+        "modules/music/audio/metronome/tap",
+        {"timestamps_ms": [0.0, 500.0, 1000.0], "max_gap_ms": 3000.0},
+        http_client,
+    )
+    assert "**Tap Tempo**: **120.0 BPM**" in res_tap
+
+    sentinel_tun = _make_sentinel_client(
+        {
+            "detected": True,
+            "full_name": "A4",
+            "frequency_hz": 440.0,
+            "cents_offset": 0.0,
+            "in_tune": True,
+            "nearest_string": {"string": "A2", "cents_offset": 0.0},
+        }
+    )
+    res_tun = await music_dispatch.dispatch_music(
+        args="tuner 440 preset=guitar_standard",
+        user_id="u1",
+        sentinel_client=sentinel_tun,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_tun.post_to_module.assert_awaited_once_with(
+        "modules/music/audio/tuner/analyze",
+        {
+            "a4_hz": 440.0,
+            "prefer_flats": False,
+            "tolerance_cents": 5.0,
+            "frequency_hz": 440.0,
+            "preset_name": "guitar_standard",
+        },
+        http_client,
+    )
+    assert "**Tuner**: **A4**" in res_tun
+
+    http_presets = _make_http_client(
+        {"a4_hz": 440.0, "presets": [{"name": "guitar_standard", "instrument": "guitar", "strings": ["E2", "A2"]}]}
+    )
+    res_presets = await music_dispatch.dispatch_music(
+        args="tuner presets",
+        user_id="u1",
+        sentinel_client=_make_sentinel_client(),
+        http_client=http_presets,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    assert "`guitar_standard`" in res_presets
+
+
+async def test_dispatch_music_audio_analyze_and_transcribe():
+    http_client = _make_http_client()
+    sentinel_ana = _make_sentinel_client(
+        {
+            "duration_seconds": 4.5,
+            "sample_rate": 44100,
+            "rms_dbfs": -14.2,
+            "peak_dbfs": -1.5,
+            "dominant_note": "E3",
+            "dominant_frequency_hz": 164.8,
+            "estimated_bpm": 112.0,
+            "clipping_detected": False,
+            "note_path": "music/ideas/riff.md",
+        }
+    )
+    res_ana = await music_dispatch.dispatch_music(
+        args="audio analyze takes/riff.wav | note=music/ideas/riff.md",
+        user_id="u1",
+        sentinel_client=sentinel_ana,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_ana.post_to_module.assert_awaited_once_with(
+        "modules/music/audio/analyze",
+        {
+            "a4_hz": 440.0,
+            "prefer_flats": False,
+            "wav_path": "takes/riff.wav",
+            "note_path": "music/ideas/riff.md",
+        },
+        http_client,
+    )
+    assert "**Audio Analysis**" in res_ana
+    assert "Attached → `music/ideas/riff.md`" in res_ana
+
+    sentinel_tr = _make_sentinel_client(
+        {
+            "estimated_key": "Am",
+            "key_confidence": 0.91,
+            "chord_grid": ["Am", "F", "C", "G"],
+            "abc_notation": "X:1\nK:Am\nA B c d|",
+            "idea_path": "music/ideas/hook.md",
+        }
+    )
+    res_tr = await music_dispatch.dispatch_music(
+        args="audio transcribe UklGRg== | title=Hook | instrument=piano | save=true",
+        user_id="u1",
+        sentinel_client=sentinel_tr,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_tr.post_to_module.assert_awaited_once_with(
+        "modules/music/audio/transcribe",
+        {
+            "a4_hz": 440.0,
+            "prefer_flats": False,
+            "save_as_idea": True,
+            "audio_base64": "UklGRg==",
+            "idea_title": "Hook",
+            "instrument": "piano",
+        },
+        http_client,
+    )
+    assert "**Audio Transcription**: Key **Am**" in res_tr
+    assert "Saved idea → `music/ideas/hook.md`" in res_tr
+
+
+async def test_dispatch_music_daw_parse_and_link():
+    http_client = _make_http_client()
+    sentinel_parse = _make_sentinel_client(
+        {
+            "metadata": {"title": "Night Drive", "daw_type": "ableton", "bpm": 122.0, "key": "Cm", "track_count": 8, "plugin_count": 4},
+            "note_path": "music/ideas/night-drive.md",
+            "note_type": "idea",
+        }
+    )
+    res_parse = await music_dispatch.dispatch_music(
+        args="daw parse projects/night.als | create=idea | instrument=synth",
+        user_id="u1",
+        sentinel_client=sentinel_parse,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_parse.post_to_module.assert_awaited_once_with(
+        "modules/music/daw/parse",
+        {
+            "duration_minutes": 30,
+            "file_path": "projects/night.als",
+            "create_note_type": "idea",
+            "instrument": "synth",
+        },
+        http_client,
+    )
+    assert "**DAW Project: Night Drive** (ableton)" in res_parse
+
+    sentinel_link = _make_sentinel_client(
+        {"note_path": "music/ideas/night-drive.md", "daw_type": "ableton", "project": "projects/night.als"}
+    )
+    res_link = await music_dispatch.dispatch_music(
+        args="daw link music/ideas/night-drive.md | projects/night.als | daw=ableton",
+        user_id="u1",
+        sentinel_client=sentinel_link,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_link.post_to_module.assert_awaited_once_with(
+        "modules/music/daw/link",
+        {
+            "note_path": "music/ideas/night-drive.md",
+            "project_path": "projects/night.als",
+            "daw_type": "ableton",
+        },
+        http_client,
+    )
+    assert "Linked `projects/night.als` (ableton) → `music/ideas/night-drive.md`" in res_link
+
+
+async def test_dispatch_music_badges_goals_and_goal_crud():
+    http_badges = _make_http_client(
+        {
+            "earned_badges": [{"id": "first-session", "name": "First Note", "description": "Log 1 session"}],
+            "in_progress_badges": [{"id": "streak-7", "name": "7-Day Streak", "progress_pct": 57.0}],
+            "total_badges": 10,
+        }
+    )
+    res_badges = await music_dispatch.dispatch_music(
+        args="badges",
+        user_id="u1",
+        sentinel_client=_make_sentinel_client(),
+        http_client=http_badges,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    assert "**Practice Badges (1/10 earned)**" in res_badges
+    assert "**First Note**" in res_badges
+
+    http_goals = _make_http_client(
+        {
+            "goals": [
+                {
+                    "goal_id": "100-hours",
+                    "title": "100 Hours",
+                    "current_value": 24.5,
+                    "target_value": 100.0,
+                    "metric": "total_hours",
+                    "status": "active",
+                }
+            ]
+        }
+    )
+    res_goals = await music_dispatch.dispatch_music(
+        args="goals",
+        user_id="u1",
+        sentinel_client=_make_sentinel_client(),
+        http_client=http_goals,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    assert "**Practice Goals (1)**" in res_goals
+    assert "`100-hours`" in res_goals
+
+    http_client = _make_http_client()
+    sentinel_set = _make_sentinel_client(
+        {"path": "music/goals/100-hours.md", "goal": {"goal_id": "100-hours", "title": "100 Hours", "status": "active"}}
+    )
+    res_set = await music_dispatch.dispatch_music(
+        args="goal set 100 Hours | total_hours=100 | instrument=guitar | deadline=2027-01-01",
+        user_id="u1",
+        sentinel_client=sentinel_set,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_set.post_to_module.assert_awaited_once_with(
+        "modules/music/gamification/goals",
+        {
+            "title": "100 Hours",
+            "metric": "total_hours",
+            "target_value": 100.0,
+            "status": "active",
+            "instrument": "guitar",
+            "deadline": "2027-01-01",
+        },
+        http_client,
+    )
+    assert "Saved goal `100-hours`" in res_set
+
+    sentinel_upd = _make_sentinel_client(
+        {"path": "music/goals/100-hours.md", "goal": {"goal_id": "100-hours", "title": "100 Hours", "status": "completed"}}
+    )
+    res_upd = await music_dispatch.dispatch_music(
+        args="goal update 100-hours | status=completed",
+        user_id="u1",
+        sentinel_client=sentinel_upd,
+        http_client=http_client,
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    sentinel_upd.post_to_module.assert_awaited_once_with(
+        "modules/music/gamification/goals/update",
+        {"goal_id": "100-hours", "status": "completed"},
+        http_client,
+    )
+    assert "Updated goal `100-hours`" in res_upd
+
+
+@pytest.mark.parametrize(
+    "args,expected",
+    [
+        ("enrich", "Usage:"),
+        ("want notanint", "Release ID must be a positive integer"),
+        ("metronome 0", "BPM must be greater than 0"),
+        ("metronome 120 time=bad", "Invalid time signature"),
+        ("tap 100", "Provide at least 2 tap timestamps"),
+        ("tuner abc", "Frequency (Hz) must be a positive number"),
+        ("audio badaction", "Unknown audio action"),
+        ("daw parse song.als | create=bad", "`create` must be `idea` or `practice`"),
+        ("daw link onlyone", "Usage:"),
+        ("goal set Title", "Usage:"),
+        ("goal update id1 | status=bogus", "Invalid status"),
+    ],
+)
+async def test_dispatch_music_new_subcommands_validation_errors(args: str, expected: str):
+    res = await music_dispatch.dispatch_music(
+        args=args,
+        user_id="u1",
+        sentinel_client=_make_sentinel_client(),
+        http_client=_make_http_client(),
+        core_url="http://core:8000",
+        api_key="k",
+    )
+    assert expected in res

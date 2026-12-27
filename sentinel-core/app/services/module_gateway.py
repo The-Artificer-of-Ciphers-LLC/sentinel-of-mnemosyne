@@ -25,9 +25,11 @@ async def forward_get(
     http_client: httpx.AsyncClient,
     target_url: str,
     sentinel_key: str,
+    params: dict[str, str] | None = None,
 ) -> ModuleForwardResult:
     resp = await http_client.get(
         target_url,
+        params=params,
         headers={"X-Sentinel-Key": sentinel_key},
     )
     try:

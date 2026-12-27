@@ -1,12 +1,16 @@
 """Deterministic metronome beat-grid, subdivisions, tap-tempo, and count-in (AUDIO-01..02)."""
 from __future__ import annotations
 
+import io
 import math
+import struct
+import wave
 from dataclasses import dataclass
 from typing import Sequence
 
 MIN_BPM: float = 20.0
 MAX_BPM: float = 300.0
+MAX_CLICK_BARS: int = 64
 VALID_DENOMINATORS: tuple[int, ...] = (1, 2, 4, 8, 16, 32)
 
 
@@ -273,3 +277,118 @@ def estimate_tap_tempo(
         intervals_ms=intervals,
         confidence=confidence,
     )
+
+
+_CLICK_FREQS_HZ: dict[str, float] = {
+    "downbeat": 1200.0,
+    "beat": 880.0,
+    "subdivision": 660.0,
+}
+
+_CLICK_GAINS: dict[str, float] = {
+    "downbeat": 1.0,
+    "beat": 0.75,
+    "subdivision": 0.5,
+}
+
+
+def synthesize_click_track_wav(
+    bpm: float,
+    bars: int = 4,
+    time_signature: TimeSignature = TimeSignature(4, 4),
+    subdivisions: int = 1,
+    *,
+    count_in_bars: int = 0,
+    sample_rate: int = 22050,
+    click_duration_ms: float = 25.0,
+    amplitude: float = 0.7,
+) -> bytes:
+    """Synthesize a deterministic 16-bit mono PCM WAV click track.
+
+    Click bursts use 1200 Hz (downbeat), 880 Hz (beat), and 660 Hz (subdivision).
+    Total bars (``bars + count_in_bars``) are bounded to ``<= MAX_CLICK_BARS`` (64).
+    """
+    _validate_bpm(bpm)
+    _validate_positive_int(bars, "bars")
+    _validate_positive_int(subdivisions, "subdivisions")
+    if isinstance(count_in_bars, bool) or not isinstance(count_in_bars, int) or count_in_bars < 0:
+        raise ValueError("count_in_bars must be an integer >= 0")
+    if bars + count_in_bars > MAX_CLICK_BARS:
+        raise ValueError(
+            f"Total bars ({bars + count_in_bars}) must be <= {MAX_CLICK_BARS}"
+        )
+    if isinstance(sample_rate, bool) or not isinstance(sample_rate, int) or not (8000 <= sample_rate <= 96000):
+        raise ValueError("sample_rate must be an integer between 8000 and 96000")
+    if (
+        isinstance(click_duration_ms, bool)
+        or not math.isfinite(click_duration_ms)
+        or not (5.0 <= click_duration_ms <= 200.0)
+    ):
+        raise ValueError("click_duration_ms must be between 5.0 and 200.0")
+    if (
+        isinstance(amplitude, bool)
+        or not math.isfinite(amplitude)
+        or not (0.0 < amplitude <= 1.0)
+    ):
+        raise ValueError("amplitude must be in (0.0, 1.0]")
+
+    if count_in_bars > 0:
+        events = generate_grid_with_count_in(
+            bpm=bpm,
+            bars=bars,
+            count_in_bars=count_in_bars,
+            time_signature=time_signature,
+            subdivisions=subdivisions,
+        )
+    else:
+        events = generate_beat_grid(
+            bpm=bpm,
+            bars=bars,
+            time_signature=time_signature,
+            subdivisions=subdivisions,
+        )
+
+    total_bars = bars + count_in_bars
+    total_seconds = (
+        total_bars * time_signature.numerator * time_signature.beat_duration_ms(bpm)
+    ) / 1000.0
+    total_samples = max(1, int(round(total_seconds * sample_rate)))
+    buffer = [0.0] * total_samples
+
+    click_samples = max(1, int(round((click_duration_ms / 1000.0) * sample_rate)))
+    attack_samples = max(1, min(click_samples // 5, int(0.002 * sample_rate)))
+
+    # Precompute click burst per accent type so each event only copies into buffer.
+    bursts: dict[str, list[float]] = {}
+    for accent, freq in _CLICK_FREQS_HZ.items():
+        gain = amplitude * _CLICK_GAINS[accent]
+        omega = 2.0 * math.pi * freq / sample_rate
+        burst = [0.0] * click_samples
+        for i in range(click_samples):
+            attack = min(1.0, (i + 1) / attack_samples)
+            decay = math.exp(-5.0 * i / click_samples)
+            burst[i] = gain * attack * decay * math.sin(omega * i)
+        bursts[accent] = burst
+
+    for ev in events:
+        start_idx = int(round(ev.timestamp_s * sample_rate))
+        if start_idx >= total_samples:
+            continue
+        burst = bursts[ev.accent]
+        end_idx = min(total_samples, start_idx + len(burst))
+        for offset in range(end_idx - start_idx):
+            buffer[start_idx + offset] += burst[offset]
+
+    pcm_ints = [
+        max(-32767, min(32767, int(round(sample * 32767.0))))
+        for sample in buffer
+    ]
+    pcm_bytes = struct.pack(f"<{len(pcm_ints)}h", *pcm_ints)
+
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(pcm_bytes)
+    return out.getvalue()

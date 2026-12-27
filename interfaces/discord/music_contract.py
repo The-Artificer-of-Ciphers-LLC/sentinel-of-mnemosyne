@@ -45,6 +45,9 @@ def practice_log_call(
     audio_ref: str | None = None,
     notes: str | None = None,
     date: str | None = None,
+    routine_slug: str | None = None,
+    daw_project: str | None = None,
+    daw_type: str | None = None,
 ) -> MusicModuleCall:
     """Build the POST practice/log call."""
     payload: dict[str, object] = {
@@ -68,6 +71,12 @@ def practice_log_call(
         payload["audio_ref"] = audio_ref
     if notes is not None:
         payload["notes"] = notes
+    if routine_slug is not None:
+        payload["routine_slug"] = routine_slug
+    if daw_project is not None:
+        payload["daw_project"] = daw_project
+    if daw_type is not None:
+        payload["daw_type"] = daw_type
     return MusicModuleCall(route=_route("practice/log"), payload=payload)
 
 
@@ -111,6 +120,8 @@ def idea_capture_call(
     linked_pieces: list[str] | None = None,
     linked_sessions: list[str] | None = None,
     notes: str | None = None,
+    daw_project: str | None = None,
+    daw_type: str | None = None,
 ) -> MusicModuleCall:
     """Build the POST idea/capture call."""
     payload: dict[str, object] = {
@@ -133,6 +144,10 @@ def idea_capture_call(
         payload["linked_sessions"] = list(linked_sessions)
     if notes is not None:
         payload["notes"] = notes
+    if daw_project is not None:
+        payload["daw_project"] = daw_project
+    if daw_type is not None:
+        payload["daw_type"] = daw_type
     return MusicModuleCall(route=_route("idea/capture"), payload=payload)
 
 
@@ -219,3 +234,394 @@ def routine_feedback_call(
     if rating is not None:
         payload["rating"] = rating
     return MusicModuleCall(route=_route("routine/feedback"), payload=payload)
+
+
+def routine_plan_call(
+    *,
+    instrument: str,
+    weeks: int = 4,
+    sessions_per_week: int = 4,
+    session_duration_minutes: int = 45,
+    skill_level: str = "intermediate",
+    goal: str | None = None,
+    save: bool = True,
+) -> MusicModuleCall:
+    """Build the POST routine/plan call."""
+    payload: dict[str, object] = {
+        "instrument": instrument,
+        "weeks": weeks,
+        "sessions_per_week": sessions_per_week,
+        "session_duration_minutes": session_duration_minutes,
+        "skill_level": skill_level,
+        "save": save,
+    }
+    if goal is not None:
+        payload["goal"] = goal
+    return MusicModuleCall(route=_route("routine/plan"), payload=payload)
+
+
+def listenbrainz_discovery_call(
+    *,
+    count: int = 25,
+    username: str | None = None,
+    min_ts: int | None = None,
+) -> MusicModuleCall:
+    """Build the POST discovery/listenbrainz call."""
+    payload: dict[str, object] = {"count": count}
+    if username is not None:
+        payload["username"] = username
+    if min_ts is not None:
+        payload["min_ts"] = min_ts
+    return MusicModuleCall(route=_route("discovery/listenbrainz"), payload=payload)
+
+
+def listenbrainz_enrich_call(
+    *,
+    note_path: str,
+    count: int = 10,
+    username: str | None = None,
+) -> MusicModuleCall:
+    """Build the POST discovery/listenbrainz/enrich call."""
+    payload: dict[str, object] = {
+        "note_path": note_path,
+        "count": count,
+    }
+    if username is not None:
+        payload["username"] = username
+    return MusicModuleCall(route=_route("discovery/listenbrainz/enrich"), payload=payload)
+
+
+def discogs_discovery_call(
+    *,
+    query: str | None = None,
+    release_id: int | None = None,
+    limit: int = 25,
+    username: str | None = None,
+) -> MusicModuleCall:
+    """Build the POST discovery/discogs call."""
+    payload: dict[str, object] = {"limit": limit}
+    if query is not None:
+        payload["query"] = query
+    if release_id is not None:
+        payload["release_id"] = release_id
+    if username is not None:
+        payload["username"] = username
+    return MusicModuleCall(route=_route("discovery/discogs"), payload=payload)
+
+
+def discogs_wantlist_call(
+    *,
+    release_id: int,
+    notes: str | None = None,
+    rating: int | None = None,
+    username: str | None = None,
+    note_path: str | None = None,
+) -> MusicModuleCall:
+    """Build the POST discovery/discogs/wantlist call."""
+    payload: dict[str, object] = {"release_id": release_id}
+    if notes is not None:
+        payload["notes"] = notes
+    if rating is not None:
+        payload["rating"] = rating
+    if username is not None:
+        payload["username"] = username
+    if note_path is not None:
+        payload["note_path"] = note_path
+    return MusicModuleCall(route=_route("discovery/discogs/wantlist"), payload=payload)
+
+
+def paired_recommendations_call(
+    *,
+    count: int = 10,
+    limit: int = 10,
+    listenbrainz_username: str | None = None,
+    discogs_username: str | None = None,
+) -> MusicModuleCall:
+    """Build the POST discovery/recommendations call."""
+    payload: dict[str, object] = {"count": count, "limit": limit}
+    if listenbrainz_username is not None:
+        payload["listenbrainz_username"] = listenbrainz_username
+    if discogs_username is not None:
+        payload["discogs_username"] = discogs_username
+    return MusicModuleCall(route=_route("discovery/recommendations"), payload=payload)
+
+
+def metronome_grid_call(
+    *,
+    bpm: float,
+    bars: int = 4,
+    numerator: int = 4,
+    denominator: int = 4,
+    subdivisions: int = 1,
+    count_in_bars: int = 0,
+    start_offset_ms: float = 0.0,
+    include_wav: bool = False,
+    sample_rate: int = 22050,
+) -> MusicModuleCall:
+    """Build the POST audio/metronome/grid call."""
+    return MusicModuleCall(
+        route=_route("audio/metronome/grid"),
+        payload={
+            "bpm": bpm,
+            "bars": bars,
+            "numerator": numerator,
+            "denominator": denominator,
+            "subdivisions": subdivisions,
+            "count_in_bars": count_in_bars,
+            "start_offset_ms": start_offset_ms,
+            "include_wav": include_wav,
+            "sample_rate": sample_rate,
+        },
+    )
+
+
+def metronome_tap_call(
+    *,
+    timestamps_ms: list[float],
+    max_gap_ms: float = 3000.0,
+) -> MusicModuleCall:
+    """Build the POST audio/metronome/tap call."""
+    return MusicModuleCall(
+        route=_route("audio/metronome/tap"),
+        payload={
+            "timestamps_ms": list(timestamps_ms),
+            "max_gap_ms": max_gap_ms,
+        },
+    )
+
+
+def tuner_analyze_call(
+    *,
+    frequency_hz: float | None = None,
+    audio_base64: str | None = None,
+    wav_path: str | None = None,
+    a4_hz: float = 440.0,
+    prefer_flats: bool = False,
+    tolerance_cents: float = 5.0,
+    preset_name: str | None = None,
+) -> MusicModuleCall:
+    """Build the POST audio/tuner/analyze call."""
+    payload: dict[str, object] = {
+        "a4_hz": a4_hz,
+        "prefer_flats": prefer_flats,
+        "tolerance_cents": tolerance_cents,
+    }
+    if frequency_hz is not None:
+        payload["frequency_hz"] = frequency_hz
+    if audio_base64 is not None:
+        payload["audio_base64"] = audio_base64
+    if wav_path is not None:
+        payload["wav_path"] = wav_path
+    if preset_name is not None:
+        payload["preset_name"] = preset_name
+    return MusicModuleCall(route=_route("audio/tuner/analyze"), payload=payload)
+
+
+def tuner_presets_call(*, a4_hz: float | None = None) -> MusicModuleCall:
+    """Build the GET audio/tuner/presets call."""
+    payload: dict[str, object] = {}
+    if a4_hz is not None:
+        payload["a4_hz"] = a4_hz
+    return MusicModuleCall(
+        route=_route("audio/tuner/presets"),
+        payload=payload,
+        method="GET",
+    )
+
+
+def audio_analyze_call(
+    *,
+    audio_base64: str | None = None,
+    wav_path: str | None = None,
+    a4_hz: float = 440.0,
+    prefer_flats: bool = False,
+    note_path: str | None = None,
+) -> MusicModuleCall:
+    """Build the POST audio/analyze call."""
+    payload: dict[str, object] = {
+        "a4_hz": a4_hz,
+        "prefer_flats": prefer_flats,
+    }
+    if audio_base64 is not None:
+        payload["audio_base64"] = audio_base64
+    if wav_path is not None:
+        payload["wav_path"] = wav_path
+    if note_path is not None:
+        payload["note_path"] = note_path
+    return MusicModuleCall(route=_route("audio/analyze"), payload=payload)
+
+
+def audio_transcribe_call(
+    *,
+    audio_base64: str | None = None,
+    wav_path: str | None = None,
+    a4_hz: float = 440.0,
+    prefer_flats: bool = False,
+    save_as_idea: bool = False,
+    idea_title: str | None = None,
+    instrument: str | None = None,
+    note_path: str | None = None,
+) -> MusicModuleCall:
+    """Build the POST audio/transcribe call."""
+    payload: dict[str, object] = {
+        "a4_hz": a4_hz,
+        "prefer_flats": prefer_flats,
+        "save_as_idea": save_as_idea,
+    }
+    if audio_base64 is not None:
+        payload["audio_base64"] = audio_base64
+    if wav_path is not None:
+        payload["wav_path"] = wav_path
+    if idea_title is not None:
+        payload["idea_title"] = idea_title
+    if instrument is not None:
+        payload["instrument"] = instrument
+    if note_path is not None:
+        payload["note_path"] = note_path
+    return MusicModuleCall(route=_route("audio/transcribe"), payload=payload)
+
+
+def daw_parse_call(
+    *,
+    file_path: str | None = None,
+    content_base64: str | None = None,
+    filename: str | None = None,
+    daw_type: str | None = None,
+    create_note_type: str | None = None,
+    instrument: str | None = None,
+    duration_minutes: int = 30,
+    date: str | None = None,
+    title: str | None = None,
+) -> MusicModuleCall:
+    """Build the POST daw/parse call."""
+    payload: dict[str, object] = {"duration_minutes": duration_minutes}
+    if file_path is not None:
+        payload["file_path"] = file_path
+    if content_base64 is not None:
+        payload["content_base64"] = content_base64
+    if filename is not None:
+        payload["filename"] = filename
+    if daw_type is not None:
+        payload["daw_type"] = daw_type
+    if create_note_type is not None:
+        payload["create_note_type"] = create_note_type
+    if instrument is not None:
+        payload["instrument"] = instrument
+    if date is not None:
+        payload["date"] = date
+    if title is not None:
+        payload["title"] = title
+    return MusicModuleCall(route=_route("daw/parse"), payload=payload)
+
+
+def daw_link_call(
+    *,
+    note_path: str,
+    project_path: str | None = None,
+    file_path: str | None = None,
+    daw_type: str | None = None,
+    title: str | None = None,
+    bpm: float | None = None,
+    content_base64: str | None = None,
+    filename: str | None = None,
+) -> MusicModuleCall:
+    """Build the POST daw/link call."""
+    payload: dict[str, object] = {"note_path": note_path}
+    if project_path is not None:
+        payload["project_path"] = project_path
+    if file_path is not None:
+        payload["file_path"] = file_path
+    if daw_type is not None:
+        payload["daw_type"] = daw_type
+    if title is not None:
+        payload["title"] = title
+    if bpm is not None:
+        payload["bpm"] = bpm
+    if content_base64 is not None:
+        payload["content_base64"] = content_base64
+    if filename is not None:
+        payload["filename"] = filename
+    return MusicModuleCall(route=_route("daw/link"), payload=payload)
+
+
+def gamification_report_call() -> MusicModuleCall:
+    """Build the GET gamification/report call."""
+    return MusicModuleCall(
+        route=_route("gamification/report"),
+        payload={},
+        method="GET",
+    )
+
+
+def gamification_badges_call() -> MusicModuleCall:
+    """Build the GET gamification/badges call."""
+    return MusicModuleCall(
+        route=_route("gamification/badges"),
+        payload={},
+        method="GET",
+    )
+
+
+def gamification_goals_list_call() -> MusicModuleCall:
+    """Build the GET gamification/goals call."""
+    return MusicModuleCall(
+        route=_route("gamification/goals"),
+        payload={},
+        method="GET",
+    )
+
+
+def gamification_goal_create_call(
+    *,
+    title: str,
+    metric: str,
+    target_value: float,
+    goal_id: str | None = None,
+    piece_slug: str | None = None,
+    instrument: str | None = None,
+    deadline: str | None = None,
+    status: str = "active",
+) -> MusicModuleCall:
+    """Build the POST gamification/goals call."""
+    payload: dict[str, object] = {
+        "title": title,
+        "metric": metric,
+        "target_value": target_value,
+        "status": status,
+    }
+    if goal_id is not None:
+        payload["goal_id"] = goal_id
+    if piece_slug is not None:
+        payload["piece_slug"] = piece_slug
+    if instrument is not None:
+        payload["instrument"] = instrument
+    if deadline is not None:
+        payload["deadline"] = deadline
+    return MusicModuleCall(route=_route("gamification/goals"), payload=payload)
+
+
+def gamification_goal_update_call(
+    *,
+    goal_id: str,
+    title: str | None = None,
+    target_value: float | None = None,
+    status: str | None = None,
+    deadline: str | None = None,
+    piece_slug: str | None = None,
+    instrument: str | None = None,
+) -> MusicModuleCall:
+    """Build the POST gamification/goals/update call."""
+    payload: dict[str, object] = {"goal_id": goal_id}
+    if title is not None:
+        payload["title"] = title
+    if target_value is not None:
+        payload["target_value"] = target_value
+    if status is not None:
+        payload["status"] = status
+    if deadline is not None:
+        payload["deadline"] = deadline
+    if piece_slug is not None:
+        payload["piece_slug"] = piece_slug
+    if instrument is not None:
+        payload["instrument"] = instrument
+    return MusicModuleCall(route=_route("gamification/goals/update"), payload=payload)

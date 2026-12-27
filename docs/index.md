@@ -13,6 +13,7 @@ Step-by-step lessons that build understanding through practice. Follow these whe
 | [Full Installation Walkthrough](tutorial/full-install-walkthrough.md) | Step-by-step setup from scratch for Core, Discord, Pathfinder 2e, and Music with expected outputs |
 | [Have your first conversation with Sentinel](tutorial/first-conversation.md) | Verify your stack, send your first `/sen` message, and inspect the saved session in Obsidian |
 | [Set up Sentinel Connector for the first time](tutorial/foundry-first-setup.md) | Install and configure the Pathfinder 2e Foundry VTT module from scratch |
+| [Your first music practice workflow](tutorial/music-first-practice-workflow.md) | Log a practice session, inspect history, generate a routine, and capture a song idea with `:music` |
 
 ---
 
@@ -34,6 +35,7 @@ Goal-oriented recipes that assume you know the basics and need to accomplish a s
 | [How to troubleshoot the Foundry module](how-to/troubleshoot-foundry.md) | Diagnose and fix common Foundry VTT integration issues |
 | [How to build a Sentinel module](how-to/build-a-module.md) | Scaffold, register, and test a new Path B module container |
 | [How to release a Sentinel component or module](how-to/release-a-module.md) | Bump versions, run a release dry-run, and publish component tags |
+| [How to use Music integrations and tools](how-to/use-music-integrations-and-tools.md) | Configure ListenBrainz/Discogs, run metronome/tuner/WAV DSP/transcription, link DAW projects, and track badges and goals |
 
 ---
 
@@ -63,6 +65,7 @@ Background reading that builds conceptual understanding—context, trade-offs, a
 | [About the Discord interaction model](explanation/discord-interaction-model.md) | Why Sentinel uses 4 slash roots, context menus, Components V2, `ActionToken`, and zero-intent fallback |
 | [About second-brain memory](explanation/second-brain-memory.md) | Recall tiers, `SemanticRecall` sidecar, PARA taxonomy, and the 6 Rs pipeline |
 | [About the multi-module release strategy](explanation/release-strategy.md) | Independent component versioning, `shared/` propagation, and 4-checkpoint releases |
+| [About the Music module architecture](explanation/music-module-architecture.md) | Deterministic `HIST-04` vs `RCL-01`, deep note mutation (`app/notes.py`), Pitfall-8 guardrails, stdlib DSP, fail-soft seams, and AST contract parity |
 
 ---
 
