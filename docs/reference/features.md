@@ -1,19 +1,20 @@
 # Feature reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.56.1`, Discord interface `v0.5.0`, Pathfinder module `v1.2.0`, Music module `v0.4.0`, Shared `v0.1.0`
+**Version audit:** Sentinel Core `v0.57.0`, Discord interface `v0.6.0`, Pathfinder module `v1.3.0`, Music module `v0.4.1`, Shared `v0.2.0`
 
 This is a reference list of shipped capabilities. For setup steps, see [How to install and run Sentinel](../how-to/install.md). For command syntax, see [Discord Command Reference](discord-commands.md). For route-level details, see [API and contracts reference](api-and-contracts.md).
 
 ---
 
-## Sentinel Core (`v0.56.1`)
+## Sentinel Core (`v0.57.0`)
 
 | Area | Features |
 |---|---|
 | Message API | Authenticated `POST /message` endpoint using the standard Sentinel message envelope |
-| AI provider path | LiteLLM-direct chat completions via `ProviderRouter` (LM Studio default, `mlx-serve`, `llama.cpp`, Claude primary/fallback, and Ollama support) |
-| Active model seam | Request-time `ActiveModel` resolution (`LMStudioModelSource`, `MlxServeModelSource`, `LlamaCppModelSource` with 60s TTL, and `StaticModelSource`), `MODEL_CONTEXT_CAP`, and stop-sequence enforcement |
+| AI provider path | OpenAI-first local runtime (`ModelRuntime` + `HttpOpenAIWireAdapter`, ADR-0009) with zero-config port auto-probing (`:1234`, `:11434`, `:11234`, `:8000`, `:8080`) and `LiteLLMCloudAdapter` / `OpenAICloudAdapter` fallback |
+| Cross-platform embeddings | Centralized `EmbeddingSpec` family prompt formatting (`purpose="document"\|"query"\|"raw"`), `VaultEmbeddingLock`, and optional multi-arch CPU `--embeddings` sidecar (`services/embeddings/compose.yml`) |
+| BYOC Judge & Decision Matrix | Optional `JudgeRuntime` + `POST /provider/judge` (`JUDGE_BASE_URL`, `JudgeSpec`, KV-prefix single-slot batching, `logprobs` calibration, selective `<think>` escalation, ADR-0010) |
 | Model safety | Token budget allocation and context truncation before provider calls |
 | Persona | Reads `sentinel/persona.md` from Obsidian at startup and per message, with fallback only when the vault is unreachable |
 | Self profile | `GET /self/profile/status` and admin-gated `POST /self/profile` for `self/` onboarding |
@@ -30,7 +31,7 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 
 ---
 
-## Discord Interface (`v0.5.0`)
+## Discord Interface (`v0.6.0`)
 
 | Area | Features |
 |---|---|
@@ -44,7 +45,7 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 
 ---
 
-## Pathfinder 2e Module (`v1.2.0`)
+## Pathfinder 2e Module (`v1.3.0`)
 
 The Pathfinder module registers with Sentinel Core as `pathfinder` and runs under the Docker Compose profile `pf2e`.
 
@@ -54,7 +55,7 @@ The Pathfinder module registers with Sentinel Core as `pathfinder` and runs unde
 | NPC outputs | Foundry actor JSON export, Midjourney token prompt, token image upload, structured stat block, printable PDF stat card |
 | Dialogue | In-character NPC dialogue through `:pf npc say`, including multi-NPC scenes and recent thread history |
 | Monster harvest | PF2e monster component reports with Medicine DCs, craftable outputs, Crafting DCs, and value estimates |
-| Rules lookup & cache | PF2e Remaster rule query (`rapidfuzz>=4.0.1` fuzzy matching), cached topic listing, cached ruling display, and recent history |
+| Rules lookup & cache | PF2e Remaster rule query (`rapidfuzz>=4.0.1`), multi-rule BYOC Decision Matrix (`RULE_VERIFICATION_MODE`, bounded 1-pass revision, Discord `Rule Check` badge), cached topic listing, cached ruling display, and recent history |
 | Session notes | Start, show, and end session notes under `mnemosyne/pf2e/sessions/` with recap support |
 | Archive ingest | Admin-only PF2e archive import (plus deprecated `:pf cartosia` alias) with path containment guards |
 | Foundry VTT integration | Static client assets (`/foundry/static`, `sentinel-connector` `v1.1.0`), `SentinelNpcImporter`, event bridge, idempotent chat-log projection with path containment guards, timeline search/summarize (`POST /foundry/search`, `/foundry/summarize`), and NPC attribution confidence scoring |
@@ -62,7 +63,7 @@ The Pathfinder module registers with Sentinel Core as `pathfinder` and runs unde
 
 ---
 
-## Music Module (`v0.4.0`)
+## Music Module (`v0.4.1`)
 
 The Music module registers with Sentinel Core as `music` and runs under the Docker Compose profile `music`.
 
@@ -83,7 +84,7 @@ The Music module registers with Sentinel Core as `music` and runs under the Dock
 
 | Area | Features |
 |---|---|
-| `sentinel-shared` (`v0.1.0`) | `SentinelCoreClient` (`complete()`, `embed()`), `ObsidianClientCore` + mixins, and `graph_check` |
+| `sentinel-shared` (`v0.2.0`) | `SentinelCoreClient` (`complete()`, `embed()`, `judge()`), `judge_contract` (`JudgePort`, `JudgeRequest`, `JudgeVerdict`), `ObsidianClientCore` + mixins, and `graph_check` |
 | Apple Messages bridge | Tier-2 macOS-native bridge (`interfaces/imessage/bridge.py`), disabled by default |
 | Security tooling | `pentest-agent` + `ofelia` scheduler included in `docker-compose.yml`; 41-case `jailbreak_baseline.py` suite |
 
