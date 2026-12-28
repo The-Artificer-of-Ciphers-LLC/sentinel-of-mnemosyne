@@ -9,6 +9,12 @@ Tag format: `discord-v<version>`.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-28
+
+### Fixed
+- Added missing `pathfinder_foundry_adapter` import in `sentinel_app.py` so `/pf stats` renders stats cards instead of crashing with `NameError` (#175).
+- Guarded unexpected exceptions in `SentinelApp._deferred` to return an ephemeral `Command Error` card instead of stranding deferred Discord interactions (#175).
+
 ## [0.8.0] - 2026-12-28
 
 ### Added
