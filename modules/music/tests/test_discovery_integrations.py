@@ -544,3 +544,250 @@ async def test_discovery_post_routes_and_enrichment():
     assert fm["listenbrainz_recording_mbid"] == "mbid-im"
     assert fm["listenbrainz_context"]["listen_count"] == 1
     assert fm["discogs_context"] == {"release_id": 555, "wantlist": True, "notes": "Blue Note LP"}
+
+
+# ---------------------------------------------------------------------------
+# Deduplication, round-robin seeding, and style/genre related-album discovery
+# ---------------------------------------------------------------------------
+
+
+async def test_find_similar_releases_deduplicates_pressings_by_title_and_master_id():
+    def dsc_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/database/search":
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": 9233400,
+                            "master_id": 1061234,
+                            "title": "The Pretty Reckless - Who You Selling For",
+                            "year": "2016",
+                            "format": ["Vinyl", "LP"],
+                        },
+                        {
+                            "id": 9347495,
+                            "master_id": 1061234,
+                            "title": "The Pretty Reckless - Who You Selling For (Deluxe Edition)",
+                            "year": "2016",
+                            "format": ["CD"],
+                        },
+                        {
+                            "id": 32405331,
+                            "master_id": None,
+                            "title": "The Pretty Reckless (2) - Who You Selling For",
+                            "year": "2024",
+                            "format": ["Vinyl"],
+                        },
+                        {
+                            "id": 4444444,
+                            "master_id": 2020202,
+                            "title": "Halestorm - The Strange Case Of...",
+                            "year": "2012",
+                            "format": ["Vinyl", "LP"],
+                        },
+                    ]
+                },
+            )
+        return httpx.Response(404)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(dsc_handler)) as dsc_http:
+        dsc = DiscogsClient(username="collector", token="pat-123", http_client=dsc_http)
+        res = await dsc.find_similar_releases(query="The Pretty Reckless", limit=10)
+
+    assert res["status"] == "ok"
+    assert [r["id"] for r in res["similar_releases"]] == [9233400, 4444444]
+
+
+async def test_find_paired_recommendations_discovers_related_artists_by_style_and_excludes_listened():
+    def lbz_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/listens"):
+            return httpx.Response(
+                200,
+                json={
+                    "payload": {
+                        "listens": [
+                            {
+                                "listened_at": 1700000300,
+                                "track_metadata": {
+                                    "artist_name": "The Pretty Reckless",
+                                    "track_name": "Take Me Down",
+                                    "release_name": "Who You Selling For",
+                                },
+                            },
+                            {
+                                "listened_at": 1700000250,
+                                "track_metadata": {
+                                    "artist_name": "The Pretty Reckless",
+                                    "track_name": "Oh My God",
+                                    "release_name": "Who You Selling For",
+                                },
+                            },
+                            {
+                                "listened_at": 1700000200,
+                                "track_metadata": {
+                                    "artist_name": "Wayne Shorter",
+                                    "track_name": "Speak No Evil",
+                                    "release_name": "Speak No Evil",
+                                },
+                            },
+                        ]
+                    }
+                },
+            )
+        return httpx.Response(200, json={"payload": {"mbids": []}})
+
+    def dsc_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/database/search":
+            return httpx.Response(404)
+        q = request.url.params.get("q", "")
+        style = request.url.params.get("style", "")
+
+        # Stage 1 seed lookups
+        if "Pretty Reckless" in q:
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": 9233400,
+                            "master_id": 1001,
+                            "title": "The Pretty Reckless - Who You Selling For",
+                            "genre": ["Rock"],
+                            "style": ["Hard Rock"],
+                            "format": ["Vinyl"],
+                        }
+                    ]
+                },
+            )
+        if "Wayne Shorter" in q:
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": 9001,
+                            "master_id": 2001,
+                            "title": "Wayne Shorter - Speak No Evil",
+                            "genre": ["Jazz"],
+                            "style": ["Post Bop"],
+                            "format": ["Vinyl"],
+                        }
+                    ]
+                },
+            )
+
+        # Stage 2 style/genre lookups
+        if style == "Hard Rock":
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        # Should be excluded: same artist & listened album
+                        {"id": 9233400, "master_id": 1001, "title": "The Pretty Reckless - Who You Selling For", "year": "2016", "format": ["Vinyl"]},
+                        # Should be excluded: same artist (different album)
+                        {"id": 9233499, "master_id": 1002, "title": "The Pretty Reckless - Going to Hell", "year": "2014", "format": ["Vinyl"]},
+                        # Should be excluded: compilation
+                        {"id": 9999001, "master_id": 1099, "title": "Various - Hard Rock Anthems", "year": "2018", "format": ["CD"]},
+                        # Should keep (1st Hard Rock)
+                        {"id": 5001, "master_id": 50010, "title": "Halestorm - The Strange Case Of...", "year": "2012", "format": ["Vinyl"]},
+                        # Duplicate pressing of Halestorm album (must be collapsed)
+                        {"id": 5002, "master_id": 50010, "title": "Halestorm - The Strange Case Of... (Deluxe)", "year": "2012", "format": ["CD"]},
+                        # 2nd Halestorm album (allowed under max_per_artist=2)
+                        {"id": 5003, "master_id": 50030, "title": "Halestorm - Vicious", "year": "2018", "format": ["Vinyl"]},
+                        # 3rd Halestorm album (must be capped by max_per_artist=2)
+                        {"id": 5004, "master_id": 50040, "title": "Halestorm - Back From The Dead", "year": "2022", "format": ["Vinyl"]},
+                        # Another artist
+                        {"id": 5005, "master_id": 50050, "title": "Dorothy - Rockisdead", "year": "2016", "format": ["Vinyl"]},
+                    ]
+                },
+            )
+        if style == "Post Bop":
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        # Should be excluded: already listened artist
+                        {"id": 9002, "master_id": 2002, "title": "Wayne Shorter - JuJu", "year": "1965", "format": ["Vinyl"]},
+                        # Should keep
+                        {"id": 6001, "master_id": 60010, "title": "Lee Morgan - Search for the New Land", "year": "1966", "format": ["Vinyl"]},
+                        {"id": 6002, "master_id": 60020, "title": "Joe Henderson - Inner Urge", "year": "1966", "format": ["Vinyl"]},
+                    ]
+                },
+            )
+        return httpx.Response(200, json={"results": []})
+
+    async with (
+        httpx.AsyncClient(transport=httpx.MockTransport(lbz_handler)) as lbz_http,
+        httpx.AsyncClient(transport=httpx.MockTransport(dsc_handler)) as dsc_http,
+    ):
+        lbz = ListenBrainzClient(username="alice", token="", http_client=lbz_http)
+        dsc = DiscogsClient(username="collector", token="pat-123", http_client=dsc_http)
+        paired = await find_paired_recommendations(lbz, dsc, count=10, limit=5)
+
+    assert paired["status"] == "ok"
+    titles = [r["title"] for r in paired["paired_releases"]]
+    # Round-robin interleaved: Hard Rock #1, Post Bop #1, Hard Rock #2, Post Bop #2, Hard Rock #3 (Dorothy)
+    assert titles == [
+        "Halestorm - The Strange Case Of...",
+        "Lee Morgan - Search for the New Land",
+        "Halestorm - Vicious",
+        "Joe Henderson - Inner Urge",
+        "Dorothy - Rockisdead",
+    ]
+    assert all("Pretty Reckless" not in t for t in titles)
+    assert all("Wayne Shorter" not in t for t in titles)
+    assert all("Various" not in t for t in titles)
+    assert paired["paired_releases"][0]["matched_style"] == "Hard Rock"
+    assert paired["paired_releases"][0]["matched_genre"] == "Rock"
+    assert paired["paired_releases"][0]["recommendation_type"] == "related_style"
+
+
+async def test_find_paired_recommendations_round_robins_up_to_8_seeds_on_fallback():
+    listens = [
+        {
+            "listened_at": 1700000000 + i,
+            "track_metadata": {
+                "artist_name": f"Artist {i}",
+                "track_name": f"Track {i}",
+                "release_name": f"Album {i}",
+            },
+        }
+        for i in range(1, 10)
+    ]
+
+    def lbz_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/listens"):
+            return httpx.Response(200, json={"payload": {"listens": listens}})
+        return httpx.Response(200, json={"payload": {"mbids": []}})
+
+    seen_queries: list[str] = []
+
+    def dsc_handler(request: httpx.Request) -> httpx.Response:
+        q = request.url.params.get("q", "")
+        seen_queries.append(q)
+        # No style/genre tags so fallback_buckets triggers; return 3 pressings per seed
+        idx = int(q.split()[1])
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {"id": idx * 100 + 1, "master_id": idx * 10, "title": f"Artist {idx} - Album {idx}", "format": ["Vinyl"]},
+                    {"id": idx * 100 + 2, "master_id": idx * 10, "title": f"Artist {idx} - Album {idx}", "format": ["CD"]},
+                    {"id": idx * 100 + 3, "master_id": idx * 10, "title": f"Artist {idx} - Album {idx} (Deluxe)", "format": ["Vinyl"]},
+                ]
+            },
+        )
+
+    async with (
+        httpx.AsyncClient(transport=httpx.MockTransport(lbz_handler)) as lbz_http,
+        httpx.AsyncClient(transport=httpx.MockTransport(dsc_handler)) as dsc_http,
+    ):
+        lbz = ListenBrainzClient(username="alice", token="", http_client=lbz_http)
+        dsc = DiscogsClient(username="collector", token="pat-123", http_client=dsc_http)
+        paired = await find_paired_recommendations(lbz, dsc, count=10, limit=8)
+
+    assert len(seen_queries) == 8
+    assert len(paired["paired_releases"]) == 8
+    # Each seed contributes 1 deduplicated album rather than seed #1 monopolizing all 8 slots
+    assert len({r["paired_from"] for r in paired["paired_releases"]}) == 8

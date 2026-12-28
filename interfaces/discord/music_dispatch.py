@@ -1426,8 +1426,16 @@ def _format_recs(data: dict, _call: MusicModuleCall) -> str:
                 if isinstance(fmt, list) and fmt:
                     meta_parts.append(str(fmt[0]))
                 meta_str = f" ({', '.join(meta_parts)})" if meta_parts else ""
+                tag = item.get("matched_style") or item.get("matched_genre")
                 paired_from = item.get("paired_from")
-                from_str = f" *(from: {paired_from})*" if paired_from else ""
+                if tag and paired_from:
+                    from_str = f" *({tag} · from: {paired_from})*"
+                elif tag:
+                    from_str = f" *({tag})*"
+                elif paired_from:
+                    from_str = f" *(from: {paired_from})*"
+                else:
+                    from_str = ""
                 prefix = f"`{rid}` — " if rid else ""
                 lines.append(f"- {prefix}**{title}**{meta_str}{from_str}")
             continue

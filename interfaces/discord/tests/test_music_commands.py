@@ -1357,12 +1357,22 @@ def test_discovery_formatters_handle_live_paired_releases_similar_releases_and_m
                     "year": "2016",
                     "format": ["Vinyl", "LP"],
                     "paired_from": "The Pretty Reckless Who You Selling For",
-                }
+                },
+                {
+                    "id": 5001,
+                    "title": "Halestorm - The Strange Case Of...",
+                    "year": "2012",
+                    "format": ["Vinyl", "LP"],
+                    "paired_from": "The Pretty Reckless Who You Selling For",
+                    "matched_style": "Hard Rock",
+                    "matched_genre": "Rock",
+                },
             ],
         },
         call,
     )
     assert "`9233400` — **The Pretty Reckless - Who You Selling For** (2016, Vinyl)" in recs_out
+    assert "`5001` — **Halestorm - The Strange Case Of...** (2012, Vinyl) *(Hard Rock · from: The Pretty Reckless Who You Selling For)*" in recs_out
     assert "? — ?" not in recs_out
 
     # 2. MBID-only recommendations fallback when paired_releases is empty
