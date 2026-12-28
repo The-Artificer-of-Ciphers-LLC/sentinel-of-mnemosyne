@@ -157,7 +157,7 @@ class ListenBrainzClient:
         token: Optional[str] = None,
         base_url: str = DEFAULT_LISTENBRAINZ_BASE_URL,
         http_client: Optional[httpx.AsyncClient] = None,
-        timeout: float = 5.0,
+        timeout: float = 15.0,
         enabled: Optional[bool] = None,
         max_rate_limit_wait: float = 5.0,
     ) -> None:
@@ -289,13 +289,14 @@ class ListenBrainzClient:
                 "error": None,
             }
         except (httpx.HTTPError, ValueError, TypeError) as exc:
-            logger.warning("ListenBrainz recent listens failed for %s: %s", self.username, exc)
+            err_msg = str(exc) or type(exc).__name__
+            logger.warning("ListenBrainz recent listens failed for %s: %s", self.username, err_msg)
             return {
                 "status": "unavailable",
                 "configured": True,
                 "username": self.username,
                 "listens": [],
-                "error": str(exc),
+                "error": err_msg,
             }
 
     async def get_cf_recommendations(self, count: int = 25) -> dict[str, Any]:
@@ -335,13 +336,14 @@ class ListenBrainzClient:
                 "error": None,
             }
         except (httpx.HTTPError, ValueError, TypeError) as exc:
-            logger.warning("ListenBrainz cf/recommendation failed for %s: %s", self.username, exc)
+            err_msg = str(exc) or type(exc).__name__
+            logger.warning("ListenBrainz cf/recommendation failed for %s: %s", self.username, err_msg)
             return {
                 "status": "unavailable",
                 "configured": True,
                 "username": self.username,
                 "recommendations": [],
-                "error": str(exc),
+                "error": err_msg,
             }
 
     async def get_discovery(

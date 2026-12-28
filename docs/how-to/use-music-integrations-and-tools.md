@@ -28,16 +28,18 @@ Use this guide to enable ListenBrainz and Discogs integrations, analyze and tran
    docker compose -f docker-compose.ghcr.yml --profile music up -d music-module
    ```
 
-3. Verify recent listens from Discord:
+3. Verify recent listens directly in `#music`:
 
    ```text
-   :music listens
+   /music listens
    ```
+
+   *(Legacy thread shorthand: `:music listens`.)*
 
 4. Attach recent listens to an existing vault note:
 
    ```text
-   :music enrich music/practice-log/2026-12-27-guitar.md 5
+   /music enrich note_path:music/practice-log/2026-12-27-guitar.md count:5
    ```
 
 ---
@@ -62,21 +64,21 @@ Use this guide to enable ListenBrainz and Discogs integrations, analyze and tran
    docker compose -f docker-compose.ghcr.yml --profile music up -d music-module
    ```
 
-3. Search Discogs releases or look up a specific release ID:
+3. Search Discogs releases or look up a specific release ID in `#music`:
 
-   - **By search query:** `:music discogs query=Kind of Blue limit=5`
-   - **By release ID:** `:music discogs release=123456`
+   - **By search query:** `/music discogs query:Kind of Blue limit:5`
+   - **By release ID:** `/music discogs release:123456`
 
 4. Add a release to your Discogs wantlist (optionally linking an idea note slug or path):
 
    ```text
-   :music want 123456 | notes=Modal jazz voicing study | idea=autumn-leaves-reharm
+   /music want release_id:123456 notes:Modal jazz voicing study idea:autumn-leaves-reharm
    ```
 
 5. If both ListenBrainz and Discogs are enabled, fetch paired recommendations:
 
    ```text
-   :music recs
+   /music recs
    ```
 
 ---

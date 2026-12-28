@@ -545,3 +545,75 @@ async def test_pf_foundry_search_and_summarize_slash_commands_and_cards():
     assert isinstance(sum_resp, Deferred)
     sum_card = await sum_resp.work()
     assert "Alice Twoorb" in sum_card.blocks[0].markdown
+
+
+@pytest.mark.asyncio
+async def test_music_discovery_slash_commands_and_cards():
+    tree = discord.app_commands.CommandTree(None)
+    dispatched: list[tuple[str, dict]] = []
+
+    async def _dispatch(_i, action, params, _f):
+        dispatched.append((action, dict(params)))
+
+    discord_commands.register_commands(tree, dispatch=_dispatch, allowed_channel_ids=set())
+
+    music_group = next(c for c in tree.commands if getattr(c, "name", None) == "music")
+    inter = SimpleNamespace(
+        guild_id=77,
+        channel_id=111,
+        response=SimpleNamespace(send_message=AsyncMock()),
+    )
+
+    by_name = {c.name: c for c in music_group.commands}
+    await by_name["listens"].callback(inter, count=5, username=None)
+    await by_name["enrich"].callback(inter, note_path="music/ideas/riff.md", count=3, username=None)
+    await by_name["discogs"].callback(inter, query="Kind of Blue", release=None, limit=5, username=None)
+    await by_name["want"].callback(inter, release_id=123, notes="study", idea="riff", rating=5)
+    await by_name["recs"].callback(inter, count=5, limit=5)
+
+    assert [a for a, _ in dispatched] == [
+        "music.listens",
+        "music.enrich",
+        "music.discogs",
+        "music.want",
+        "music.recs",
+    ]
+
+    core = InMemoryCoreAdapter()
+
+    async def _fake_post(route, _payload, **_kw):
+        if route == "modules/music/discovery/listenbrainz":
+            return {"status": "ok", "listens": [{"artist_name": "The Pretty Reckless", "track_name": "Already Dead"}], "recommendations": []}
+        if route == "modules/music/discovery/listenbrainz/enrich":
+            return {"status": "ok", "note_path": "music/ideas/riff.md", "listen_count": 3}
+        if route == "modules/music/discovery/discogs":
+            return {"status": "ok", "results": [{"id": 123, "title": "Kind of Blue", "year": 1959}]}
+        if route == "modules/music/discovery/discogs/wantlist":
+            return {"added": True, "note_path": "music/ideas/riff.md"}
+        return {"status": "ok", "recommendations": [{"artist": "Miles Davis", "title": "Kind of Blue", "release_id": 123}]}
+
+    core.post = AsyncMock(side_effect=_fake_post)
+    app = SentinelApp(core, signing_secret=SECRET, policy=AccessPolicy(frozenset({"admin-1"})))
+    music_ctx = _guild_ctx(user_id="user-1", channel_id="ch-music")
+    core.bindings[("discord", "ch-music", "guild-1", None)] = ChannelBindingView(
+        source="discord",
+        channel_id="ch-music",
+        workspace_id="guild-1",
+        thread_id=None,
+        domain_id="music",
+        persona_id="music-coach",
+        display_name="Luthier",
+        is_bound=True,
+    )
+
+    for action, params, expected in (
+        ("music.listens", {"count": 5}, "Already Dead"),
+        ("music.enrich", {"note_path": "music/ideas/riff.md", "count": 3}, "3"),
+        ("music.discogs", {"query": "Kind of Blue"}, "Kind of Blue"),
+        ("music.want", {"release_id": 123, "idea": "riff"}, "123"),
+        ("music.recs", {"count": 5, "limit": 5}, "Miles Davis"),
+    ):
+        resp = app.invoke(music_ctx, action, params)
+        assert isinstance(resp, Deferred)
+        card = await resp.work()
+        assert expected in card.blocks[0].markdown

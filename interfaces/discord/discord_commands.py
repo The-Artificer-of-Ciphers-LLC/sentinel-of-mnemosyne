@@ -295,6 +295,76 @@ def register_commands(
             (),
         )
 
+    @music_group.command(name="listens", description="Show recent ListenBrainz listens and recommendations")
+    async def music_listens(
+        interaction: discord.Interaction,
+        count: int = 10,
+        username: str | None = None,
+    ) -> None:
+        await dispatch(
+            interaction,
+            "music.listens",
+            {"count": count, "username": username},
+            (),
+        )
+
+    @music_group.command(name="enrich", description="Attach recent ListenBrainz listens to a vault note")
+    async def music_enrich(
+        interaction: discord.Interaction,
+        note_path: str,
+        count: int = 5,
+        username: str | None = None,
+    ) -> None:
+        await dispatch(
+            interaction,
+            "music.enrich",
+            {"note_path": note_path, "count": count, "username": username},
+            (),
+        )
+
+    @music_group.command(name="discogs", description="Search Discogs releases or inspect a release ID")
+    async def music_discogs(
+        interaction: discord.Interaction,
+        query: str | None = None,
+        release: int | None = None,
+        limit: int = 10,
+        username: str | None = None,
+    ) -> None:
+        await dispatch(
+            interaction,
+            "music.discogs",
+            {"query": query, "release": release, "limit": limit, "username": username},
+            (),
+        )
+
+    @music_group.command(name="want", description="Add a release to your Discogs wantlist")
+    async def music_want(
+        interaction: discord.Interaction,
+        release_id: int,
+        notes: str | None = None,
+        idea: str | None = None,
+        rating: int | None = None,
+    ) -> None:
+        await dispatch(
+            interaction,
+            "music.want",
+            {"release_id": release_id, "notes": notes, "idea": idea, "rating": rating},
+            (),
+        )
+
+    @music_group.command(name="recs", description="Get paired ListenBrainz and Discogs recommendations")
+    async def music_recs(
+        interaction: discord.Interaction,
+        count: int = 10,
+        limit: int = 10,
+    ) -> None:
+        await dispatch(
+            interaction,
+            "music.recs",
+            {"count": count, "limit": limit},
+            (),
+        )
+
     tree.add_command(music_group)
     registered.append("music")
 

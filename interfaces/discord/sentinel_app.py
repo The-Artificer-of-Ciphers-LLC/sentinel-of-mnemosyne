@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 import music_contract
+import music_dispatch
 import pathfinder_foundry_contract
 import pathfinder_harvest_contract
 import pathfinder_ingest_contract
@@ -530,6 +531,16 @@ class SentinelApp:
             return self._deferred(self._exec_music_routine_list)
         if action == "music.routine_feedback":
             return self._deferred(lambda: self._exec_music_routine_feedback(p))
+        if action == "music.listens":
+            return self._deferred(lambda: self._exec_music_listens(p))
+        if action == "music.enrich":
+            return self._deferred(lambda: self._exec_music_enrich(p))
+        if action == "music.discogs":
+            return self._deferred(lambda: self._exec_music_discogs(p))
+        if action == "music.want":
+            return self._deferred(lambda: self._exec_music_want(p))
+        if action == "music.recs":
+            return self._deferred(lambda: self._exec_music_recs(p))
 
         # --- Pathfinder 2e ---
         if action == "pf.harvest":
@@ -1069,6 +1080,75 @@ class SentinelApp:
         )
         await self._exec_music_call(call)
         return Card(title="Routine Feedback Recorded", accent="success", blocks=(TextSection(f"Recorded feedback for `{p.get('slug')}`."),))
+
+    async def _exec_music_listens(self, p: Mapping[str, Any]) -> Card:
+        call = music_contract.listenbrainz_discovery_call(
+            count=max(1, min(int(p.get("count") or 10), 100)),
+            username=str(p["username"]).strip() if p.get("username") else None,
+        )
+        data = await self._exec_music_call(call)
+        return Card(
+            title="ListenBrainz Discovery",
+            accent="info",
+            blocks=(TextSection(music_dispatch._format_listens(data, call)),),
+        )
+
+    async def _exec_music_enrich(self, p: Mapping[str, Any]) -> Card:
+        call = music_contract.listenbrainz_enrich_call(
+            note_path=str(p.get("note_path") or "").strip(),
+            count=max(1, min(int(p.get("count") or 5), 100)),
+            username=str(p["username"]).strip() if p.get("username") else None,
+        )
+        data = await self._exec_music_call(call)
+        return Card(
+            title="ListenBrainz Note Enriched",
+            accent="success",
+            blocks=(TextSection(music_dispatch._format_enrich(data, call)),),
+        )
+
+    async def _exec_music_discogs(self, p: Mapping[str, Any]) -> Card:
+        release_raw = p.get("release")
+        call = music_contract.discogs_discovery_call(
+            query=str(p["query"]).strip() if p.get("query") else None,
+            release_id=int(release_raw) if release_raw is not None else None,
+            limit=max(1, min(int(p.get("limit") or 10), 100)),
+            username=str(p["username"]).strip() if p.get("username") else None,
+        )
+        data = await self._exec_music_call(call)
+        return Card(
+            title="Discogs Discovery",
+            accent="info",
+            blocks=(TextSection(music_dispatch._format_discogs(data, call)),),
+        )
+
+    async def _exec_music_want(self, p: Mapping[str, Any]) -> Card:
+        raw_idea = str(p.get("idea") or "").strip()
+        note_path = music_dispatch._resolve_idea_note_path(raw_idea) if raw_idea else None
+        rating_raw = p.get("rating")
+        call = music_contract.discogs_wantlist_call(
+            release_id=int(p.get("release_id") or 0),
+            notes=str(p["notes"]).strip() if p.get("notes") else None,
+            rating=int(rating_raw) if rating_raw is not None else None,
+            note_path=note_path,
+        )
+        data = await self._exec_music_call(call)
+        return Card(
+            title="Discogs Wantlist Updated",
+            accent="success",
+            blocks=(TextSection(music_dispatch._format_want(data, call)),),
+        )
+
+    async def _exec_music_recs(self, p: Mapping[str, Any]) -> Card:
+        call = music_contract.paired_recommendations_call(
+            count=max(1, min(int(p.get("count") or 10), 100)),
+            limit=max(1, min(int(p.get("limit") or 10), 100)),
+        )
+        data = await self._exec_music_call(call)
+        return Card(
+            title="Paired Music Recommendations",
+            accent="info",
+            blocks=(TextSection(music_dispatch._format_recs(data, call)),),
+        )
 
     # --- Pathfinder 2e ---
 
