@@ -9,6 +9,11 @@ Tag format: `music-v<version>`.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-28
+
+### Fixed
+- Increased `ListenBrainzClient` default HTTP timeout from `5.0s` to `15.0s` and preserved exception class names when `str(exc)` is empty (e.g., `ReadTimeout`) (#166).
+
 ## [0.6.0] - 2026-12-27
 
 ### Added
