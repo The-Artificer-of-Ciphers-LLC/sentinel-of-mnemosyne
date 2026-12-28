@@ -15,9 +15,11 @@ import logging
 import re
 from typing import Any
 
+from app.rpg_system import PF2E_NAMESPACE
+
 logger = logging.getLogger(__name__)
 
-_PLAYER_NAMESPACE_PREFIX = "mnemosyne/pf2e/players"
+_PLAYER_NAMESPACE_PREFIX = PF2E_NAMESPACE.players_dir().rstrip("/")
 
 # Slug regex: either the canonical hash form (p-{12 hex}) or an operator-mapped
 # alias slug (alphanumerics + dash/underscore, 1-40 chars). Must NOT contain

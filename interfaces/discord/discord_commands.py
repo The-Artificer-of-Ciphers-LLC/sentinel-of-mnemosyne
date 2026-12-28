@@ -565,6 +565,23 @@ def register_commands(
             (),
         )
 
+    @pf_group.command(name="stats", description="Show Foundry campaign/player stats and Bard's Tally")
+    @app_commands.describe(
+        player="Optional character/player name",
+        bard="Include an in-character Bard's Tally narrative summary",
+    )
+    async def pf_stats(
+        interaction: discord.Interaction,
+        player: str = "",
+        bard: bool = False,
+    ) -> None:
+        await dispatch(
+            interaction,
+            "pf.stats",
+            {"player": player, "bard": bard},
+            (),
+        )
+
     tree.add_command(pf_group)
     registered.append("pf")
 

@@ -59,8 +59,10 @@ __all__ = [
 
 # --- Module constants ---
 
+from app.rpg_system import PF2E_NAMESPACE
+
 FUZZY_SCORE_CUTOFF: float = 85.0  # RESEARCH §Fuzzy-Match Recommendation
-HARVEST_CACHE_PATH_PREFIX: str = "mnemosyne/pf2e/harvest"  # D-03b
+HARVEST_CACHE_PATH_PREFIX: str = PF2E_NAMESPACE.harvest_dir().rstrip("/")  # D-03b
 MAX_BATCH_NAMES: int = 20  # RESEARCH §Security Domain — DoS cap
 
 # DC-by-Level table verbatim from GM Core pg. 52 (RESEARCH lines 136-170).

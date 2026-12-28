@@ -10,7 +10,9 @@ import datetime as dt
 import re
 from typing import Any
 
-FOUNDRY_CHAT_PREFIX = "mnemosyne/pf2e/sessions/foundry-chat/"
+from app.rpg_system import PF2E_NAMESPACE
+
+FOUNDRY_CHAT_PREFIX = PF2E_NAMESPACE.foundry_chat_dir()
 
 _PATH_DATE_RE = re.compile(r"foundry-chat/(\d{4}-\d{2}-\d{2})/")
 _FRONTMATTER_IMPORTED_AT_RE = re.compile(

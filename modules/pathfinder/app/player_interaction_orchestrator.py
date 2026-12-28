@@ -24,6 +24,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from app import player_identity_resolver, player_vault_store
+from app.rpg_system import PF2E_NAMESPACE
 from app.vault_markdown import _parse_frontmatter
 
 logger = logging.getLogger(__name__)
@@ -247,7 +248,7 @@ async def handle_player_interaction(
                 verb="start",
                 data={
                     "profile": profile,
-                    "path": f"mnemosyne/pf2e/players/{slug}/profile.md",
+                    "path": PF2E_NAMESPACE.player_note(slug, "profile.md"),
                 },
             )
 
@@ -267,7 +268,7 @@ async def handle_player_interaction(
                 verb="style",
                 data={
                     "style_preset": request.preset,
-                    "path": f"mnemosyne/pf2e/players/{slug}/profile.md",
+                    "path": PF2E_NAMESPACE.player_note(slug, "profile.md"),
                 },
             )
 
@@ -292,7 +293,7 @@ async def handle_player_interaction(
             return PlayerInteractionResult(
                 slug=slug,
                 verb="note",
-                data={"path": f"mnemosyne/pf2e/players/{slug}/inbox.md"},
+                data={"path": PF2E_NAMESPACE.player_note(slug, "inbox.md")},
             )
 
         case "ask":
@@ -300,7 +301,7 @@ async def handle_player_interaction(
             return PlayerInteractionResult(
                 slug=slug,
                 verb="ask",
-                data={"path": f"mnemosyne/pf2e/players/{slug}/questions.md"},
+                data={"path": PF2E_NAMESPACE.player_note(slug, "questions.md")},
             )
 
         case "npc":
@@ -333,7 +334,7 @@ async def handle_player_interaction(
                 slug=slug,
                 verb="npc",
                 data={
-                    "path": f"mnemosyne/pf2e/players/{slug}/npcs/{npc_slug}.md",
+                    "path": PF2E_NAMESPACE.path("players", slug, "npcs", f"{npc_slug}.md"),
                     "npc_slug": npc_slug,
                 },
             )
@@ -343,7 +344,7 @@ async def handle_player_interaction(
             return PlayerInteractionResult(
                 slug=slug,
                 verb="todo",
-                data={"path": f"mnemosyne/pf2e/players/{slug}/todo.md"},
+                data={"path": PF2E_NAMESPACE.player_note(slug, "todo.md")},
             )
 
         case "recall":

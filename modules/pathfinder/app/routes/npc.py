@@ -46,13 +46,15 @@ router = APIRouter(prefix="/npc")
 # Module-level ObsidianClient instance — set by main.py lifespan, patchable in tests.
 obsidian = None
 
+from app.rpg_system import PF2E_NAMESPACE
+
 # NPC vault path prefix (D-16)
-_NPC_PATH_PREFIX = "mnemosyne/pf2e/npcs"
+_NPC_PATH_PREFIX = PF2E_NAMESPACE.npcs_dir().rstrip("/")
 
 # Token image vault path prefix — same parent as _NPC_PATH_PREFIX.
 # Token images live at mnemosyne/pf2e/tokens/<slug>.png and are referenced
 # from the NPC note's frontmatter `token_image:` field (token-image ext, PLAN.md).
-_TOKEN_PATH_PREFIX = "mnemosyne/pf2e/tokens"
+_TOKEN_PATH_PREFIX = PF2E_NAMESPACE.tokens_dir()
 
 # Hard cap on uploaded image size — prevents memory exhaustion from a malicious
 # or accidental huge attachment. Midjourney exports are ~1-3 MB, so 10 MB is

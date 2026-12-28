@@ -44,6 +44,7 @@ FOUNDRY_IMPORT_MESSAGES_USAGE = (
     "Usage: `:pf foundry import-messages <inbox_dir> "
     "[--dry-run|--live] [--limit N]` (admin-only)"
 )
+FOUNDRY_STATS_USAGE = "Usage: `:pf stats [player] [--bard]`"
 PLAYER_USAGE = (
     "Usage: `:pf player <start|note|ask|npc|recall|todo|style|canonize|cancel> ...`"
 )
@@ -113,8 +114,14 @@ COMMAND_CATALOG: dict[str, PathfinderCommandCatalogEntry] = {
             "(admin-only)"
         ),
         usage=FOUNDRY_IMPORT_MESSAGES_USAGE,
-        verbs=("import-messages",),
+        verbs=("import-messages", "stats"),
         admin_only=True,
+    ),
+    "stats": PathfinderCommandCatalogEntry(
+        noun="stats",
+        help_example="`:pf stats [player] [--bard]`",
+        usage=FOUNDRY_STATS_USAGE,
+        wildcard=True,
     ),
     "player": PathfinderCommandCatalogEntry(
         noun="player",
@@ -147,6 +154,7 @@ TOP_LEVEL_HELP_NOUNS = (
     "ingest",
     "cartosia",
     "foundry",
+    "stats",
 )
 
 

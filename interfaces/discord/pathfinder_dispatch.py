@@ -153,7 +153,10 @@ async def dispatch(
 # Each adapter module registers its commands via register() / register_star().
 from pathfinder_harvest_adapter import HarvestCommand  # noqa: E402, F401
 from pathfinder_ingest_adapter import CartosiaCommand, IngestCommand  # noqa: E402, F401
-from pathfinder_foundry_adapter import FoundryImportMessagesCommand  # noqa: E402, F401
+from pathfinder_foundry_adapter import (  # noqa: E402, F401
+    FoundryImportMessagesCommand,
+    FoundryStatsCommand,
+)
 from pathfinder_npc_basic_adapter import (  # noqa: E402, F401
     NpcCreateCommand,
     NpcRelateCommand,
@@ -240,10 +243,15 @@ register_catalog_commands(
 register_catalog_commands("ingest", {"*": IngestCommand()})
 register_catalog_commands("cartosia", {"*": CartosiaCommand()})
 
-# Foundry import commands.
+# Foundry import & stats commands.
 register_catalog_commands(
-    "foundry", {"import-messages": FoundryImportMessagesCommand()}
+    "foundry",
+    {
+        "import-messages": FoundryImportMessagesCommand(),
+        "stats": FoundryStatsCommand(),
+    },
 )
+register_catalog_commands("stats", {"*": FoundryStatsCommand()})
 
 # Player: per-player memory verbs (Phase 37 — pf2e-per-player-memory).
 register_catalog_commands(

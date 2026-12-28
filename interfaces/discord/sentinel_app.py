@@ -663,6 +663,9 @@ class SentinelApp:
         if action == "pf.foundry_summarize":
             return self._deferred(lambda: self._exec_pf_foundry_summarize(p))
 
+        if action == "pf.stats":
+            return self._deferred(lambda: self._exec_pf_stats(p))
+
         return Card(
             title="Unknown Action",
             accent="warning",
@@ -1449,6 +1452,22 @@ class SentinelApp:
             title=f"Foundry Chat Summary{f': {query}' if query else ''}",
             accent="info",
             blocks=(TextSection("\n\n".join(parts)),),
+        )
+
+    async def _exec_pf_stats(self, p: Mapping[str, Any]) -> Card:
+        player = str(p.get("player") or "").strip() or None
+        bard = bool(p.get("bard", False))
+        call = pathfinder_foundry_contract.stats_foundry_call(
+            player=player,
+            narrative=bard,
+        )
+        data = await self._core.post(call.route, call.payload)
+        formatted = pathfinder_foundry_adapter.format_foundry_stats(data)
+        title = "Bard's Tally" if bard else (f"Stats: {player}" if player else "Campaign Stats")
+        return Card(
+            title=title,
+            accent="info",
+            blocks=(TextSection(formatted),),
         )
 
     # --- Push notifications & startup nudge ---

@@ -67,9 +67,9 @@ async def test_import_nedb_chatlogs_from_inbox_live_writes_classified_markdown(t
     assert result["invalid_count"] == 2
     assert result["class_counts"] == {"ic": 2, "roll": 1, "ooc": 1, "system": 0}
     assert result["note_path"].startswith("mnemosyne/pf2e/sessions/foundry-chat/")
-    obsidian.put_note.assert_awaited_once()
+    assert obsidian.put_note.await_count == 2
 
-    written_path, written_content = obsidian.put_note.await_args.args
+    written_path, written_content = obsidian.put_note.await_args_list[0].args
     assert written_path == result["note_path"]
     assert "| ic | Valeros | We move at dawn. |" in written_content
     assert "| roll | System | Attack Roll: 22 |" in written_content
@@ -163,7 +163,7 @@ async def test_import_nedb_chatlogs_from_leveldb_shards(tmp_path, monkeypatch):
     assert result["source"].startswith("leveldb://")
     assert result["imported_count"] == 1
     assert result["class_counts"]["ic"] == 1
-    written_path, written_content = obsidian.put_note.await_args.args
+    written_path, written_content = obsidian.put_note.await_args_list[0].args
     assert written_path == result["note_path"]
     assert "| ic | Merisiel | Quiet now. |" in written_content
 

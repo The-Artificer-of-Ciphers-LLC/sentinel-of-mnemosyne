@@ -44,6 +44,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+
+from app.rpg_system import PF2E_NAMESPACE
 from pathlib import Path
 from typing import Iterable, Literal
 
@@ -336,7 +338,7 @@ def route(
         return RouteDecision(
             bucket="session",
             slug="_archive-import",
-            dest="mnemosyne/pf2e/sessions/_archive-import.md",
+            dest=PF2E_NAMESPACE.session_note("_archive-import"),
             reason="session-log.md → literal _archive-import.md (date in body is prep, not session)",
         )
 
@@ -351,7 +353,7 @@ def route(
         return RouteDecision(
             bucket="arc",
             slug=slug,
-            dest=f"mnemosyne/pf2e/lore/arcs/{slug}.md",
+            dest=PF2E_NAMESPACE.path("lore", "arcs", f"{slug}.md"),
             reason="filename keyword 'Adventure Hooks' overrides parent dir",
         )
 
@@ -361,7 +363,7 @@ def route(
         return RouteDecision(
             bucket="harvest",
             slug=slug,
-            dest=f"mnemosyne/pf2e/harvest/cache/{slug}.md",
+            dest=PF2E_NAMESPACE.path("harvest", "cache", f"{slug}.md"),
             reason="filename matches 'Harvest Table - <monster>'",
         )
 
@@ -372,9 +374,9 @@ def route(
         owner_slug = _infer_owner_slug(file_path, archive_root, known_npc_slugs)
         slug = slugify(stem)
         dest = (
-            f"mnemosyne/pf2e/npcs/{owner_slug}/dialogue.md"
+            PF2E_NAMESPACE.npc_dialogue_note(owner_slug)
             if owner_slug
-            else f"mnemosyne/pf2e/npcs/_orphan-dialogue/{slug}.md"
+            else PF2E_NAMESPACE.npc_orphan_dialogue_note(slug)
         )
         reason = (
             f"dialogue filename; owner={owner_slug}"
@@ -398,7 +400,7 @@ def route(
         return RouteDecision(
             bucket="npc_a",
             slug=slug,
-            dest=f"mnemosyne/pf2e/npcs/{slug}.md",
+            dest=PF2E_NAMESPACE.npc_note(slug),
             reason="PF2e stat block (Creature/Level + AC) detected",
         )
 
@@ -407,7 +409,7 @@ def route(
         return RouteDecision(
             bucket="npc_b",
             slug=slug,
-            dest=f"mnemosyne/pf2e/npcs/{slug}.md",
+            dest=PF2E_NAMESPACE.npc_note(slug),
             reason="Format B (Biography + Appearance with body) detected",
         )
 
@@ -423,13 +425,13 @@ def route(
             return RouteDecision(
                 bucket="npc_b",
                 slug=slug,
-                dest=f"mnemosyne/pf2e/npcs/{slug}.md",
+                dest=PF2E_NAMESPACE.npc_note(slug),
                 reason="under generic NPCs/ container + personal NPC markers (Role/Function/Personality/Goals)",
             )
         return RouteDecision(
             bucket="faction",
             slug=slug,
-            dest=f"mnemosyne/pf2e/lore/factions/{slug}.md",
+            dest=PF2E_NAMESPACE.path("lore", "factions", f"{slug}.md"),
             reason="under generic NPCs/ container, no PF2e/Format-B/personal-NPC sniff → faction",
         )
 
@@ -449,7 +451,7 @@ def route(
         return RouteDecision(
             bucket="homebrew",
             slug=slug,
-            dest=f"mnemosyne/pf2e/homebrew/{slug}.md",
+            dest=PF2E_NAMESPACE.homebrew_note(slug),
             reason=reason,
         )
 
@@ -463,7 +465,7 @@ def route(
         return RouteDecision(
             bucket="npc_b",
             slug=slug,
-            dest=f"mnemosyne/pf2e/npcs/{slug}.md",
+            dest=PF2E_NAMESPACE.npc_note(slug),
             reason="personal NPC markers (Personality/Goals/Role/Function) detected in body",
         )
 
@@ -482,7 +484,7 @@ def route(
             return RouteDecision(
                 bucket="location",
                 slug=stem_slug,
-                dest=f"mnemosyne/pf2e/locations/{stem_slug}.md",
+                dest=PF2E_NAMESPACE.location_note(stem_slug),
                 reason="LegendKeeper envelope-page pattern: file basename equals parent dir name → location",
             )
 
@@ -494,7 +496,7 @@ def route(
         return RouteDecision(
             bucket="faction",
             slug=slug,
-            dest=f"mnemosyne/pf2e/lore/factions/{slug}.md",
+            dest=PF2E_NAMESPACE.path("lore", "factions", f"{slug}.md"),
             reason="under generic Factions/ container",
         )
 
@@ -509,6 +511,6 @@ def route(
     return RouteDecision(
         bucket="lore",
         slug=slug,
-        dest=f"mnemosyne/pf2e/lore/{topic}/{slug}.md",
+        dest=PF2E_NAMESPACE.path("lore", topic, f"{slug}.md"),
         reason=f"fallback: lore by top-segment topic '{topic}'",
     )

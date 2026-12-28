@@ -15,6 +15,13 @@ from app.foundry_import_state_ledger import (
     save_imported_keys,
     state_path_for_inbox,
 )
+from app.foundry_stats import (
+    CampaignStats,
+    classify_foundry_record,
+    is_importable_foundry_record,
+    strip_html,
+)
+from app.rpg_system import PF2E_NAMESPACE
 
 try:
     import plyvel  # type: ignore
@@ -32,21 +39,11 @@ _IMPORTED_SUFFIX_RE = re.compile(r"_imported(?:_\d+)?$")
 
 
 def _strip_html(text: str) -> str:
-    no_tags = _TAG_RE.sub(" ", text)
-    return _WS_RE.sub(" ", no_tags).strip()
+    return strip_html(text)
 
 
 def _classify(record: dict) -> str:
-    msg_type = record.get("type")
-    content = _strip_html(str(record.get("content", "")))
-    msg_type_s = str(msg_type).lower()
-    if msg_type == 5 or msg_type_s == "roll" or "roll" in content.lower():
-        return "roll"
-    if msg_type == 0 or msg_type_s == "ooc" or content.startswith("(("):
-        return "ooc"
-    if msg_type in (1, 2, 3, 4) or msg_type_s in {"base", "ic", "emote", "incharacter"}:
-        return "ic"
-    return "system"
+    return classify_foundry_record(record)
 
 
 def _speaker(record: dict) -> str:
@@ -59,23 +56,7 @@ def _speaker(record: dict) -> str:
 
 
 def _is_nedb_chat_record(record: dict) -> bool:
-    if not isinstance(record, dict):
-        return False
-    if not isinstance(record.get("content"), str):
-        return False
-    msg_type = record.get("type")
-    if not isinstance(msg_type, (int, str)):
-        return False
-    if isinstance(msg_type, int) and msg_type not in {0, 1, 2, 3, 4, 5}:
-        return False
-    if isinstance(msg_type, str) and msg_type.lower() not in {"base", "ic", "ooc", "roll", "emote", "incharacter", "system"}:
-        return False
-    if not isinstance(record.get("timestamp"), int):
-        return False
-    content = _strip_html(record.get("content", ""))
-    if not content:
-        return False
-    return True
+    return is_importable_foundry_record(record)
 
 
 def _probe_nedb_file(path: Path, max_lines: int = 50) -> tuple[int, int]:
@@ -103,8 +84,14 @@ def _is_imported_name(name: str) -> bool:
     return bool(_IMPORTED_SUFFIX_RE.search(name))
 
 
-def _find_nedb_chatlog_file(inbox: Path) -> Path | None:
-    candidates = [p for p in sorted(inbox.iterdir()) if p.is_file() and not _is_imported_name(p.name)]
+def _find_nedb_chatlog_file(
+    inbox: Path, *, include_imported: bool = False
+) -> Path | None:
+    candidates = [
+        p
+        for p in sorted(inbox.iterdir())
+        if p.is_file() and (include_imported or not _is_imported_name(p.name))
+    ]
     best: tuple[Path, int, int] | None = None
     for p in candidates:
         valid, seen = _probe_nedb_file(p)
@@ -135,27 +122,45 @@ def _read_leveldb_records(db_path: Path, limit: int | None) -> list[dict]:
     return records
 
 
-def _load_nedb_records_from_leveldb_dir(inbox: Path, limit: int | None) -> list[dict]:
+def _load_nedb_records_from_leveldb_dir(
+    inbox: Path, limit: int | None, *, include_imported: bool = False
+) -> list[dict]:
     if plyvel is None:
         raise RuntimeError("plyvel is required for Foundry LevelDB chat import")
 
-    try:
-        return _read_leveldb_records(inbox, limit)
-    except Exception as exc:
-        msg = str(exc)
-        if "LOCK" not in msg and "Read-only file system" not in msg:
-            raise
+    if not include_imported:
+        try:
+            return _read_leveldb_records(inbox, limit)
+        except Exception as exc:
+            msg = str(exc)
+            if "LOCK" not in msg and "Read-only file system" not in msg:
+                raise
 
     with tempfile.TemporaryDirectory(prefix="foundry-leveldb-") as tmpdir:
         tmp = Path(tmpdir)
         for p in inbox.iterdir():
-            if p.is_file() and not _is_imported_name(p.name):
-                shutil.copy2(p, tmp / p.name)
+            if not p.is_file():
+                continue
+            if not include_imported and _is_imported_name(p.name):
+                continue
+            target_name = _IMPORTED_SUFFIX_RE.sub("", p.name) if include_imported else p.name
+            if not (
+                target_name == "CURRENT"
+                or target_name.startswith("MANIFEST-")
+                or Path(target_name).suffix.lower() in {".ldb", ".log"}
+                or target_name == "LOCK"
+            ):
+                continue
+            shutil.copy2(p, tmp / target_name)
         return _read_leveldb_records(tmp, limit)
 
 
-def _looks_like_leveldb_dir(inbox: Path) -> bool:
-    names = {p.name for p in inbox.iterdir() if p.is_file()}
+def _looks_like_leveldb_dir(inbox: Path, *, include_imported: bool = False) -> bool:
+    names = {
+        (_IMPORTED_SUFFIX_RE.sub("", p.name) if include_imported else p.name)
+        for p in inbox.iterdir()
+        if p.is_file()
+    }
     if "CURRENT" in names:
         return True
     if any(n.startswith("MANIFEST-") for n in names):
@@ -163,6 +168,44 @@ def _looks_like_leveldb_dir(inbox: Path) -> bool:
     if any(n.endswith(".ldb") for n in names):
         return True
     return False
+
+
+def load_foundry_inbox_records(
+    inbox_dir: str,
+    *,
+    limit: int | None = None,
+    include_imported: bool = False,
+    allowed_roots: tuple[str | Path, ...] | None = None,
+) -> tuple[list[dict], str, bool]:
+    """Load valid Foundry records from a NeDB or LevelDB inbox without mutating files."""
+    inbox = _resolve_inbox_dir(inbox_dir, allowed_roots=allowed_roots)
+    if not inbox.exists() or not inbox.is_dir():
+        raise FileNotFoundError(f"inbox dir does not exist: {inbox_dir}")
+
+    messages_db = _find_nedb_chatlog_file(inbox, include_imported=include_imported)
+    if messages_db is not None:
+        records: list[dict] = []
+        for line in messages_db.read_text(encoding="utf-8").splitlines():
+            if limit is not None and len(records) >= limit:
+                break
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if _is_nedb_chat_record(record):
+                records.append(record)
+        return records, str(messages_db), False
+
+    if _looks_like_leveldb_dir(inbox, include_imported=include_imported):
+        records = _load_nedb_records_from_leveldb_dir(
+            inbox, limit, include_imported=include_imported
+        )
+        return records, f"leveldb://{inbox}", True
+
+    raise FileNotFoundError(f"no NeDB-style Foundry chat file found in inbox dir: {inbox}")
 
 
 def _mark_imported(path: Path) -> Path:
@@ -376,7 +419,7 @@ async def import_nedb_chatlogs_from_inbox(
     now = dt.datetime.now(dt.timezone.utc)
     date = now.strftime("%Y-%m-%d")
     ts = now.strftime("%H-%M-%S")
-    note_path = f"mnemosyne/pf2e/sessions/foundry-chat/{date}/chat-import-{ts}.md"
+    note_path = PF2E_NAMESPACE.foundry_chat_note(date, ts)
 
     note = "\n".join(
         [
@@ -428,6 +471,11 @@ async def import_nedb_chatlogs_from_inbox(
             project_npc_history=project_npc_history,
         )
 
+    stats_result: dict | None = None
+    if not dry_run and hasattr(obsidian_client, "get_note") and hasattr(obsidian_client, "put_note"):
+        stats_engine = CampaignStats(vault=obsidian_client)
+        stats_result = await stats_engine.ingest(records)
+
     result = {
         "source": source_label,
         "note_path": note_path,
@@ -439,5 +487,6 @@ async def import_nedb_chatlogs_from_inbox(
         "imported_sources": imported_sources,
         "renamed_sources": renamed_sources,
         "projection": projection_result,
+        "stats": stats_result,
     }
     return result

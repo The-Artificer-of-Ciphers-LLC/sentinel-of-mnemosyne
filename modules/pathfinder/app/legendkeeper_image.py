@@ -24,10 +24,12 @@ from typing import Protocol
 import httpx
 from PIL import Image
 
+from app.rpg_system import PF2E_NAMESPACE
+
 logger = logging.getLogger(__name__)
 
 
-_TOKENS_DIR = "mnemosyne/pf2e/tokens"
+_TOKENS_DIR = PF2E_NAMESPACE.tokens_dir()
 
 
 class _PutsBinary(Protocol):
