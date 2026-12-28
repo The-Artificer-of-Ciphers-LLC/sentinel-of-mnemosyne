@@ -476,3 +476,72 @@ async def test_channel_bind_submit_defaults_blank_persona_id_by_domain():
         assert card.accent == "success"
         bound = core.bindings[("discord", "ch-1", "guild-1", None)]
         assert bound.persona_id == expected_persona
+
+
+@pytest.mark.asyncio
+async def test_pf_foundry_search_and_summarize_slash_commands_and_cards():
+    tree = discord.app_commands.CommandTree(None)
+    dispatched: list[tuple[str, dict]] = []
+
+    async def _dispatch(_i, action, params, _f):
+        dispatched.append((action, dict(params)))
+
+    discord_commands.register_commands(tree, dispatch=_dispatch, allowed_channel_ids=set())
+
+    pf_group = next(c for c in tree.commands if getattr(c, "name", None) == "pf")
+    foundry_group = next(c for c in pf_group.commands if getattr(c, "name", None) == "foundry")
+    search_cmd = next(c for c in foundry_group.commands if getattr(c, "name", None) == "search")
+    summarize_cmd = next(c for c in foundry_group.commands if getattr(c, "name", None) == "summarize")
+
+    inter = SimpleNamespace(
+        guild_id=77,
+        channel_id=111,
+        response=SimpleNamespace(send_message=AsyncMock()),
+    )
+    await search_cmd.callback(inter, query="Cannery", date_from=None, date_to=None, limit=5)
+    await summarize_cmd.callback(inter, query="Alice", date_from=None, date_to=None, limit=10)
+
+    assert dispatched == [
+        ("pf.foundry_search", {"query": "Cannery", "date_from": None, "date_to": None, "limit": 5}),
+        ("pf.foundry_summarize", {"query": "Alice", "date_from": None, "date_to": None, "limit": 10}),
+    ]
+
+    core = InMemoryCoreAdapter()
+
+    async def _fake_post(route, _payload, **_kw):
+        if route == "modules/pathfinder/foundry/search":
+            return {
+                "total_matches": 1,
+                "results": [{"date": "2026-12-27", "match_count": 2, "snippet": "Smuggled goods at the cannery"}],
+            }
+        return {
+            "total_rows": 3,
+            "summary_text": "Discussed cannery crates.",
+            "speakers": [{"speaker": "Alice Twoorb", "count": 2}],
+            "highlights": [{"speaker": "Alice Twoorb", "content": "Check the crates."}],
+        }
+
+    core.post = AsyncMock(side_effect=_fake_post)
+    app = SentinelApp(core, signing_secret=SECRET, policy=AccessPolicy(frozenset({"admin-1"})))
+    pf_ctx = _guild_ctx(user_id="user-1", channel_id="ch-pf")
+    core.bindings[("discord", "ch-pf", "guild-1", None)] = ChannelBindingView(
+        source="discord",
+        channel_id="ch-pf",
+        workspace_id="guild-1",
+        thread_id=None,
+        domain_id="pathfinder",
+        persona_id="pf-chronicler",
+        display_name="Amiri, Chronicler",
+        is_bound=True,
+    )
+
+    s_resp = app.invoke(pf_ctx, "pf.foundry_search", {"query": "Cannery"})
+    assert isinstance(s_resp, Deferred)
+    s_card = await s_resp.work()
+    assert "Cannery" in s_card.title
+    assert "Smuggled goods" in s_card.blocks[0].markdown
+
+    sum_resp = app.invoke(pf_ctx, "pf.foundry_summarize", {"query": "Alice"})
+    assert isinstance(sum_resp, Deferred)
+    sum_card = await sum_resp.work()
+    assert "Alice Twoorb" in sum_card.blocks[0].markdown
