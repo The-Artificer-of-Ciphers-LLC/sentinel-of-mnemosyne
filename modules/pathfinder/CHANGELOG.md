@@ -9,6 +9,13 @@ Tag format: `pathfinder-v<version>`.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-28
+
+### Added & Fixed
+- Added Phase 1 multi-ruleset RPG seam (`app/rpg_system.py`: `VaultNamespace`, `RulesetAdapter`, `Pf2eAdapter`, `GenericNarrativeAdapter`, `GameSystemRegistry`) and migrated hardcoded `mnemosyne/pf2e/` runtime literals onto `PF2E_NAMESPACE` (#171).
+- Fixed Foundry v12+ `type: "base"` / `style` + `rolls[]` classification and empty-content record retention in `foundry_chat_import.py` (#171).
+- Added 3-layer `CampaignStats` ledger (`app/foundry_stats.py`) with WR-07 Bard's Tally narrative synthesis, `load_foundry_inbox_records(..., include_imported=True)` for rebuilding `*_imported` archives, and `POST /foundry/stats` + `POST /foundry/stats/rebuild` (#171).
+
 ## [1.3.5] - 2026-12-27
 
 ### Fixed

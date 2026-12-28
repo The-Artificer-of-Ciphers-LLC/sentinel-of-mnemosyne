@@ -9,6 +9,13 @@ Tag format: `music-v<version>`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-28
+
+### Added
+- Added album-title and `master_id` deduplication plus round-robin seeding across up to 8 distinct listens in `modules/music/app/integrations/discogs.py` (#170).
+- Added two-stage Discogs `style`/`genre` related-artist discovery (`sort=have`, `sort_order=desc`), excluding already-listened albums/artists and `Various` compilations (#170).
+- Increased `DiscogsClient` default HTTP timeout to `15.0s` and preserved exception class names when `str(exc)` is empty (#170).
+
 ## [0.6.1] - 2026-12-28
 
 ### Fixed

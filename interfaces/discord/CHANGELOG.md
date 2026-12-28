@@ -9,6 +9,12 @@ Tag format: `discord-v<version>`.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-28
+
+### Added
+- Added `/pf stats [player] [bard]` slash command and `:pf stats [player] [--bard]` prefix command wired to `POST /modules/pathfinder/foundry/stats` (#171).
+- Updated `_format_recs` in `music_dispatch.py` to display matched Discogs style/genre tags alongside the seed listen (#170).
+
 ## [0.7.2] - 2026-12-28
 
 ### Added & Fixed
