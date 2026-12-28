@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 import music_contract
 import music_dispatch
+import pathfinder_foundry_adapter
 import pathfinder_foundry_contract
 import pathfinder_harvest_contract
 import pathfinder_ingest_contract
@@ -206,6 +207,14 @@ class SentinelApp:
                 return await fn()
             except CoreError as exc:
                 return _map_core_error(exc)
+            except Exception as exc:
+                logger.exception("Unhandled error in deferred surface action")
+                return Card(
+                    title="Command Error",
+                    accent="danger",
+                    blocks=(TextSection(f"An unexpected error occurred: `{type(exc).__name__}`."),),
+                    ephemeral=True,
+                )
 
         return Deferred(work=_guarded, ephemeral=ephemeral, open_thread_title=open_thread_title)
 

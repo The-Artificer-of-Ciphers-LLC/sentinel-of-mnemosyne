@@ -361,3 +361,18 @@ async def test_foundry_stats_routes_return_200_and_400_on_bad_ruleset():
     assert ok_resp.status_code == 200
     assert ok_resp.json()["player"]["nat20"] == 1
     assert bad_resp.status_code == 400
+
+
+async def test_sentinel_core_completion_adapter_extracts_dict_content():
+    from app.foundry_stats import SentinelCoreCompletionAdapter
+
+    mock_complete = AsyncMock(
+        return_value={"content": "A stirring ballad of Valeros.", "model": "local-chat"}
+    )
+    with patch("app.llm._core_client.complete", new=mock_complete):
+        out = await SentinelCoreCompletionAdapter().complete(
+            [{"role": "user", "content": "hi"}],
+            task="chat",
+        )
+
+    assert out == "A stirring ballad of Valeros."
