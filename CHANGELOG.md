@@ -9,6 +9,11 @@ Tag format: `sentinel-v<version>` (individual component tags remain `<component>
 
 ## [Unreleased]
 
+## [0.59.5] - 2026-12-28
+
+### Added & Fixed
+- Unified release bundling `interfaces/discord` `0.8.1` (fixed `/pf stats` missing `pathfinder_foundry_adapter` import and added deferred exception guard in `SentinelApp._deferred`; #175), `modules/pathfinder` `1.4.1` (fixed `SentinelCoreCompletionAdapter` reading `content` from `SentinelCoreClient.complete()` dict for Bard's Tally; #175), and Diátaxis documentation sync across all quadrants for `sentinel-v0.59.4` (#173).
+
 ## [0.59.4] - 2026-12-28
 
 ### Added & Fixed

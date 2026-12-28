@@ -9,6 +9,11 @@ Tag format: `pathfinder-v<version>`.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-28
+
+### Fixed
+- Fixed `SentinelCoreCompletionAdapter.complete` in `app/foundry_stats.py` to extract `content` from the `dict` returned by `SentinelCoreClient.complete()`, restoring Bard's Tally narrative synthesis (#175).
+
 ## [1.4.0] - 2026-12-28
 
 ### Added & Fixed
