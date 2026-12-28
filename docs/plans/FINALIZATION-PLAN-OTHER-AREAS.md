@@ -72,7 +72,7 @@ Once Wave 1 PRs 1–5 are merged and live `.venv` pytest suites are green on `ma
 For each component: run `scripts/release.py bump` on a release branch, open and merge the version-bump PR, then push the component tag to trigger `.github/workflows/release.yml`.
 
 ### 3.3 Local Workspace Hygiene Triage Checklist
-Before starting Wave 2 in the primary local checkout (`/Users/trekkie/projects/sentinel-of-mnemosyne`), triage pre-existing untracked files so they never leak into PR branches:
+Before starting Wave 2 in the primary local checkout (`<repo-root>`), triage pre-existing untracked files so they never leak into PR branches:
 
 | Local Path / Pattern | Recommended Action |
 |---|---|

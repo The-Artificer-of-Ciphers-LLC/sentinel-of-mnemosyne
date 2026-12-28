@@ -25,7 +25,7 @@ files_modified:
 autonomous: true
 requirements: [ADR-0007-S2, ADR-0007-D1, ADR-0007-D2, ADR-0007-D3, ADR-0007-D4, ADR-0007-D5, ADR-0007-D7, DEFECT-B]
 verification:
-  core: "cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q"
+  core: "cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q"
   pathfinder: "not required — this plan touches no file under modules/pathfinder/"
   baseline_in: "sentinel-core 717 passed, 12 skipped (729 collected)"
   expected_out: "sentinel-core 717 + N01 passed, 12 skipped, 0 failed — where N01 is the count of NEW tests added by this plan (>= 37, in tests/test_model.py plus the Defect B and probe-parity regressions; the floor rose from 12 to 16 with the ladder-order, absolute-pin-warning and last-known-good-tiebreaker cases added 2026-09-07, then to 18 when last-known-good moved above model_name and the seven-rung ordering test plus the explicit rung-4-beats-rung-5 case were added, then to 20 with the rung-4 divergence-log pair (fires on divergence, silent on agreement), then to 24 on 2026-09-08 with the two model-agnostic acceptance tests from the amended ADR decision 4 and the two ignored-non-loaded-config-value log cases; the refuse-to-guess test converts from "returns config" to "raises" rather than being added; then to 30 on 2026-09-08 with the two-tier JIT cases — one-downloaded-resolves-plus-JIT-log, two-downloaded-raises, one-loaded-beats-three-downloaded, pin-disambiguates-within-the-reported-tier, last-known-good-valid-in-the-reported-tier, and not-loaded-context-window-comes-from-max_context_length; then to 37 with the v1/v0 dual-generation cases — v1-parsed-correctly, v1-not-loaded-entry-keeps-capabilities, v1-404-falls-back-to-v0, v1/v0-produce-equivalent-profiles, both-embedding-spellings-excluded, duplicate-keys-collapse-loaded-wins, and answered-generation-is-cached). ZERO existing tests are deleted by this plan; any pre-existing test that now fails is a regression, not an expected churn. Record the exact number in 01-SUMMARY.md as N01 — Plans 02, 03 and 04 all chain their arithmetic off it."
@@ -589,7 +589,7 @@ Existing shapes worth reading before writing anything:
   </action>
 
   <verify>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
   </verify>
 
   <acceptance_criteria>
@@ -743,7 +743,7 @@ Existing shapes worth reading before writing anything:
   </action>
 
   <verify>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
   </verify>
 
   <acceptance_criteria>
@@ -843,7 +843,7 @@ Existing shapes worth reading before writing anything:
   </action>
 
   <verify>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
   </verify>
 
   <acceptance_criteria>

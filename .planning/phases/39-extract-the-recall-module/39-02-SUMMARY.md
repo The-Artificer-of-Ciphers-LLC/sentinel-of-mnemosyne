@@ -151,9 +151,9 @@ None. All data flows are wired end-to-end.
 ## Self-Check
 
 ### Files exist
-- `/Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/app/services/message_processing.py` — FOUND
-- `/Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/app/composition.py` — FOUND
-- `/Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/app/state.py` — FOUND
+- `<repo-root>/sentinel-core/app/services/message_processing.py` — FOUND
+- `<repo-root>/sentinel-core/app/composition.py` — FOUND
+- `<repo-root>/sentinel-core/app/state.py` — FOUND
 
 ### Commits exist
 - `9722519` — refactor(39-02): trim MessageProcessor to delegate to Recall; re-export moved constants

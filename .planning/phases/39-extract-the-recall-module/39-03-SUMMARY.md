@@ -122,9 +122,9 @@ MEM-01 is closed. Ready for Phase 40 (RetrievalStrategy seam / SemanticRecall).
 ## Self-Check
 
 ### Files exist
-- `/Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/app/routes/status.py` — FOUND
-- `/Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/tests/test_status.py` — FOUND
-- `/Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/tests/test_message.py` — FOUND
+- `<repo-root>/sentinel-core/app/routes/status.py` — FOUND
+- `<repo-root>/sentinel-core/tests/test_status.py` — FOUND
+- `<repo-root>/sentinel-core/tests/test_message.py` — FOUND
 
 ### Commits exist
 - `40c13b0` — refactor(39-03): delegate GET /context/{user_id} to ctx.recall.assemble()

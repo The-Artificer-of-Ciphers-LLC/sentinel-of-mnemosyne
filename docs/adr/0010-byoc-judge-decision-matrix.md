@@ -22,7 +22,7 @@ We want this capability without:
 
 ## Decision
 
-1. **No new Sentinel container.** Judge orchestration lives inside existing `sentinel-core` and connects over HTTP to any OpenAI-compatible judge server configured via optional `JUDGE_BASE_URL` (e.g., `http://plex2.nomorestars.com:8000/v1`), or auto-detects a `granite-guardian*` model co-hosted on `AI_BASE_URL`.
+1. **No new Sentinel container.** Judge orchestration lives inside existing `sentinel-core` and connects over HTTP to any OpenAI-compatible judge server configured via optional `JUDGE_BASE_URL` (e.g., `http://ai.example.com:8000/v1`), or auto-detects a `granite-guardian*` model co-hosted on `AI_BASE_URL`.
 2. **One shared minimal port (`JudgePort` in `shared/sentinel_shared/judge_contract.py`).**
    - Callers across Core and remote modules cross the same `evaluate(JudgeRequest) -> JudgeVerdict` interface (`RemoteJudgeAdapter` → `SentinelCoreClient.judge` → `POST /provider/judge` for modules; `JudgeRuntime` or `DisabledJudgeAdapter` in Core).
    - Every `Criterion` requires explicit `polarity` (`violation_is_yes` | `compliance_is_yes`) and `severity` (`required` | `advisory`), eliminating silent sign-flip bugs.

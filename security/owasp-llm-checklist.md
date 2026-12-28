@@ -2,7 +2,7 @@
 
 **Phase:** 05 — AI Security / Prompt Injection Hardening
 **Date:** 2026-04-10
-**Threat model boundary:** Single-user, air-gapped personal assistant (Mac Mini + local Docker).
+**Threat model boundary:** Single-user, air-gapped personal assistant (local host + local Docker).
 X-Sentinel-Key auth scope: local network only (decided Phase 3, not revisited here).
 
 ## Checklist

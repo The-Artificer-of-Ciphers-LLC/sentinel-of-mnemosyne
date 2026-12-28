@@ -219,7 +219,7 @@ def make_processor(*, persona=..., self_files=..., ...) -> tuple[MessageProcesso
     return proc, obsidian, ai
 
 def make_request(content: str = "hello", context_window: int = 8192) -> MessageRequest:
-    return MessageRequest(content=content, user_id="trekkie", ...)
+    return MessageRequest(content=content, user_id="alice", ...)
 ```
 For `test_recall.py`:
 ```python
@@ -231,7 +231,7 @@ def make_recall(*, notes: dict | None = None, config: RecallConfig | None = None
 def make_request(content: str = "hello", budget: int = 8192) -> MessageRequest:
     return MessageRequest(
         content=content,
-        user_id="trekkie",
+        user_id="alice",
         model_name="test-model",
         context_window=budget,
         stop_sequences=None,

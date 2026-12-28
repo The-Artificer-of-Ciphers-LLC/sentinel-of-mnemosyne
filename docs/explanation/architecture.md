@@ -114,10 +114,10 @@ For the full decision records, see [ADR-0001](../adr/0001-sentinel-persona-sourc
 ### ADR-003: LM Studio as Primary AI Provider
 
 **Status:** Accepted
-**Decision:** Target LM Studio running on the Mac Mini as the primary AI backend. Use its OpenAI-compatible API endpoint via LiteLLM.
+**Decision:** Target LM Studio running on the local AI host as the primary AI backend. Use its OpenAI-compatible API endpoint via LiteLLM.
 
 **LM Studio technical details:**
-- Runs at `http://[mac-mini-ip]:1234` by default (configurable)
+- Runs at `http://<your-host>:1234` by default (configurable)
 - Exposes OpenAI-compatible API at `/v1/` — same request format as OpenAI's API
 - Endpoints: `GET /v1/models`, `POST /v1/chat/completions`
 
@@ -130,7 +130,7 @@ For the full decision records, see [ADR-0001](../adr/0001-sentinel-persona-sourc
 **Provider swap path:** Because LiteLLM abstracts provider differences, switching to `mlx-serve`, `llama.cpp`, Claude, or Ollama requires only changing environment variables. No code changes.
 
 **Consequences:**
-- Mac Mini must be on the same local network as the Docker host
+- The AI host must be on the same local network as the Docker host
 - LM Studio must have a model loaded before the Sentinel can respond
 
 ---

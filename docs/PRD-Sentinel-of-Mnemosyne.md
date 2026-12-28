@@ -1,7 +1,7 @@
 # Product Requirements Document
 ## Sentinel of Mnemosyne
 **Version audit:** Sentinel Core `v0.56.1+`, Discord interface `v0.5.0+`, Pathfinder module `v1.2.0`, Music module `v0.4.4`, Shared `v0.1.0`
-**Author:** Tom Boucher
+**Author:** Sentinel of Mnemosyne Maintainers
 **Date:** 2026-12-27
 **Status:** Active Reference — aligned with ADR-0008, ADR-0009, ADR-0010, ADR-0011, and ADR-0012
 
@@ -19,7 +19,7 @@ The core philosophy is flexibility over prescription. Whether you want a Dungeon
 
 ## 2. Core Design Principles
 
-**BYO AI (Bring Your Own AI).** The platform is not tied to any single AI provider. Development targets [LM Studio](https://lmstudio.ai) running locally on a Mac Mini, but the AI interface layer should be swappable. If you want to point it at Claude, GPT-4, or a fine-tuned local model — the system should support that with minimal friction.
+**BYO AI (Bring Your Own AI).** The platform is not tied to any single AI provider. Development targets [LM Studio](https://lmstudio.ai) running locally on a self-hosted machine, but the AI interface layer should be swappable. If you want to point it at Claude, GPT-4, or a fine-tuned local model — the system should support that with minimal friction.
 
 **Obsidian as the heart.** All persistent knowledge — session summaries, NPC records, music practice logs, code snippets, user preferences — lives in an Obsidian vault. This means your data is always human-readable, portable plain-text markdown files, not locked in a proprietary database.
 
@@ -165,7 +165,7 @@ The pre-built image deployment sample lives in `docs/deploy/docker-compose.ghcr.
 
 ## 4. AI Provider Configuration
 
-Sentinel Core is configured to target a specific AI endpoint. For development, this is LM Studio running on a Mac Mini on the local network. LM Studio exposes an OpenAI-compatible API, making it straightforward to swap providers through LiteLLM.
+Sentinel Core is configured to target a specific AI endpoint. For development, this is LM Studio running on a local network host. LM Studio exposes an OpenAI-compatible API, making it straightforward to swap providers through LiteLLM.
 
 **v0.x target:** LM Studio (local, OpenAI-compatible endpoint)
 **Secondary target:** Anthropic Claude API (for heavier reasoning tasks, especially in the Coder module)
@@ -456,7 +456,7 @@ Slack, WhatsApp (via Business API or unofficial bridge), Telegram, SMS (via Twil
 - Pi harness running in Docker, accepting prompts via HTTP
 - Minimal Core container that forwards a message to Pi and returns the response
 - Test via `curl` or a simple web form — no fancy interface required
-- LM Studio on Mac Mini confirmed as the AI backend
+- Local LM Studio confirmed as the AI backend
 - Basic `docker-compose.yml` structure established
 
 **Success criteria:** Send a message, get an AI response. That's it. Everything else is built on this.

@@ -43,7 +43,7 @@ All 4 behavioral tests pass. The pytest output:
 ```
 ============================= test session starts ==============================
 platform darwin -- Python 3.14.4, pytest-9.0.2, pluggy-1.6.0
-rootdir: /Users/trekkie/projects/sentinel-of-mnemosyne/modules/pathfinder
+rootdir: <repo-root>/modules/pathfinder
 configfile: pyproject.toml
 plugins: mock-3.15.1, asyncio-1.3.0, cov-7.0.0, anyio-4.13.0
 asyncio: mode=Mode.AUTO

@@ -19,7 +19,7 @@ def obsidian_user_context_mock():
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if path == "/vault/self/identity.md":
-            return httpx.Response(200, text="# User: trekkie\n\nI am a developer.")
+            return httpx.Response(200, text="# User: alice\n\nI am a developer.")
         return httpx.Response(404)
     return httpx.MockTransport(handler)
 
@@ -43,7 +43,7 @@ def obsidian_connect_error_mock():
 _SESSION_NOTE_BODY = """\
 ---
 timestamp: 2026-06-12T12:00:00+00:00
-user_id: trekkie
+user_id: alice
 model: qwen3
 ---
 
@@ -53,11 +53,11 @@ Hello sentinel
 
 ## Sentinel
 
-Hello trekkie
+Hello alice
 """
 
 _SESSION_NOTE_DATE = "2026-06-12"
-_SESSION_NOTE_FILENAME = "trekkie-12-00-00.md"
+_SESSION_NOTE_FILENAME = "alice-12-00-00.md"
 _SESSION_NOTE_PATH = f"ops/sessions/{_SESSION_NOTE_DATE}/{_SESSION_NOTE_FILENAME}"
 
 
@@ -71,7 +71,7 @@ def obsidian_directory_listing_mock():
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if "/vault/ops/sessions/" in path and path.endswith("/"):
-            # Return a list of filenames including one for trekkie
+            # Return a list of filenames including one for alice
             return httpx.Response(
                 200,
                 json=[_SESSION_NOTE_FILENAME, "other-user-14-00-00.md"],
@@ -106,7 +106,7 @@ def obsidian_search_mock():
     """MockTransport: returns a JSON search results list."""
     def handler(request: httpx.Request) -> httpx.Response:
         if "/search/simple/" in request.url.path:
-            return httpx.Response(200, json=[{"filename": "core/users/trekkie.md", "score": 1.0}])
+            return httpx.Response(200, json=[{"filename": "core/users/alice.md", "score": 1.0}])
         return httpx.Response(404)
     return httpx.MockTransport(handler)
 
@@ -125,15 +125,15 @@ async def test_get_user_context_returns_content(obsidian_user_context_mock):
     """get_user_context() returns markdown body when Obsidian returns 200."""
     async with AsyncClient(transport=obsidian_user_context_mock, base_url="http://test") as client:
         obsidian = ObsidianVault(client, "http://test", "test-api-key")
-        result = await obsidian.get_user_context("trekkie")
-    assert result == "# User: trekkie\n\nI am a developer."
+        result = await obsidian.get_user_context("alice")
+    assert result == "# User: alice\n\nI am a developer."
 
 
 async def test_get_user_context_returns_none_on_404(obsidian_404_mock):
     """get_user_context() returns None when Obsidian returns 404."""
     async with AsyncClient(transport=obsidian_404_mock, base_url="http://test") as client:
         obsidian = ObsidianVault(client, "http://test", "test-api-key")
-        result = await obsidian.get_user_context("trekkie")
+        result = await obsidian.get_user_context("alice")
     assert result is None
 
 
@@ -141,7 +141,7 @@ async def test_get_user_context_returns_none_on_connect_error(obsidian_connect_e
     """get_user_context() returns None (graceful degrade) when Obsidian is unreachable."""
     async with AsyncClient(transport=obsidian_connect_error_mock, base_url="http://test") as client:
         obsidian = ObsidianVault(client, "http://test", "test-api-key")
-        result = await obsidian.get_user_context("trekkie")
+        result = await obsidian.get_user_context("alice")
     assert result is None
 
 
@@ -149,13 +149,13 @@ async def test_get_recent_sessions_returns_list(obsidian_directory_listing_mock)
     """get_recent_sessions() returns a list of SessionSummary objects (typed contract — MEM-08)."""
     async with AsyncClient(transport=obsidian_directory_listing_mock, base_url="http://test") as client:
         obsidian = ObsidianVault(client, "http://test", "test-api-key")
-        result = await obsidian.get_recent_sessions("trekkie", policy=RetentionPolicy())
+        result = await obsidian.get_recent_sessions("alice", policy=RetentionPolicy())
     assert isinstance(result, list)
     assert len(result) >= 1, "Expected at least one parsed SessionSummary"
     summary = result[0]
     assert isinstance(summary, SessionSummary)
     assert summary.date == datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    assert summary.user_id == "trekkie"
+    assert summary.user_id == "alice"
     assert summary.user_msg == "Hello sentinel"
 
 
@@ -163,7 +163,7 @@ async def test_get_recent_sessions_returns_empty_on_error(obsidian_connect_error
     """get_recent_sessions() returns [] when Obsidian is unreachable."""
     async with AsyncClient(transport=obsidian_connect_error_mock, base_url="http://test") as client:
         obsidian = ObsidianVault(client, "http://test", "test-api-key")
-        result = await obsidian.get_recent_sessions("trekkie", policy=RetentionPolicy())
+        result = await obsidian.get_recent_sessions("alice", policy=RetentionPolicy())
     assert result == []
 
 
@@ -174,24 +174,24 @@ async def test_parse_session_summary_parses_full_note():
     assert parsed is not None
     assert isinstance(parsed, SessionSummary)
     assert parsed.date == "2026-06-12"
-    assert parsed.user_id == "trekkie"
+    assert parsed.user_id == "alice"
     assert parsed.time == "12-00-00"
     assert parsed.user_msg == "Hello sentinel"
-    assert parsed.sentinel_msg == "Hello trekkie"
+    assert parsed.sentinel_msg == "Hello alice"
     assert parsed.path == path
     assert "## User" in parsed.body
 
 
 async def test_parse_session_summary_malformed_note_does_not_raise():
     """_parse_session_summary returns empty-string fallbacks for missing fields — never raises."""
-    path = "ops/sessions/2026-06-12/trekkie-09-00-00.md"
+    path = "ops/sessions/2026-06-12/alice-09-00-00.md"
     malformed_body = "no frontmatter, no headings, just raw text"
     parsed = _parse_session_summary(path, malformed_body)
     # Valid path → should not return None even with malformed body
     assert parsed is not None
     assert isinstance(parsed, SessionSummary)
     assert parsed.date == "2026-06-12"
-    assert parsed.user_id == "trekkie"
+    assert parsed.user_id == "alice"
     assert parsed.user_msg == ""
     assert parsed.sentinel_msg == ""
 
@@ -213,7 +213,7 @@ async def test_parse_session_summary_frontmatter_value_containing_dashes():
     note_with_dashes_in_fm = (
         "---\n"
         "timestamp: 2026-06-12T14:00:00+00:00\n"
-        "user_id: trekkie\n"
+        "user_id: alice\n"
         "model: some---value\n"
         "---\n"
         "\n"
@@ -225,7 +225,7 @@ async def test_parse_session_summary_frontmatter_value_containing_dashes():
         "\n"
         "Build the Sentinel.\n"
     )
-    path = "ops/sessions/2026-06-12/trekkie-14-00-00.md"
+    path = "ops/sessions/2026-06-12/alice-14-00-00.md"
     parsed = _parse_session_summary(path, note_with_dashes_in_fm)
     assert parsed is not None, "Expected a valid SessionSummary, got None"
     assert parsed.user_msg == "What is my goal?", (
@@ -241,18 +241,18 @@ async def test_write_session_summary_calls_put(obsidian_put_capture_mock):
     async with AsyncClient(transport=obsidian_put_capture_mock, base_url="http://test") as client:
         obsidian = ObsidianVault(client, "http://test", "test-api-key")
         await obsidian.write_session_summary(
-            "ops/sessions/2026-04-10/trekkie-12-00-00.md",
+            "ops/sessions/2026-04-10/alice-12-00-00.md",
             "# Session\n\nContent here."
         )
     assert len(obsidian_put_capture_mock.captured) == 1
-    assert "ops/sessions/2026-04-10/trekkie-12-00-00.md" in obsidian_put_capture_mock.captured[0]["path"]
+    assert "ops/sessions/2026-04-10/alice-12-00-00.md" in obsidian_put_capture_mock.captured[0]["path"]
 
 
 async def test_find_returns_list(obsidian_search_mock):
     """find() returns a list of search results."""
     async with AsyncClient(transport=obsidian_search_mock, base_url="http://test") as client:
         obsidian = ObsidianVault(client, "http://test", "test-api-key")
-        result = await obsidian.find("trekkie")
+        result = await obsidian.find("alice")
     assert isinstance(result, list)
     assert len(result) > 0
 
@@ -261,7 +261,7 @@ async def test_find_returns_empty_on_error(obsidian_connect_error_mock):
     """find() returns [] when Obsidian is unreachable."""
     async with AsyncClient(transport=obsidian_connect_error_mock, base_url="http://test") as client:
         obsidian = ObsidianVault(client, "http://test", "test-api-key")
-        result = await obsidian.find("trekkie")
+        result = await obsidian.find("alice")
     assert result == []
 
 

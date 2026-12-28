@@ -99,7 +99,7 @@ Ten new/strengthened behavioral tests (see TDD Gate Compliance):
 
 | Test | Behavior Pinned |
 |------|-----------------|
-| `test_assemble_returns_sessions` (strengthened) | sessions is `list[SessionSummary]`; `.user_id == "trekkie"`, `.body` contains seeded text |
+| `test_assemble_returns_sessions` (strengthened) | sessions is `list[SessionSummary]`; `.user_id == "alice"`, `.body` contains seeded text |
 | `test_recency_order_hot` | policy= injection; most-recent session first |
 | `test_recency_order_is_blend_not_filter` | older session still present (not dropped) |
 | `test_recency_warm_carrier_journal` | journal/ carrier note dated today ranks above adversarially-first-ranked old note |

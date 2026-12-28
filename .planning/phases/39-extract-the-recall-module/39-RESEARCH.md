@@ -281,7 +281,7 @@ vault.notes["self/goals.md"] = "My goals..."
 
 **`FakeVault.find(query)`:** Returns `[{"filename": path, "score": 1.0}]` for any note whose body contains the query (case-insensitive). Score is always `1.0` — well above the `-200.0` threshold. The exclude-prefix filter in `Recall._warm_search()` must still be applied since FakeVault does not apply it.
 
-**`FakeVault.get_recent_sessions(user_id, limit=3)`:** Returns bodies of notes at paths matching `ops/sessions/*/` where `f"{user_id}-" in filename`, sorted descending, up to `limit`. To seed: `vault.notes["ops/sessions/2026-06-11/trekkie-12-00-00.md"] = "session body"`.
+**`FakeVault.get_recent_sessions(user_id, limit=3)`:** Returns bodies of notes at paths matching `ops/sessions/*/` where `f"{user_id}-" in filename`, sorted descending, up to `limit`. To seed: `vault.notes["ops/sessions/2026-06-11/alice-12-00-00.md"] = "session body"`.
 
 ### Existing tests to keep (Test-Rewrite Ban) [VERIFIED: file read]
 

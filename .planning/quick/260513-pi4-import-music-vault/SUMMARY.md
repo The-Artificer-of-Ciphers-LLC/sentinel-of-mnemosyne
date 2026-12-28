@@ -12,9 +12,9 @@ status: complete
 
 ```
 notes/music/
-├── EDM Prod Course Notes/      (1 file)
-├── Home/                       (35 files, incl. Stages of Life EP/, Seven Day Songwriting Challenge/, Song Writing Sprint - 1Q 2026/)
-└── PML Live Course Notes/      (1 file)
+├── Music Production Notes/      (1 file)
+├── Home/                       (35 files, incl. Example EP/, Songwriting Challenge/, Songwriting Sprint/)
+└── Live Course Notes/      (1 file)
 ```
 
 Verified by `GET /vault/notes/music/` against the Obsidian REST API at `http://127.0.0.1:27123`.
@@ -30,5 +30,5 @@ Verified by `GET /vault/notes/music/` against the Obsidian REST API at `http://1
 - 0-byte files generally
 
 ## Caveats
-- The source vault at `~/trekkie/` is now forked from the Sentinel's copy — future edits there will not flow through. If two-way sync is wanted, that needs a separate phase (multi-vault support or a periodic re-import).
+- The source vault at `<source-vault>/` is now forked from the Sentinel's copy — future edits there will not flow through. If two-way sync is wanted, that needs a separate phase (multi-vault support or a periodic re-import).
 - Notion-export markdown sometimes carries Notion-specific link syntax that Obsidian renders imperfectly; spot-check any cross-links in the imported notes.

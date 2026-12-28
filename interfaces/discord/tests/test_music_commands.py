@@ -1069,14 +1069,14 @@ async def test_command_router_routes_music_subcommand():
         plugin_prompts={},
         subcommand_prompts={},
         subcommand_help="HELP",
-        author_display_name="Trekkie",
+        author_display_name="Alice",
         music_dispatch=music_stub,
     )
     music_stub.assert_awaited_once_with(
         "practice guitar | 20",
         "u1",
         channel="ch1",
-        author_display_name="Trekkie",
+        author_display_name="Alice",
     )
     assert res == "MUSIC-OK"
 

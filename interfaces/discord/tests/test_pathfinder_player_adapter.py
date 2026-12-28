@@ -505,7 +505,7 @@ async def test_player_start_no_args_creates_thread_and_draft(monkeypatch):
         channel=channel,
         sentinel_client=sentinel_client,
         http_client=http_client,
-        author_display_name="Trekkie",
+        author_display_name="Alice",
     )
     response = await PlayerStartCommand().handle(request)
 
@@ -513,7 +513,7 @@ async def test_player_start_no_args_creates_thread_and_draft(monkeypatch):
     kwargs = fake_dialog.start_dialog.call_args.kwargs
     assert kwargs.get("invoking_channel") is channel
     assert kwargs.get("user_id") == "u-1"
-    assert kwargs.get("display_name") == "Trekkie"
+    assert kwargs.get("display_name") == "Alice"
     assert kwargs.get("http_client") is http_client
     assert sentinel_client.post_to_module.await_count == 0
     assert response.kind == "text"
@@ -550,7 +550,7 @@ async def test_player_start_no_args_in_thread_with_existing_draft_resumes(monkey
         channel=channel,
         sentinel_client=sentinel_client,
         http_client=http_client,
-        author_display_name="Trekkie",
+        author_display_name="Alice",
     )
     response = await PlayerStartCommand().handle(request)
 

@@ -1,4 +1,4 @@
-"""One-shot importer: ~/trekkie/ Obsidian vault → Sentinel vault notes/music/.
+"""One-shot importer: an existing Obsidian music folder → Sentinel vault notes/music/.
 
 Usage:
     python scripts/import_music_vault.py --dry-run
@@ -16,7 +16,7 @@ from pathlib import Path
 import httpx
 from dotenv import dotenv_values
 
-SOURCE = Path("/Users/trekkie/trekkie")
+SOURCE = Path(os.environ.get("MUSIC_SOURCE_VAULT", "./music-vault"))
 TARGET_PREFIX = "notes/music"
 HOST_API = "http://127.0.0.1:27123"
 

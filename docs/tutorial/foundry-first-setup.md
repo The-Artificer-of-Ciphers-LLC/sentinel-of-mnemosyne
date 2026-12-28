@@ -10,7 +10,7 @@ By the end of this tutorial you will have a working **Sentinel Connector** that 
 
 | Item | Notes |
 |------|-------|
-| Mac Mini (or similar always-on Mac) | Runs LM Studio and the Docker stack |
+| Always-on host machine | Runs LM Studio and the Docker stack |
 | macOS 13 Ventura or newer | Required for Docker Desktop |
 | Foundry VTT v12 or newer | v14 recommended |
 | Pathfinder 2e system installed in Foundry | Required — this module is PF2e-only |
@@ -19,7 +19,7 @@ By the end of this tutorial you will have a working **Sentinel Connector** that 
 
 ---
 
-## Part 1 — Mac Mini: install prerequisites
+## Part 1 — Host machine: install prerequisites
 
 ### 1.1 Install Docker Desktop
 
@@ -37,7 +37,7 @@ You should see something like `Docker Compose version v2.x.x`. If you see `docke
 
 1. Go to [lmstudio.ai](https://lmstudio.ai) and download for Mac.
 2. Open LM Studio. On first launch it will ask you to download a model.
-3. Download **Llama 3.2 8B Instruct** (search for "llama 3.2 8b" in the model browser). The 8B model runs well on a Mac Mini with 16 GB RAM. The download is ~5 GB.
+3. Download **Llama 3.2 8B Instruct** (search for "llama 3.2 8b" in the model browser). The 8B model runs well on a 16 GB RAM host. The download is ~5 GB.
 4. Once downloaded, load the model: click it in the left sidebar, then click **Load**.
 5. Enable the local server: in the left sidebar click the **Local Server** icon (looks like `<->`), then click **Start Server**. Leave the port at `1234`.
 
@@ -84,14 +84,14 @@ A webhook lets Sentinel post embeds without the full bot — useful for Forge-ho
 
 ---
 
-## Part 3 — Mac Mini: configure and start Sentinel
+## Part 3 — Host machine: configure and start Sentinel
 
 ### 3.1 Download the Sentinel project
 
 Open Terminal and run:
 
 ```bash
-git clone https://github.com/YOUR_REPO_HERE/sentinel-of-mnemosyne.git ~/sentinel
+git clone https://github.com/The-Artificer-of-Ciphers-LLC/sentinel-of-mnemosyne.git ~/sentinel
 cd ~/sentinel
 ```
 
@@ -150,7 +150,7 @@ Open Terminal and run:
 ipconfig getifaddr en0
 ```
 
-If that returns nothing, try `en1` instead. Write down the address — it will look like `192.168.1.XX`. This is your **Sentinel Base URL**: `http://192.168.1.XX:8000`.
+If that returns nothing, try `en1` instead. Write down the address — it will look like `192.0.2.XX`. This is your **Sentinel Base URL**: `http://192.0.2.XX:8000`.
 
 ---
 
@@ -161,9 +161,9 @@ If that returns nothing, try `en1` instead. Write down the address — it will l
 1. In Foundry, click **Setup → Add-on Modules → Install Module**.
 2. At the bottom, paste this URL in the **Manifest URL** field:
    ```
-   http://192.168.1.XX:8000/foundry/static/module.json
+   http://192.0.2.XX:8000/foundry/static/module.json
    ```
-   Replace `192.168.1.XX` with your Mac's actual IP from Step 3.4.
+   Replace `192.0.2.XX` with your Mac's actual IP from Step 3.4.
 3. Click **Install**. Foundry will download and install the module.
 
 ### 4.2 Enable and configure the module
@@ -174,7 +174,7 @@ If that returns nothing, try `en1` instead. Write down the address — it will l
 
 | Field | Value |
 |-------|-------|
-| **Sentinel Base URL** | `http://192.168.1.XX:8000` (your Mac's IP) — or leave empty for webhook-only mode |
+| **Sentinel Base URL** | `http://192.0.2.XX:8000` (your Mac's IP) — or leave empty for webhook-only mode |
 | **API Key** | The contents of your `secrets/sentinel_api_key` file. Read it with: `cat ~/sentinel/secrets/sentinel_api_key` |
 | **Chat Prefix** | A trigger phrase (e.g. `!sentinel`) for chat-message forwarding. Can leave blank if you only want rolls. |
 | **Discord Webhook URL** | The webhook URL from Step 2.3 |
@@ -188,7 +188,7 @@ Make an attack roll in Foundry against a target with a DC. Within a few seconds 
 - A one-sentence AI narration (if Sentinel Base URL is set and LM Studio is running)
 - Roll total and DC/AC in the footer
 
-> **Webhook-only mode:** If you left **Sentinel Base URL** blank, embeds still appear — outcome, actor, roll total, and DC post directly to Discord via the webhook. There is no AI narration, and no Mac Mini connectivity is required. This is the correct webhook-only state.
+> **Webhook-only mode:** If you left **Sentinel Base URL** blank, embeds still appear — outcome, actor, roll total, and DC post directly to Discord via the webhook. There is no AI narration, and no Sentinel host connectivity is required. This is the correct webhook-only state.
 
 If no embed appears at all, see [How to troubleshoot the Foundry module](../how-to/troubleshoot-foundry.md).
 
@@ -197,8 +197,8 @@ If no embed appears at all, see [How to troubleshoot the Foundry module](../how-
 ## After setup: running the stack each session
 
 **Before each session:**
-1. Open LM Studio on the Mac Mini → Local Server → Start Server (if not already running)
-2. Open Obsidian on the Mac Mini, make sure the Mnemosyne vault is open
+1. Open LM Studio on your host machine → Local Server → Start Server (if not already running)
+2. Open Obsidian on your host machine, make sure the Mnemosyne vault is open
 3. Run `docker compose --profile pf2e up -d` in Terminal (if the stack isn't already running)
 4. Open Foundry and start your world
 

@@ -8,7 +8,7 @@ Thanks for contributing.
 - Follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 - Keep PRs focused and small.
 - Update docs/tests with code changes.
-- Never commit secrets.
+- Never commit secrets or personal information (real names, personal handles, server hostnames, local filesystem paths like `/Users/...` or `/Volumes/...`, real Discord IDs, or private LAN IPs).
 
 ## Before you start
 
@@ -63,6 +63,8 @@ Questions/discussion: GitHub Discussions.
 ## Documentation expectations
 
 Documentation follows the [Diataxis](https://diataxis.fr/) framework (see [docs/index.md](docs/index.md)). If behavior changes, update relevant docs (`README.md` and `docs/`) in the same PR.
+
+Use RFC 2606 `example.com` (or `*.example.com`) for all example domain names, RFC 5737 (`192.0.2.x`) for example IP addresses, and generic placeholders (`alice`, `<your-host>`, `<repo-root>`) in docs and test fixtures.
 
 For module authoring and release procedures, see:
 - [How to build a Sentinel module](docs/how-to/build-a-module.md)

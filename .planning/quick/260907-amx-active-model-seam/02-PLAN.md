@@ -38,8 +38,8 @@ files_modified:
 autonomous: true
 requirements: [ADR-0007-S3, ADR-0007-D1, ADR-0007-CONSEQ-SIGNATURE]
 verification:
-  core: "cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q"
-  pathfinder: "cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/modules/pathfinder && /Users/trekkie/projects/sentinel-of-mnemosyne/modules/pathfinder/.venv/bin/python -m pytest tests/ -q"
+  core: "cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q"
+  pathfinder: "cd <repo-root>/.claude/worktrees/active-model-seam/modules/pathfinder && <repo-root>/modules/pathfinder/.venv/bin/python -m pytest tests/ -q"
   baseline_in: "whatever 01-SUMMARY.md recorded (717 + N01 passed, 12 skipped; N01 >= 37); pathfinder 405 passed"
   expected_out: |
     Concrete arithmetic, not a placeholder. Taking N01 = 37 (Plan 01's floor):
@@ -283,7 +283,7 @@ Pathfinder facts (verified by exhaustive search of `modules/pathfinder/app/`):
   </action>
 
   <verify>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
   </verify>
 
   <acceptance_criteria>
@@ -422,8 +422,8 @@ Pathfinder facts (verified by exhaustive search of `modules/pathfinder/app/`):
   </action>
 
   <verify>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/modules/pathfinder && /Users/trekkie/projects/sentinel-of-mnemosyne/modules/pathfinder/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/modules/pathfinder && <repo-root>/modules/pathfinder/.venv/bin/python -m pytest tests/ -q</automated>
   </verify>
 
   <acceptance_criteria>
@@ -533,7 +533,7 @@ Pathfinder facts (verified by exhaustive search of `modules/pathfinder/app/`):
   </action>
 
   <verify>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
   </verify>
 
   <acceptance_criteria>

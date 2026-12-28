@@ -89,7 +89,7 @@ status: complete
 ## What Was Done
 
 ### Deployment (prerequisite discovered live)
-The live containers were running pre-Phase-47 code (built ~3h before this session's commits, `origin/HEAD` behind). Redeployed via the documented path: tagged the running images `:rollback-p47`, built the Phase 47 image from the dev checkout, and recreated `sentinel-core` + `discord` from the operational checkout (`/Volumes/Mini Me`) with `--no-build --no-deps` so they run the new image with real secrets/env. Both came up healthy; `GET /vault/migrate/status` → 200 confirmed the route was live.
+The live containers were running pre-Phase-47 code (built ~3h before this session's commits, `origin/HEAD` behind). Redeployed via the documented path: tagged the running images `:rollback-p47`, built the Phase 47 image from the dev checkout, and recreated `sentinel-core` + `discord` from the operational checkout (`<deploy-checkout>`) with `--no-build --no-deps` so they run the new image with real secrets/env. Both came up healthy; `GET /vault/migrate/status` → 200 confirmed the route was live.
 
 ### Task 1 — dry-run review (Pitfall E)
 `:migrate --dry-run` resolved the real vault: `learning/`(2) + `references/`(5) notes-bound, and — after the fix below — `journal/2026-07-06/`(7) ops-bound = **14 items, 0 writes**. The plan's empirical single-note wikilink test was moot (no ops verify-then-trust moves at risk); ops wikilink integrity was instead guaranteed by the run's pre/post zero-new-orphans gate.

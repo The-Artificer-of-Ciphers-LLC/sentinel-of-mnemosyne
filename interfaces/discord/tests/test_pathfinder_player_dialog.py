@@ -780,7 +780,7 @@ async def test_start_dialog_from_inside_thread_hoists_to_parent_channel(monkeypa
             invoking_channel=invoking_thread,
             user_id="u-1",
             http_client=http,
-            display_name="CrankyOldNerd",
+            display_name="alice",
         )
         # Onboarding thread was created off the PARENT, not the invoking thread.
         assert parent_channel.create_thread.await_count == 1

@@ -375,7 +375,7 @@ def make_recall(*, notes=None, config=None):
     return recall, vault
 
 def make_request(content="hello", budget=8192):
-    return MessageRequest(content=content, user_id="trekkie", model_name="test-model",
+    return MessageRequest(content=content, user_id="alice", model_name="test-model",
                           context_window=budget, stop_sequences=None)
 ```
 

@@ -30,7 +30,7 @@ Use this when your server runs on a custom port, a LAN machine, or a hosted Open
 1. In `.env`, set `AI_BASE_URL`:
 
    ```dotenv
-   AI_BASE_URL=http://192.168.1.50:11434/v1
+   AI_BASE_URL=http://192.0.2.50:11434/v1
    ```
 
 2. *(Optional)* If the server requires authentication, put the token in `secrets/ai_api_key` (or `AI_API_KEY` in `.env`).
@@ -74,7 +74,7 @@ To verify multi-rule rulings or policy criteria without adding a new Sentinel co
 2. Add its URL to `.env` (or co-host it on `AI_BASE_URL`):
 
    ```dotenv
-   JUDGE_BASE_URL=http://plex2.nomorestars.com:8000/v1
+   JUDGE_BASE_URL=http://ai.example.com:8000/v1
    ```
 
 3. *(Optional)* If the server requires authentication, put the token in `secrets/judge_api_key` (or `JUDGE_API_KEY` in `.env`).

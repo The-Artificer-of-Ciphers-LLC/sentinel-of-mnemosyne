@@ -69,7 +69,7 @@ pf2e-module (this module)
     │ PUT /vault/mnemosyne/pf2e/players/{slug}/profile.md (Obsidian REST)
     ▼
 Obsidian (host)
-    └─ profile.md persisted in ~/2ndbrain
+    └─ profile.md persisted in <your-obsidian-vault>
 ```
 
 For the full architecture map see

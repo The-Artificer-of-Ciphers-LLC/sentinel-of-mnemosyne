@@ -173,9 +173,9 @@ None.
 
 ## Self-Check: PASSED
 
-- File `/Users/trekkie/projects/sentinel-of-mnemosyne/docs/USER-GUIDE.md` — FOUND
-- File `/Users/trekkie/projects/sentinel-of-mnemosyne/.planning/phases/38-pf2e-multi-step-onboarding-dialog/38-CONTEXT.md` — FOUND, contains `## Architecture Map (post-execution)` section
-- File `/Users/trekkie/projects/sentinel-of-mnemosyne/.planning/phases/38-pf2e-multi-step-onboarding-dialog/38-09-SUMMARY.md` — FOUND
+- File `<repo-root>/docs/USER-GUIDE.md` — FOUND
+- File `<repo-root>/.planning/phases/38-pf2e-multi-step-onboarding-dialog/38-CONTEXT.md` — FOUND, contains `## Architecture Map (post-execution)` section
+- File `<repo-root>/.planning/phases/38-pf2e-multi-step-onboarding-dialog/38-09-SUMMARY.md` — FOUND
 - Commit `ab458f9` (Task 1) — FOUND in `git log`
 - Commit `fcb6d4d` (Task 2) — FOUND in `git log`
 - Discord interface tests: 208 passed, 18 failed (all 18 byte-identical to baseline aea00a8 — verified)

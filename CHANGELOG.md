@@ -42,7 +42,7 @@ Tag format: `sentinel-v<version>` (individual component tags remain `<component>
 - Fixed release bundle upload so `.env.sample` is published as `env.sample` (`scripts/release.py`) with `shopt -s dotglob nullglob` in `release.yml`.
 
 ### Docs
-- Refreshed `README.md` per Diátaxis and updated `run-obsidian-in-docker.md`, `full-install-walkthrough.md`, and `install.md` from live deployment validation on `holodeck`.
+- Refreshed `README.md` per Diátaxis and updated `run-obsidian-in-docker.md`, `full-install-walkthrough.md`, and `install.md` from live Linux Docker deployment validation.
 
 ## [0.58.0] - 2026-12-27
 

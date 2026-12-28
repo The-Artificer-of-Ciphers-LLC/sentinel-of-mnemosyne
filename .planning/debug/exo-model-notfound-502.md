@@ -86,7 +86,7 @@ reasoning_checkpoint:
     leaves the bot broken. Both must land together.
   blind_spots: >
     Cannot restart the LIVE containers from this dev checkout (operational checkout is a
-    separate Mac Mini mount). Verification of the actual running process is therefore
+    separate local host mount). Verification of the actual running process is therefore
     limited to: direct curl against the live exo endpoint, and local pytest of the
     fixed selector logic — not a live end-to-end POST through the actual running
     sentinel-core container until the operator rebuilds/redeploys.
@@ -133,7 +133,7 @@ fix: |
   model per the parent session's evidence), with an explanatory comment about exo's
   catalog-vs-served distinction.
 
-  CONFIG (live `.env` at "/Volumes/Mini Me/Users/trekkie/projects/sentinel-of-mnemosyne/.env"):
+  CONFIG (live `.env` at "<deploy-checkout>/.env"):
   MODEL_NAME and MODEL_PREFERRED both changed from the stale qwen3.6-35b-a3b /
   google/gemma-4-e4b values to the exact exo id mlx-community/Qwen3.5-27B-8bit, with
   updated inline comments explaining exo's catalog-vs-served-model distinction so the next
@@ -202,7 +202,7 @@ files_changed:
   - sentinel-core/app/config.py
   - sentinel-core/tests/test_model_selector_discovery.py
   - sentinel-core/tests/test_note_classifier.py
-  - "/Volumes/Mini Me/Users/trekkie/projects/sentinel-of-mnemosyne/.env (live config, not git-tracked)"
+  - "<deploy-checkout>/.env (live config, not git-tracked)"
 
 ## Specialist Review
 

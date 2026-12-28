@@ -16,7 +16,7 @@ She stands 167cm tall and has a skinny build.
 
 **Location**: Otari
 
-![embedded image](https://assets.legendkeeper.com/f7ab7686-5177-4372-9582-14808e6d5a51.jpeg "Attachment")
+![embedded image](https://assets.legendkeeper.com/00000000-0000-0000-0000-000000000001.jpeg "Attachment")
 
 Secret
 

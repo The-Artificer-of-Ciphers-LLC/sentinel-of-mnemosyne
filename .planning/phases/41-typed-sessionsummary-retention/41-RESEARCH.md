@@ -256,10 +256,10 @@ _policy = RetentionPolicy(hot_limit=settings.retention_hot_limit,
 ```python
 # Source: shape emitted by message_processing.py:189-203 [CITED: in-repo writer]
 def _parse_session_summary(path: str, raw: str) -> SessionSummary:
-    # path: ops/sessions/2026-06-11/trekkie-12-00-00.md
+    # path: ops/sessions/2026-06-11/alice-12-00-00.md
     date = path.split("/")[2]                       # "2026-06-11"
-    stem = path.rsplit("/", 1)[-1][:-3]             # "trekkie-12-00-00"
-    user_id, time = stem.split("-", 1)              # "trekkie", "12-00-00"
+    stem = path.rsplit("/", 1)[-1][:-3]             # "alice-12-00-00"
+    user_id, time = stem.split("-", 1)              # "alice", "12-00-00"
     fm, _, body = raw.partition("---\n")[2].partition("\n---")
     user_msg = body.split("## User", 1)[-1].split("## Sentinel", 1)[0].strip()
     sentinel_msg = body.split("## Sentinel", 1)[-1].strip()

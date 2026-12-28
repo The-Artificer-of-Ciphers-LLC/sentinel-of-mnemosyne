@@ -24,9 +24,9 @@
 
 ---
 
-## 1. Live Verification Against `plex2.nomorestars.com:8000`
+## 1. Live Verification Against a Local `llama-server` Instance
 
-Verified directly against the live `llama-server` deployment on `http://plex2.nomorestars.com:8000`:
+Verified directly against a live `llama-server` deployment (e.g., `http://ai.example.com:8000`):
 
 - **Endpoint & Model:** `GET /v1/models` + `GET /props` reports `granite-guardian-4.1-8b` (`/models/granite-guardian-4.1-8b-Q8_0.gguf`), `n_ctx: 8192` (`n_ctx_train: 131072`), `total_slots: 1`, `n_params: 8,380,551,168`.
 - **Template Support:** `llama-server`'s `chat_template` natively renders `<documents>` in the `system` message and standard `user`/`assistant` turns, accepting `<guardian><think>` and `<guardian><no-think>` blocks cleanly over stock `/v1/chat/completions`.
