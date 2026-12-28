@@ -234,3 +234,60 @@ async def test_core_error_mapping_and_foundry_notification():
     c2 = await d2.work()
     assert isinstance(c2, Card)
     assert "409" in (c2.title or "")
+
+
+@pytest.mark.asyncio
+async def test_pf_stats_formats_player_and_bards_tally():
+    core = InMemoryCoreAdapter(
+        routes={
+            ("POST", "modules/pathfinder/foundry/stats"): {
+                "status": "ok",
+                "ruleset_id": "pf2e",
+                "player": {
+                    "display_name": "Valeros",
+                    "d20_count": 42,
+                    "nat20": 4,
+                    "nat1": 2,
+                    "avg_d20": 11.5,
+                    "outcomes": {"criticalSuccess": 6, "success": 20, "failure": 12, "criticalFailure": 4},
+                    "damage_rolled": 180,
+                    "max_damage_rolled": 24,
+                    "damage_taken": 90,
+                    "healing_received": 45,
+                    "xp_earned": 1000,
+                    "dying_count": 1,
+                    "dying_recovery_checks": 1,
+                    "top_items": [{"slug": "longsword", "count": 18}],
+                },
+                "narrative": "Valeros swung true.",
+                "narrative_error": None,
+            }
+        }
+    )
+    app = SentinelApp(core, signing_secret=SECRET)
+
+    d = app.invoke(_ctx(), "pf.stats", {"player": "Valeros", "bard": True})
+    assert isinstance(d, Deferred)
+    card = await d.work()
+    assert isinstance(card, Card)
+    assert card.title == "Bard's Tally"
+    body = str(card.blocks[0])
+    assert "Stats for Valeros" in body
+    assert "Valeros swung true." in body
+
+
+@pytest.mark.asyncio
+async def test_deferred_catches_unexpected_exception():
+    app = SentinelApp(InMemoryCoreAdapter(), signing_secret=SECRET)
+
+    async def _boom():
+        raise RuntimeError("boom")
+
+    d = app._deferred(_boom)
+    assert isinstance(d, Deferred)
+    card = await d.work()
+    assert isinstance(card, Card)
+    assert card.title == "Command Error"
+    assert card.accent == "danger"
+    assert card.ephemeral is True
+    assert "RuntimeError" in str(card.blocks[0])

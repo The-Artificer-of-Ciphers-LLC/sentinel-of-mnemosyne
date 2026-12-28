@@ -189,7 +189,12 @@ class SentinelCoreCompletionAdapter:
                 http_client,
                 task=task,
             )
-        return str(result.content or "").strip()
+        content = (
+            result.get("content", "")
+            if isinstance(result, Mapping)
+            else getattr(result, "content", "")
+        )
+        return str(content or "").strip()
 
 
 # ---------------------------------------------------------------------------
