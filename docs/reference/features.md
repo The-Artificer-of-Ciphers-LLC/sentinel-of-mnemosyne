@@ -1,13 +1,13 @@
 # Feature reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.58.0`, Discord interface `v0.7.0`, Pathfinder module `v1.3.3`, Music module `v0.6.0`, Shared `v0.2.2` (Unified Release `sentinel-v0.59.0`)
+**Version audit:** Sentinel Core `v0.58.1`, Discord interface `v0.8.0`, Pathfinder module `v1.4.0`, Music module `v0.7.0`, Shared `v0.2.2` (Unified Release `sentinel-v0.59.4`)
 
 This is a reference list of shipped capabilities. For setup steps, see [How to install and run Sentinel](../how-to/install.md). For command syntax, see [Discord Command Reference](discord-commands.md). For route-level details, see [API and contracts reference](api-and-contracts.md).
 
 ---
 
-## Sentinel Core (`v0.58.0`)
+## Sentinel Core (`v0.58.1`)
 
 | Area | Features |
 |---|---|
@@ -33,12 +33,13 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 
 ---
 
-## Discord Interface (`v0.7.0`)
+## Discord Interface (`v0.8.0`)
 
 | Area | Features |
 |---|---|
 | Channel-Scoped Personalities & Surface Routing | `SurfaceRouter` per-channel domain gating (`/vault`, `/pf`, `/music`, `/sen`, `/channel`), `/channel` (`bind`, `status`, `unbind`, `list`) Modals V2 administration, and `DiscordWebhookDeliveryAdapter` (`Sentinel Persona Relay` Webhooks with `ui.LayoutView` fallback, ADR-0012) |
-| Global slash roots | Four domain-grouped roots (`/sen`, `/vault`, `/music`, `/pf`) with guild + user install (`allowed_installs` / `allowed_contexts`) and zero-intent baseline |
+| Global slash roots | Five domain-grouped roots (`/sen`, `/vault`, `/music`, `/pf`, `/channel`) with guild + user install (`allowed_installs` / `allowed_contexts`) and zero-intent baseline — including `/pf foundry search\|summarize`, `/pf stats`, and `/music listens\|enrich\|discogs\|want\|recs` |
+| Progress reaction lifecycle | Fail-soft `MessageReactionLifecycle` (`👀` seen → `🧠` thinking → `✍️` writing → clear, `❌` on error) on DMs, `@Sentinel` mentions, and `/sen` thread replies |
 | Message context menus | `Capture to Vault`, `Ask Sentinel`, and `Log to PF2e Session` under right-click **Apps** |
 | Components V2 & Modals V2 | `ui.LayoutView` (`IS_COMPONENTS_V2`) with `SAFE_TEXT_BUDGET = 3600` overflow to `sentinel-response.md`; Modals V2 for onboarding, inline replies, and 20 MiB `FileUpload` NPC import |
 | Signed `ActionToken` buttons | Stateless HMAC-SHA256 `Reply` and `Reply in Scene` buttons (`<= 100` bytes) with actor binding and expiry |
@@ -48,12 +49,13 @@ This is a reference list of shipped capabilities. For setup steps, see [How to i
 
 ---
 
-## Pathfinder 2e Module (`v1.3.3`)
+## Pathfinder 2e Module (`v1.4.0`)
 
 The Pathfinder module registers with Sentinel Core as `pathfinder` and runs under the Docker Compose profile `pf2e`.
 
 | Area | Features |
 |---|---|
+| Phase 1 RPG seam | `VaultNamespace`, `RulesetAdapter`, `Pf2eAdapter`, `GenericNarrativeAdapter`, and `GameSystemRegistry` (`app/rpg_system.py`), routing all Vault paths through `PF2E_NAMESPACE` with 100% backward compatibility ([Architecture Plan](../plans/RPG-MODULE-AND-CHAT-STATS.md)) |
 | NPC profiles | Create, update, show, relate, and bulk-import NPCs into `mnemosyne/pf2e/npcs/` |
 | NPC outputs | Foundry actor JSON export, Midjourney token prompt, token image upload, structured stat block, printable PDF stat card |
 | Dialogue | In-character NPC dialogue through `:pf npc say`, including multi-NPC scenes and recent thread history |
@@ -61,12 +63,13 @@ The Pathfinder module registers with Sentinel Core as `pathfinder` and runs unde
 | Rules lookup & cache | PF2e Remaster rule query (`rapidfuzz>=4.0.1`), multi-rule BYOC Decision Matrix (`RULE_VERIFICATION_MODE`, bounded 1-pass revision, Discord `Rule Check` badge), cached topic listing, cached ruling display, and recent history |
 | Session notes | Start, show, and end session notes under `mnemosyne/pf2e/sessions/` with recap support |
 | Archive ingest | Admin-only PF2e archive import (plus deprecated `:pf cartosia` alias) with path containment guards |
-| Foundry VTT integration | Static client assets (`/foundry/static`, `sentinel-connector` `v1.1.0`), `SentinelNpcImporter`, event bridge, idempotent chat-log projection with path containment guards, timeline search/summarize (`POST /foundry/search`, `/foundry/summarize`), and NPC attribution confidence scoring |
+| Foundry VTT integration | Static client assets (`/foundry/static`, `sentinel-connector` `v1.1.0`), `SentinelNpcImporter`, event bridge, Foundry v11 + v12+ (`style` + `rolls[]`) chat classification, idempotent chat-log projection with path containment guards, timeline search/summarize (`POST /foundry/search`, `/foundry/summarize`), and NPC attribution confidence scoring |
+| Foundry chat stats & Bard's Tally | 3-layer `CampaignStats` ledger (`mnemosyne/pf2e/stats/campaign-ledger.md`) with `speaker.actor` alias unification, non-reverted `appliedDamage`, XP normalization, `POST /foundry/stats`, `POST /foundry/stats/rebuild` (`include_imported=True`), `WR-07` Bard's Tally narration, and `/pf stats` / `:pf stats` |
 | Per-player memory | Player onboarding, note, ask, NPC knowledge, recall, todo, style, canonize, and cancel flows isolated under `mnemosyne/pf2e/players/{slug}/` |
 
 ---
 
-## Music Module (`v0.6.0`)
+## Music Module (`v0.7.0`)
 
 The Music module registers with Sentinel Core as `music` and runs under the Docker Compose profile `music` (42 shipped requirements).
 
@@ -77,7 +80,7 @@ The Music module registers with Sentinel Core as `music` and runs under the Dock
 | Idea capture | `POST /idea/capture` (`IDEA-01..03`) writing structured idea notes with wikilinks, DAW metadata, and discovery context |
 | History & streaks | Deterministic `POST /history/piece`, `POST /history/window`, and `GET /history/summary` (`HIST-01..04`) |
 | Routines & multi-week plans | Phase 52 `AI-SPEC.md`, deterministic pedagogy allocator, multi-week progressive plans (`POST /routine/plan`), ratings feedback loop (`POST /routine/feedback`), `POST /routine/build`, and `GET /routine/list` (`RTN-01..07`) |
-| Discovery (ListenBrainz & Discogs) | Feature-flagged (`MUSIC_LISTENBRAINZ_ENABLED`, `MUSIC_DISCOGS_ENABLED`) fail-soft ListenBrainz poller/enrichment, Discogs wantlist + release lookup, and paired recommendations (`GET`/`POST /discovery/listenbrainz`, `/discovery/listenbrainz/enrich`, `/discovery/discogs`, `/discovery/discogs/wantlist`, `/discovery/recommendations`) |
+| Discovery (ListenBrainz & Discogs) | Feature-flagged (`MUSIC_LISTENBRAINZ_ENABLED`, `MUSIC_DISCOGS_ENABLED`) fail-soft `15s`-timeout ListenBrainz poller/enrichment, Discogs wantlist + release lookup, album-title/`master_id` deduplication, round-robin seeding (up to 8 listens), two-stage Discogs `style`/`genre` related-artist discovery (`sort=have`, excluding listened albums/artists and `Various`), and `/music listens\|enrich\|discogs\|want\|recs` |
 | Audio, metronome & transcription | Pure-Python WAV metronome click grid & tap-tempo (`POST /audio/metronome/grid`, `/audio/metronome/tap`), YIN pitch tuner & built-in presets (`POST /audio/tuner/analyze`, `GET /audio/tuner/presets`), WAV DSP analysis (`POST /audio/analyze`), and Goertzel chromagram + K-S key + ABC transcription (`POST /audio/transcribe`) (`AUDIO-01..04`) |
 | DAW integration | Ableton (`.als`), REAPER (`.rpp`), and JSON DAW project parser with plugin extraction (`POST /daw/parse`) and vault note linking (`POST /daw/link`) (`DAW-01..02`) |
 | Gamification & goals | Streak/XP/level report (`GET /gamification/report`), piece and routine achievement badges (`GET /gamification/badges`), and persistent markdown goals under `music/goals/` (`GET`/`POST /gamification/goals`, `POST /gamification/goals/update`) (`GAME-01..02`) |

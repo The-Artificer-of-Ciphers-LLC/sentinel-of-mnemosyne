@@ -1,7 +1,7 @@
 # Sentinel of Mnemosyne — Architecture Explanation
 
 **Type:** Explanation (Diataxis)
-**Version audit:** Sentinel Core `v0.57.3`, Discord interface `v0.6.2`, Pathfinder module `v1.3.3`, Music module `v0.6.0`, Shared `v0.2.2` (Unified Release `sentinel-v0.58.2`)
+**Version audit:** Sentinel Core `v0.58.1`, Discord interface `v0.8.0`, Pathfinder module `v1.4.0`, Music module `v0.7.0`, Shared `v0.2.2` (Unified Release `sentinel-v0.59.4`)
 **Scope:** Core system (Path B) — interface layer, Sentinel Core container, AI provider layer, module API gateway, Obsidian vault, and module integrations.
 
 For the full API specification, env vars, ports, schemas, and file formats, see [`../reference/api-and-contracts.md`](../reference/api-and-contracts.md).
@@ -11,7 +11,7 @@ For the full vault folder and file-format specification, see [`../reference/obsi
 
 ## 1. System Overview
 
-The Sentinel of Mnemosyne is a self-hosted, containerised AI assistant platform. Path B is the canonical runtime: sentinel-core calls LiteLLM directly for chat, and acts as the API gateway for all module containers.
+The Sentinel of Mnemosyne is a self-hosted, containerised AI assistant platform. `sentinel-core` routes chat through its `ModelRuntime` seam ([ADR-0009](../adr/0009-openai-standard-local-model-runtime.md)) and acts as the API gateway for all module containers.
 
 ```
 ┌─────────────────────────────────────────────────┐
@@ -29,13 +29,13 @@ The Sentinel of Mnemosyne is a self-hosted, containerised AI assistant platform.
 │   POST /modules/{name}/{path} (proxy)                           │
 └──────────┬─────────────────┬───────────────────────────────────┘
            │                 │
-           │ LiteLLM         │ httpx proxy (registered modules)
+           │ ModelRuntime    │ httpx proxy (registered modules)
            ▼                 ▼
 ┌──────────────────┐  ┌──────────────────────┐
 │  AI PROVIDER     │  │  MODULE CONTAINERS   │
-│  LiteLLMProvider │  │  (Pathfinder v1.1.2,│
-│  → LM Studio     │  │  future modules)     │
-│  → Claude API    │  │  Each: FastAPI        │
+│  ModelRuntime    │  │  (Pathfinder v1.4.0, │
+│  → Local OpenAI  │  │  Music v0.7.0, ...)  │
+│  → Claude API    │  │  Each: FastAPI       │
 └──────────────────┘  │  POST /register →    │
                       │  sentinel-core       │
                       └──────────────────────┘
@@ -49,15 +49,15 @@ The Sentinel of Mnemosyne is a self-hosted, containerised AI assistant platform.
 **Current release snapshot:**
 - Core route seam uses `RouteContext` (`app.state.route_ctx`) with strict access, and startup wiring is centralized in `initialize_startup()`.
 - `ActiveModel` (`sentinel-core/app/model.py`) resolves model identity, context window, and stop sequences at request time behind a 60s TTL instead of pinning scalars at startup.
-- Pathfinder (`v1.3.3`) and Music (`v0.6.0`) register via `POST /modules/register` and serve through the `/modules/{name}/{path}` proxy (see [About the Music module architecture](music-module-architecture.md)).
+- Pathfinder (`v1.4.0`) and Music (`v0.7.0`) register via `POST /modules/register` and serve through the `/modules/{name}/{path}` proxy (see [About the Music module architecture](music-module-architecture.md)).
 - The second-brain memory subsystem — `Recall` + `SemanticRecall`, `_schema` + wikilink graph, the 6 Rs pipeline, and PARA taxonomy — is operational (see [About second-brain memory](second-brain-memory.md)).
 - Channel-scoped routing and 2nd-brain isolation are enforced in-process by `ChannelGateway`, `SpaceScope`, and `PersonalityEngine` ([ADR-0011](../adr/0011-channel-scoped-personalities-and-second-brain-isolation.md); see [About channel-scoped personalities and 2nd-brain isolation](channel-personalities-and-isolation.md)).
 
-**Chat path:** `POST /message → APIKeyMiddleware → InjectionFilter → LiteLLMProvider → OutputScanner → response`
+**Chat path:** `POST /message → APIKeyMiddleware → InjectionFilter → ModelRuntime → OutputScanner → response`
 
 **Module proxy path:** `POST /modules/{name}/{path} → APIKeyMiddleware → Module Registry lookup → httpx proxy → module container → response`
 
-**The AI layer:** LiteLLMProvider — calls LiteLLM → configured AI provider (LM Studio, mlx-serve, llama.cpp, Claude API, Ollama). No intermediate layer.
+**The AI layer:** `ModelRuntime` ([ADR-0009](../adr/0009-openai-standard-local-model-runtime.md)) — selects `HttpOpenAIWireAdapter` (LM Studio, mlx-serve, llama.cpp, Ollama) or `LiteLLMCloudAdapter` (Claude API / cloud providers) behind one runtime interface.
 **The memory:** Obsidian vault (Mnemosyne) — persists all knowledge as human-readable markdown.
 **The gateway:** Sentinel Core — routes messages, proxies module requests, orchestrates Obsidian writes.
 
@@ -65,7 +65,7 @@ The Sentinel of Mnemosyne is a self-hosted, containerised AI assistant platform.
 
 ## 2. Technology Decisions
 
-For the full decision records, see [ADR-0001](../adr/0001-sentinel-persona-source.md) through [ADR-0007](../adr/0007-active-model-seam.md).
+For the full decision records, see [ADR-0001](../adr/0001-sentinel-persona-source.md) through [ADR-0012](../adr/0012-discord-surface-decomposition-and-persona-delivery.md).
 
 ### LiteLLM-Direct for Chat and `ActiveModel` Resolution
 
@@ -245,7 +245,6 @@ Phases 39–41 laid the groundwork for the memory subsystem: Phase 39 extracted 
 | 1 | Registry durability beyond heartbeat | Pathfinder now re-registers on startup and by heartbeat. A durable registry is still optional unless more modules need stronger discovery guarantees. | Future |
 | 2 | Module health aggregation | Sentinel Core exposes `/modules` and returns proxy errors, but does not yet aggregate module health into `/status`. | Future |
 | 3 | Module API versioning | Module routes are unversioned. Add version prefixes only when there is a concrete compatibility boundary to maintain. | Future |
-| 4 | Pi harness integration depth | v0.7 scope: Pi as a parallel coding environment. Does it share the Obsidian vault context with sentinel-core, or maintain its own? | v0.7 |
 
 ---
 
@@ -262,3 +261,7 @@ Idempotency is per-record per-target. Re-running a live import against the same 
 ### State File
 
 The dedupe state is stored in-place at `<inbox_dir>/.foundry_chat_import_state.json`. This file contains three arrays: `imported_keys` (chat records that have been parsed and classified), `player_projection_keys` (records that have been projected into a player chat-map), and `npc_projection_keys` (records that have been projected into an NPC note). Storing the state file alongside the inbox rather than in the vault or in a database was a deliberate choice: it keeps the import artefacts co-located with their source data, survives vault restructuring without path changes, and remains human-readable and easily inspectable or reset.
+
+### Phase 1 RPG Seam & Campaign Stats
+
+Pathfinder `v1.4.0` introduces the Phase 1 RPG boundary (`VaultNamespace`, `RulesetAdapter`, `Pf2eAdapter`, `GenericNarrativeAdapter`, and `GameSystemRegistry`) alongside Foundry v12+ chat export support (`type="base"` / `style` and `rolls[]` classification). Deterministic chat-event extraction populates `mnemosyne/pf2e/stats/campaign-ledger.md` via `POST /foundry/stats` and `POST /foundry/stats/rebuild`, powering `/pf stats` and the `WR-07` Bard's Tally narrative summary. See [RPG Module and Chat Stats](../plans/RPG-MODULE-AND-CHAT-STATS.md) for the multi-ruleset roadmap.

@@ -2,12 +2,12 @@
 
 In this tutorial, we will take Sentinel of Mnemosyne from an empty folder to a working personal AI assistant with Discord chat, Obsidian vault memory, the Pathfinder 2e DM co-pilot, and the Music Lesson Tracker. At each step, we will run a command and check the exact output before moving on.
 
-We will set up Unified Release `sentinel-v0.59.0`:
+We will set up Unified Release `sentinel-v0.59.4`:
 
-- **Sentinel Core** (`v0.58.0`, with `sentinel-shared` `v0.2.2`) — routing, recall, `VaultJobs`, OpenAI-first local runtime, channel bindings, and Obsidian vault writes
-- **Discord Interface** (`v0.7.0`, with `sentinel-shared` `v0.2.2`) — `/sen`, `/vault`, `/music`, `/pf`, and `/channel` slash commands, context menus, and Modals V2
-- **Pathfinder 2e Module** (`v1.3.3`, with `sentinel-shared` `v0.2.2`) — rules lookup, BYOC multi-rule Decision Matrix, NPC attribution, session notes, and Foundry VTT search
-- **Music Module** (`v0.6.0`, with `sentinel-shared` `v0.2.2`) — practice logs, lessons, ideas, deterministic history, routines, audio/DAW tools, badges/goals, and discovery
+- **Sentinel Core** (`v0.58.1`, with `sentinel-shared` `v0.2.2`) — routing, recall, `VaultJobs`, OpenAI-first local runtime, channel bindings, and Obsidian vault writes
+- **Discord Interface** (`v0.8.0`, with `sentinel-shared` `v0.2.2`) — `/sen`, `/vault`, `/music`, `/pf`, and `/channel` slash commands, context menus, progress reactions, and Modals V2
+- **Pathfinder 2e Module** (`v1.4.0`, with `sentinel-shared` `v0.2.2`) — rules lookup, BYOC multi-rule Decision Matrix, NPC attribution, session notes, Foundry VTT search, and campaign stats
+- **Music Module** (`v0.7.0`, with `sentinel-shared` `v0.2.2`) — practice logs, lessons, ideas, deterministic history, routines, audio/DAW tools, badges/goals, and Discogs/ListenBrainz discovery
 
 > [!NOTE]
 > Looking for a quick operator checklist instead of a step-by-step lesson? See [How to install and run Sentinel](../how-to/install.md). For architecture background, see [Architecture](../explanation/architecture.md).
@@ -118,7 +118,7 @@ sentinel_api_key OK
 Open `.env` and set these three values:
 
 1. `OBSIDIAN_VAULT_PATH=/path/to/your/obsidian/vault` (your Obsidian vault folder on the host)
-2. `DISCORD_ALLOWED_CHANNELS=<comma_separated_channel_ids>`
+2. `DISCORD_ALLOWED_CHANNELS=` (leave blank when using multi-channel `/channel bind`, or set comma-separated channel IDs)
 3. `SENTINEL_ADMIN_USER_IDS=<your_discord_user_id>`
 
 Leave `AI_BASE_URL` unset. When `AI_BASE_URL` is unset, Sentinel Core automatically probes LM Studio on port `1234` and discovers the loaded chat and embedding models. For `mlx-serve`, `llama.cpp`, Claude, Ollama, `--profile embeddings`, or `JUDGE_BASE_URL`, see [How to configure AI providers and models](../how-to/configure-ai-providers-and-models.md); for every variable and default, see [Configuration reference](../reference/configuration.md).
@@ -241,9 +241,9 @@ echo
 
 ---
 
-## Step 8 — Verify Discord, channel binding, Pathfinder 2e, and Music commands
+## Step 8 — Verify Discord, Pathfinder 2e, Music, and channel binding
 
-In an allowed Discord channel (leave `DISCORD_ALLOWED_CHANNELS=` blank in `.env` when using multi-channel `/channel bind`), send:
+In an unbound Discord channel (leave `DISCORD_ALLOWED_CHANNELS=` blank in `.env` when using multi-channel `/channel bind`), send:
 
 ```text
 /sen prompt:Hello Sentinel!
@@ -253,41 +253,33 @@ In an allowed Discord channel (leave `DISCORD_ALLOWED_CHANNELS=` blank in `.env`
 
 The bot replies with a Components V2 message and an inline **Reply** button.
 
-Next, bind this channel to your private `second_brain` domain:
-
-```text
-/channel bind
-```
-
-In the **Bind Channel Domain & Persona** modal, set **Domain** to `Second Brain (Private)` (`second_brain`), **Persona ID / Preset** to `sentinel-default`, and **Display Name** to `Sentinel`, then submit.
-
-**Expected output:**
-
-An ephemeral **Channel Bound** card confirms the channel is bound to `second_brain` with `owner_only` access. To set up separate `second_brain`, `pathfinder`, and `music` channels, see [Set up channel personalities and 2nd-brain isolation](channel-personalities-first-setup.md).
-
-Next, test **Pathfinder 2e** (`v1.3.5`):
+Next, test **Pathfinder 2e** (`v1.4.0`) and the **Music Module** (`v0.7.0`) before binding this channel to `second_brain`:
 
 ```text
 /pf rule list
-```
-
-**Expected output:**
-
-`/pf rule list` lists loaded rules corpora or confirms rules lookup is ready.
-
-Finally, test the **Music Module** (`v0.6.0`):
-
-```text
 /music status
 /music practice instrument:guitar minutes:25 notes:scales
 ```
 
 **Expected output:**
 
+- `/pf rule list` lists loaded rules corpora or confirms rules lookup is ready.
 - `/music status` reports the music module is healthy.
 - `/music practice ...` logs a 25-minute guitar practice session to `music/` in your Obsidian vault and confirms the entry.
 
-We now have a running Sentinel `sentinel-v0.59.2` stack with verified HTTP health, channel routing, Discord slash commands, Pathfinder 2e rules lookup, and Music practice tracking.
+Finally, bind this channel to your private `second_brain` domain and verify vault access:
+
+```text
+/channel bind
+```
+
+In the **Bind Channel Domain & Persona** modal, set **Domain** to `Second Brain (Private)` (`second_brain`), **Persona ID / Preset** to `sentinel-default`, and **Display Name** to `Sentinel`, then submit and run `/vault stats`.
+
+**Expected output:**
+
+An ephemeral **Channel Bound** card confirms the channel is bound to `second_brain` with `owner_only` access, and `/vault stats` returns your second-brain vault statistics. To set up separate `second_brain`, `pathfinder`, and `music` channels, see [Set up channel personalities and 2nd-brain isolation](channel-personalities-first-setup.md).
+
+We now have a running `sentinel-v0.59.4` stack with verified HTTP health, channel routing, Discord slash commands, Pathfinder 2e rules lookup, and Music practice tracking.
 
 ---
 

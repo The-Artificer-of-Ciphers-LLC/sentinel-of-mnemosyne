@@ -9,7 +9,7 @@ A self-hosted, containerized AI assistant platform built around an Obsidian vaul
 ## Architecture at a Glance
 
 ```
-[ Interface Layer ]         (Discord v0.6.x Interactions, macOS iMessage bridge)
+[ Interface Layer ]         (Discord v0.8.x Interactions, macOS iMessage bridge)
          │
          │ HTTP POST /message  (X-Sentinel-Key)
          ▼
@@ -28,21 +28,21 @@ For architectural rationale and ADRs, see [Architecture](docs/explanation/archit
 
 ## Quick Start
 
-- **New to Sentinel?** Follow the step-by-step [Full Installation Walkthrough](docs/tutorial/full-install-walkthrough.md) (Tutorial) to deploy the unified `sentinel-v0.58.2` release and verify every endpoint.
+- **New to Sentinel?** Follow the step-by-step [Full Installation Walkthrough](docs/tutorial/full-install-walkthrough.md) (Tutorial) to deploy the unified `sentinel-v0.59.4` release and verify every endpoint.
 - **Operator checklist?** Use [How to install and run Sentinel](docs/how-to/install.md) (How-to) for GHCR (`docker-compose.ghcr.yml`) or source (`./sentinel.sh`) commands.
 - **No desktop Obsidian?** Follow [How to run Obsidian in Docker](docs/how-to/run-obsidian-in-docker.md).
 - **Upgrading an older Discord bot?** Follow [How to set up and migrate the Discord bot](docs/how-to/setup-and-migrate-discord.md).
 
 ---
 
-## Components & Current Release (`sentinel-v0.58.2`)
+## Components & Current Release (`sentinel-v0.59.4`)
 
 | Component | Version | Purpose | Status |
 |---|---|---|---|
-| `core` (`sentinel-core`) | `0.57.3` | Routing, Recall, `VaultJobs`, OpenAI runtime, BYOC judge, Obsidian writes | Shipped |
-| `discord` (`interfaces/discord`) | `0.6.2` | `/sen`, `/vault`, `/music`, `/pf` slash roots, context menus, Components V2 / Modals V2 | Shipped |
-| `pathfinder` (`modules/pathfinder`) | `1.3.3` | PF2e Remaster rules + BYOC Decision Matrix, NPCs, sessions, harvest, Foundry VTT | Shipped |
-| `music` (`modules/music`) | `0.4.4` | Practice & lesson logs, ideas, history/streaks, routines, ListenBrainz & Discogs | Shipped |
+| `core` (`sentinel-core`) | `0.58.1` | Routing, Recall, `VaultJobs`, OpenAI runtime, BYOC judge, channel bindings, Obsidian writes | Shipped |
+| `discord` (`interfaces/discord`) | `0.8.0` | `/sen`, `/vault`, `/music`, `/pf`, `/channel` slash roots, reaction lifecycle, `/pf foundry\|stats`, `/music` discovery, context menus | Shipped |
+| `pathfinder` (`modules/pathfinder`) | `1.4.0` | Phase 1 RPG seam (`VaultNamespace`, `RulesetAdapter`), PF2e rules + BYOC judge, NPCs, sessions, harvest, Foundry v12+ chat stats & Bard's Tally | Shipped |
+| `music` (`modules/music`) | `0.7.0` | Practice & lesson logs, ideas, history/streaks, routines, deduped style-based Discogs & ListenBrainz discovery | Shipped |
 | `shared` (`shared/`) | `0.2.2` | Packaged `sentinel-shared` wheel installed in all 4 container images | Shipped |
 | Coder / Finance / Trader | `v0.7.0`–`v0.10.0` | Coding workspace, OFX finance, Alpaca paper/live trading | Planned |
 
@@ -71,7 +71,7 @@ sentinel-of-mnemosyne/
 ├── release-components.json     # Unified (sentinel-v*) and per-component release manifest
 ├── sentinel-core/              # Python/FastAPI core container
 ├── interfaces/
-│   ├── discord/                # Discord bot (v0.6.x Ergonomic Hybrid Interactions)
+│   ├── discord/                # Discord bot (v0.8.x Ergonomic Hybrid Interactions)
 │   └── imessage/               # Tier-2 macOS iMessage bridge (native macOS)
 ├── modules/
 │   ├── pathfinder/             # Pathfinder 2e DM co-pilot + Foundry VTT connector
@@ -90,10 +90,10 @@ sentinel-of-mnemosyne/
 
 Start at [docs/index.md](docs/index.md) — organized by Diátaxis:
 
-- **Tutorials:** [Full Installation Walkthrough](docs/tutorial/full-install-walkthrough.md) · [First Conversation](docs/tutorial/first-conversation.md) · [Foundry First Setup](docs/tutorial/foundry-first-setup.md)
+- **Tutorials:** [Full Installation Walkthrough](docs/tutorial/full-install-walkthrough.md) · [First Conversation](docs/tutorial/first-conversation.md) · [Foundry First Setup](docs/tutorial/foundry-first-setup.md) · [Channel Personalities First Setup](docs/tutorial/channel-personalities-first-setup.md) · [Music First Practice Workflow](docs/tutorial/music-first-practice-workflow.md)
 - **How-to Guides:** [Install & Run](docs/how-to/install.md) · [Configure AI Providers](docs/how-to/configure-ai-providers-and-models.md) · [Run Obsidian in Docker](docs/how-to/run-obsidian-in-docker.md) · [Obsidian HTTPS (Certbot)](docs/how-to/configure-obsidian-tls-certbot-cloudflare.md) · [Set Up & Migrate Discord](docs/how-to/setup-and-migrate-discord.md) · [Build a Module](docs/how-to/build-a-module.md)
-- **Reference:** [Configuration](docs/reference/configuration.md) · [Features](docs/reference/features.md) · [Discord Commands](docs/reference/discord-commands.md) · [API & Contracts](docs/reference/api-and-contracts.md) · [Release Components](docs/reference/release-components.md)
-- **Explanation:** [Architecture](docs/explanation/architecture.md) · [Second-Brain Memory](docs/explanation/second-brain-memory.md) · [Discord Interaction Model](docs/explanation/discord-interaction-model.md) · [Release Strategy](docs/explanation/release-strategy.md)
+- **Reference:** [Configuration](docs/reference/configuration.md) · [Features](docs/reference/features.md) · [Discord Commands](docs/reference/discord-commands.md) · [API & Contracts](docs/reference/api-and-contracts.md) · [Obsidian Vault](docs/reference/obsidian-vault.md) · [Release Components](docs/reference/release-components.md)
+- **Explanation:** [Architecture](docs/explanation/architecture.md) · [Second-Brain Memory](docs/explanation/second-brain-memory.md) · [Channel Personalities & Isolation](docs/explanation/channel-personalities-and-isolation.md) · [Discord Interaction Model](docs/explanation/discord-interaction-model.md) · [Music Module Architecture](docs/explanation/music-module-architecture.md) · [Release Strategy](docs/explanation/release-strategy.md)
 
 ---
 

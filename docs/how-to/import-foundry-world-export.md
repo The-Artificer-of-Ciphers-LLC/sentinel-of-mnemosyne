@@ -54,8 +54,8 @@ If you want imported chat lines attributed to party characters under `mnemosyne/
    {
      "discord_id_to_slug": {
        "Alice": "alice",
-       "Kael Stormblade (Kael)": "kael-stormblade",
-       "Kael": "kael-stormblade"
+       "Valeros (Val)": "valeros",
+       "Valeros": "valeros"
      },
      "foundry_actor_to_discord_id": {}
    }
@@ -71,8 +71,8 @@ If you want imported chat lines attributed to party characters under `mnemosyne/
 Restart `pf2e-module` so its startup roster cache indexes all newly imported NPC notes:
 
 ```bash
-docker compose -f docker-compose.ghcr.yml --profile pf2e restart pf2e-module
-docker compose -f docker-compose.ghcr.yml --profile pf2e logs --tail=20 pf2e-module
+docker compose -f docker-compose.ghcr.yml restart pf2e-module
+docker compose -f docker-compose.ghcr.yml logs --tail=20 pf2e-module
 ```
 
 Confirm `NPC roster cache loaded` appears in the logs before running the chat import.
@@ -96,7 +96,7 @@ Confirm `NPC roster cache loaded` appears in the logs before running the chat im
      -d '{"inbox_dir":"/vault/inbox","dry_run":true,"project_player_maps":true,"project_npc_history":true}'
    ```
 
-2. Review the message counts (`ic`, `roll`, `ooc`, `system`) and `projection.unmatched_speakers`.
+2. Review the message counts (`ic`, `roll`, `ooc`, `system`) and `projection.unmatched_speakers`. Foundry v12+ `type="base"` / `style` messages and `rolls[]` arrays are classified automatically, and live imports populate `mnemosyne/pf2e/stats/campaign-ledger.md`.
 3. Run the live import:
 
    ```text
@@ -105,8 +105,21 @@ Confirm `NPC roster cache loaded` appears in the logs before running the chat im
 
 ---
 
+## Rebuild campaign stats for existing imports
+
+If you already imported a Foundry export before `pf2e-module` `v1.4.0` (or updated `_aliases.json` after importing), rebuild `mnemosyne/pf2e/stats/campaign-ledger.md` without re-writing chat transcripts:
+
+```bash
+curl -sS --max-time 120 -X POST http://localhost:8000/modules/pathfinder/foundry/stats/rebuild \
+  -H "X-Sentinel-Key: $(cat secrets/sentinel_api_key)" \
+  -H "Content-Type: application/json" \
+  -d '{"inbox_dir":"/vault/inbox","include_imported":true}'
+```
+
+---
+
 ## Verify and keep `vault/inbox/` for future exports
 
-- Verify the archived chat transcript in `mnemosyne/pf2e/sessions/foundry-chat/<date>/`, NPC `## Foundry Chat History` sections in `mnemosyne/pf2e/npcs/`, and player chat timelines in `mnemosyne/pf2e/players/`.
+- Verify the archived chat transcript in `mnemosyne/pf2e/sessions/foundry-chat/<date>/`, NPC `## Foundry Chat History` sections in `mnemosyne/pf2e/npcs/`, player chat timelines in `mnemosyne/pf2e/players/`, and the campaign ledger at `mnemosyne/pf2e/stats/campaign-ledger.md`.
 - Remove any temporary `vault/inbox-actors/` folder once actors are imported, **but keep `vault/inbox/` intact** — `.foundry_chat_import_state.json` and the `*_imported` file markers prevent duplicate writes when you drop in a newer cumulative Forge export later.
-- Search or summarize imported chat anytime in `#pathfinder` with `:pf foundry search <query>` or `:pf foundry summarize <query>`.
+- Search, summarize, or inspect campaign stats anytime in `#pathfinder` with `/pf foundry search query:<query>`, `/pf foundry summarize query:<query>`, and `/pf stats` (add `bard:true` for a Bard's Tally narrative summary).

@@ -11,12 +11,12 @@ Sentinel of Mnemosyne versions and releases each component independently from a 
 
 | Scope / Component | Name | Version | Tag prefix | Path | Version files | Dependencies | Distribution / Docker image |
 |---|---|---|---|---|---|---|---|
-| `solution` | Sentinel of Mnemosyne | `0.58.2` | `sentinel-v*` | `.` | `release-components.json` | all | All 4 GHCR images (`:sentinel-v*`, `:latest`) + deploy bundle + `sentinel-shared` wheel/sdist |
-| `core` | Sentinel Core | `0.57.3` | `core-v*` (legacy `v*`) | `sentinel-core` | `sentinel-core/pyproject.toml`, `sentinel-core/app/main.py` | `shared` | `ghcr.io/the-artificer-of-ciphers-llc/sentinel-core` |
+| `solution` | Sentinel of Mnemosyne | `0.59.4` | `sentinel-v*` | `.` | `release-components.json` | all | All 4 GHCR images (`:sentinel-v*`, `:latest`) + deploy bundle + `sentinel-shared` wheel/sdist |
+| `core` | Sentinel Core | `0.58.1` | `core-v*` (legacy `v*`) | `sentinel-core` | `sentinel-core/pyproject.toml`, `sentinel-core/app/main.py` | `shared` | `ghcr.io/the-artificer-of-ciphers-llc/sentinel-core` |
 | `shared` | Sentinel Shared Library | `0.2.2` | `shared-v*` | `shared` | `shared/pyproject.toml` | — | Python wheel + sdist (`sentinel_shared-*.whl`) installed in all 4 images |
-| `discord` | Discord Interface | `0.6.2` | `discord-v*` | `interfaces/discord` | `interfaces/discord/pyproject.toml` | `shared` | `ghcr.io/the-artificer-of-ciphers-llc/sentinel-discord` |
-| `pathfinder` | Pathfinder 2e Module | `1.3.3` | `pathfinder-v*` | `modules/pathfinder` | `modules/pathfinder/pyproject.toml`, `modules/pathfinder/app/main.py` | `shared` | `ghcr.io/the-artificer-of-ciphers-llc/sentinel-pathfinder` |
-| `music` | Music Lesson Module | `0.6.0` | `music-v*` | `modules/music` | `modules/music/pyproject.toml`, `modules/music/app/main.py` | `shared` | `ghcr.io/the-artificer-of-ciphers-llc/sentinel-music` |
+| `discord` | Discord Interface | `0.8.0` | `discord-v*` | `interfaces/discord` | `interfaces/discord/pyproject.toml` | `shared` | `ghcr.io/the-artificer-of-ciphers-llc/sentinel-discord` |
+| `pathfinder` | Pathfinder 2e Module | `1.4.0` | `pathfinder-v*` | `modules/pathfinder` | `modules/pathfinder/pyproject.toml`, `modules/pathfinder/app/main.py` | `shared` | `ghcr.io/the-artificer-of-ciphers-llc/sentinel-pathfinder` |
+| `music` | Music Lesson Module | `0.7.0` | `music-v*` | `modules/music` | `modules/music/pyproject.toml`, `modules/music/app/main.py` | `shared` | `ghcr.io/the-artificer-of-ciphers-llc/sentinel-music` |
 
 Notes:
 - `pathfinder` also ships the Foundry client asset `modules/pathfinder/foundry-client/sentinel-connector.zip` (`module.json` at `1.1.0`).

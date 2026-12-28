@@ -12,7 +12,7 @@ If you already ran Sentinel's older `:cmd`-only Discord bot (`v0.5.x` or earlier
 2. Under **OAuth2 → URL Generator**, re-generate the invite link with `bot` + `applications.commands` if you previously invited the bot without `applications.commands`, and re-authorize it on your server.
 3. Keep your existing `secrets/discord_bot_token` and set `DISCORD_MESSAGE_CONTENT=auto` (plus `DISCORD_DEV_GUILD_ID=<your_server_id>` for instant command sync during rollout) in `.env`.
 4. Pull and recreate `discord-bot` (`docker compose -f docker-compose.ghcr.yml pull discord-bot && docker compose -f docker-compose.ghcr.yml up -d discord-bot`).
-5. Confirm `/sen`, `/vault`, `/music`, `/pf`, and the three **Apps** context menus appear in Discord while existing `:cmd` thread commands continue working.
+5. Confirm `/sen`, `/vault`, `/music`, `/pf`, `/channel`, and the three **Apps** context menus appear in Discord while existing `:cmd` thread commands continue working.
 
 ---
 
@@ -20,14 +20,14 @@ If you already ran Sentinel's older `:cmd`-only Discord bot (`v0.5.x` or earlier
 
 1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and select (or create) your Sentinel application.
 2. Under **Installation**:
-   - Enable **Guild Install** and **User Install** (so `/sen`, `/vault`, `/music`, and `/pf` work in servers, DMs, and private channels).
+   - Enable **Guild Install** and **User Install** (so `/sen`, `/vault`, `/music`, `/pf`, and `/channel` work in servers, DMs, and private channels).
    - Under **Default Install Settings**, ensure the **Guild Install** scopes include `bot` and `applications.commands`, and **User Install** includes `applications.commands`.
 3. Under **Bot**:
    - Copy the **Bot Token** into `secrets/discord_bot_token` (or `DISCORD_BOT_TOKEN` in `.env` if not using Docker secrets).
    - **Privileged Gateway Intents:** `Message Content Intent` is **optional**.
      - Leave it **disabled** if you want a zero-intent deployment (slash commands, context menus, Bot DMs, `@Sentinel` mentions, and `Reply` / `Reply in Scene` buttons all work without it).
      - Enable it **only** if you want legacy `:command` prefixes and bare `:` thread replies to continue working alongside Interactions.
-4. Under **OAuth2 → URL Generator**, select `bot` + `applications.commands`, grant `Send Messages`, `Send Messages in Threads`, `Create Public Threads`, `Attach Files`, `Embed Links`, and `Read Message History`, then invite the bot to your server.
+4. Under **OAuth2 → URL Generator**, select `bot` + `applications.commands`, grant `Send Messages`, `Send Messages in Threads`, `Create Public Threads`, `Add Reactions`, `Attach Files`, `Embed Links`, `Read Message History`, and optionally `Manage Webhooks` (for `/channel bind` persona webhooks), then invite the bot to your server.
 
 ---
 
@@ -77,6 +77,7 @@ SENTINEL_ADMIN_USER_IDS=
 
 3. Verify the zero-intent baseline in Discord:
    - Run `/sen prompt:Hello Sentinel` in a server channel or DM.
+   - Mention `@Sentinel` in an allowed channel and confirm the bot cycles through progress reactions (`👀` → `🧠` → `✍️`, or `❌` on error).
    - Right-click any message → **Apps → Capture to Vault** (or **Ask Sentinel**).
    - Click the inline **Reply** button on a bot response to verify Modals V2 and `ActionToken` verification.
 
@@ -96,14 +97,17 @@ If `MESSAGE_CONTENT` is enabled (`DISCORD_MESSAGE_CONTENT=auto` or `enabled`), e
 | `:onboard` | `/vault onboard` | Opens 2-step Modals V2 onboarding flow |
 | `:check` / `:stats` / `:graph` | `/vault check`, `/vault stats`, `/vault graph` | Direct subcommands |
 | `:vault-sweep` / `:pipeline` / `:ralph` / `:migrate` | `/vault ops sweep`, `/vault ops pipeline <mode>`, `/vault ops migrate` | Admin-gated via `SENTINEL_ADMIN_USER_IDS` |
+| *(new)* | `/channel bind\|status\|unbind\|list` | Assign a channel domain/personality (`second_brain`, `pathfinder`, `music`, `general`) |
 | `:music practice` / `lesson` / `idea` / `routine` | `/music practice`, `/music lesson`, `/music idea`, `/music routine ...` | Full typed options + `history`, `stats`, `status` |
+| `:music listens` / `enrich` / `discogs` / `want` / `recs` | `/music listens`, `/music enrich`, `/music discogs`, `/music want`, `/music recs` | ListenBrainz + Discogs discovery |
 | `:pf harvest` / `:pf npc ...` / `:pf session ...` | `/pf harvest`, `/pf npc ...`, `/pf session ...` | `/pf npc import` uses native Modal V2 `FileUpload` (up to 20 MiB) |
+| `:pf foundry search` / `summarize` / `stats` | `/pf foundry search`, `/pf foundry summarize`, `/pf stats [player] [bard]` | Search/summarize imported chat and render campaign stats or Bard's Tally |
 | `:pf rule ...` / `:pf player ...` | `/pf rule ...`, `/pf player ...` | Includes **Reply in Scene** inline button |
 | `:pf ingest` / `:pf foundry import-messages` | `/pf admin ingest`, `/pf admin foundry-import` | Admin-gated via `SENTINEL_ADMIN_USER_IDS` |
 
 ### Lock in zero-intent mode when ready
 
-Once your server members have switched to `/sen`, `/vault`, `/music`, `/pf`, and the three context menus:
+Once your server members have switched to `/sen`, `/vault`, `/music`, `/pf`, `/channel`, and the three context menus:
 
 1. Set `DISCORD_MESSAGE_CONTENT=disabled` in `.env`.
 2. Restart the Discord container (`./sentinel.sh --discord up -d`).

@@ -1,7 +1,7 @@
 # About the Music module architecture
 
 **Type:** Explanation (Diataxis)
-**Version audit:** Music module `v0.6.0` (Phases 48–57)
+**Version audit:** Music module `v0.7.0` (Phases 48–57+)
 
 The Music Lesson Tracker (`music-module`) is a standalone FastAPI **Module** that registers with Sentinel Core over `POST /modules/register` and persists practice logs, lesson notes, song ideas, routines, and goals directly under `music/` in the Obsidian vault. Rather than embedding music logic inside Sentinel Core or adding a separate database, its design concentrates domain invariants into a small number of deep **Modules** placed at clean **Seams**.
 
@@ -48,9 +48,13 @@ Avoiding native C extensions and ML audio stacks (`numpy`, `scipy`, `librosa`, `
 
 ## Feature-flagged, fail-soft external seams for ListenBrainz and Discogs
 
-External music services—`ListenBrainzClient` (`app/integrations/listenbrainz.py`) and `DiscogsClient` (`app/integrations/discogs.py`)—sit behind explicit feature flags (`MUSIC_LISTENBRAINZ_ENABLED` and `MUSIC_DISCOGS_ENABLED`, both `false` by default) as fail-soft **Adapters** over `httpx`.
+External music services—`ListenBrainzClient` (`app/integrations/listenbrainz.py`) and `DiscogsClient` (`app/integrations/discogs.py`)—sit behind explicit feature flags (`MUSIC_LISTENBRAINZ_ENABLED` and `MUSIC_DISCOGS_ENABLED`, both `false` by default) as fail-soft **Adapters** over `httpx` with `15s` default timeouts and exception-class error fallbacks.
 
 Because third-party APIs require user tokens, enforce rate limits, and may be unreachable in offline or local-only deployments, neither **Adapter** is allowed to raise into core practice workflows. When disabled, unconfigured, or unreachable, both clients degrade to empty or unavailable responses so practice logging, history queries, and local audio tools continue uninterrupted.
+
+For paired recommendations (`/discovery/recommendations` and `/music recs`), naive single-pass Discogs queries surface multiple vinyl/CD pressings of the exact album you just played. To turn recent listens into genuine music discovery, `find_paired_recommendations()` uses a two-stage pipeline:
+1. **Deduplication & diverse seeding:** `_dedupe_releases()` collapses duplicate pressings by `master_id` and normalized `Artist - Album` title (stripping edition suffixes and Discogs numeric disambiguators), while `_round_robin_merge()` interleaves up to 8 distinct listen seeds (prioritizing distinct artists first).
+2. **Two-stage style/genre discovery:** Stage 1 extracts each seed's Discogs `style` and `genre`; Stage 2 searches Discogs by those tags (`sort=have`, `sort_order=desc`), excludes already-listened albums/artists and `Various` compilations, caps per-artist repetition (`max_per_artist=2`), and falls back gracefully to deduplicated direct matches when no style/genre tags exist.
 
 ---
 
