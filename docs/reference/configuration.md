@@ -1,7 +1,7 @@
 # Configuration reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.56.1`, Discord interface `v0.5.0`, Pathfinder module `v1.2.0`, Music module `v0.6.0`, Shared `v0.1.0`
+**Version audit:** Sentinel Core `v0.58.1`, Discord interface `v0.8.0`, Pathfinder module `v1.4.0`, Music module `v0.7.0`, Shared `v0.2.2` (`sentinel-v0.59.4`)
 
 Non-secret runtime settings are loaded from `.env` via `pydantic-settings` (and `os.environ` in the Discord interface). Secret values are read from Docker secret files under `/run/secrets/<name>` (mapped from `./secrets/<name>` in `docker-compose.yml`), falling back to environment variables for local development.
 
@@ -20,6 +20,11 @@ For setup steps, see [How to install and run Sentinel](../how-to/install.md) and
 | `secrets/mlx_serve_api_key` | no | Core | Optional `mlx-serve` bearer token |
 | `secrets/llamacpp_api_key` | no | Core | Optional `llama.cpp` (`llama-server`) bearer token |
 | `secrets/anthropic_api_key` | no | Core | Anthropic API key (required when `AI_PROVIDER=claude` or `AI_FALLBACK_PROVIDER=claude`) |
+| `secrets/ai_api_key` | no | Core | Optional bearer token for `AI_BASE_URL` |
+| `secrets/ai_fallback_api_key` | no | Core | Optional bearer token for `AI_FALLBACK_BASE_URL` |
+| `secrets/judge_api_key` | no | Core | Optional bearer token for `JUDGE_BASE_URL` |
+| `secrets/listenbrainz_token` | no | Music | Optional ListenBrainz user token (`/run/secrets/listenbrainz_token`) |
+| `secrets/discogs_token` | no | Music | Optional Discogs personal access token (`/run/secrets/discogs_token`) |
 | `secrets/alpaca_paper_api_key` | no | Core (future Trader) | Alpaca paper trading API key |
 | `secrets/alpaca_paper_secret_key` | no | Core (future Trader) | Alpaca paper trading secret key |
 | `secrets/alpaca_live_api_key` | no | Core (future Trader) | Alpaca live trading API key |
@@ -169,12 +174,12 @@ Defined in `modules/music/app/config.py` and `modules/music/app/integrations/`.
 | `SENTINEL_API_KEY` | *(required)* | Fallback if `secrets/sentinel_api_key` is absent |
 | `OBSIDIAN_BASE_URL` | `http://host.docker.internal:27123` | Obsidian Local REST API URL |
 | `OBSIDIAN_API_KEY` | `""` | Obsidian REST API bearer token |
-| `LISTENBRAINZ_USER` | `""` | Optional ListenBrainz username for discovery (`:music` / `/discovery/listenbrainz`) |
+| `LISTENBRAINZ_USER` | `""` | Optional ListenBrainz username for discovery (`/music` / `/discovery/listenbrainz`, `15s` default HTTP timeout) |
 | `MUSIC_LISTENBRAINZ_ENABLED` | `false` | Feature flag enabling ListenBrainz background polling and discovery enrichment |
 | `LISTENBRAINZ_POLL_INTERVAL_SECONDS` | `300` | Background ListenBrainz poll interval in seconds (when `MUSIC_LISTENBRAINZ_ENABLED=true`) |
 | `LISTENBRAINZ_TOKEN` | `""` | Optional ListenBrainz user token; set in `.env` for `docker-compose.ghcr.yml` (or `/run/secrets/listenbrainz_token` / `LISTENBRAINZ_TOKEN_FILE` when mounted) |
 | `MUSIC_DISCOGS_ENABLED` | `false` | Feature flag enabling Discogs wantlist and release discovery |
-| `DISCOGS_USERNAME` | `""` | Optional Discogs username for wantlist discovery (`/discovery/discogs`) |
+| `DISCOGS_USERNAME` | `""` | Optional Discogs username for wantlist discovery (`/discovery/discogs`, `15s` default HTTP timeout) |
 | `DISCOGS_TOKEN` | `""` | Optional Discogs personal access token; set in `.env` for `docker-compose.ghcr.yml` (or `/run/secrets/discogs_token` / `DISCOGS_TOKEN_FILE` when mounted) |
 
 ---

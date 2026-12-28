@@ -1,5 +1,7 @@
 # How to troubleshoot the Foundry module
 
+Problem/solution pairs for Sentinel Connector and Foundry chat/stats imports. For first-time setup, see [Set up Sentinel Connector for the first time](../tutorial/foundry-first-setup.md); for full world exports, see [How to import a Foundry / Forge world export](import-foundry-world-export.md).
+
 ---
 
 ## No Discord embed appears after a roll
@@ -8,10 +10,10 @@
 2. **Check the module settings** — in Foundry Settings → Module Settings → Sentinel Connector, verify the API Key matches `cat ~/sentinel/secrets/sentinel_api_key`.
 3. **Check Sentinel logs:**
    ```bash
-   docker compose logs pf2e-module --tail=30
+   docker compose -f docker-compose.ghcr.yml logs pf2e-module --tail=30
    ```
    Look for lines starting with `ERROR` or `422 Unprocessable Entity`.
-4. **Is LM Studio running?** Open LM Studio, go to Local Server, and confirm the server is started. If not, start it and wait 10 seconds before rolling again.
+4. **If using a local LLM such as LM Studio:** open LM Studio, go to Local Server, and confirm the server is started. If not, start it and wait 10 seconds before rolling again.
 
 ---
 
@@ -55,3 +57,24 @@ Make sure Docker is running (`docker compose ps` shows healthy), and that your f
 ```bash
 sudo /usr/libexec/ApplicationFirewall/socketfilterfw --add /usr/bin/docker
 ```
+
+---
+
+## `/pf stats` reports empty stats or missing players after upgrading
+
+Rebuild `mnemosyne/pf2e/stats/campaign-ledger.md` from your staged export without re-writing chat transcripts:
+
+```bash
+curl -sS --max-time 120 -X POST http://localhost:8000/modules/pathfinder/foundry/stats/rebuild \
+  -H "X-Sentinel-Key: $(cat secrets/sentinel_api_key)" \
+  -H "Content-Type: application/json" \
+  -d '{"inbox_dir":"/vault/inbox","include_imported":true}'
+```
+
+---
+
+## Foundry v12+ export classifies zero rolls/IC lines or leaves speakers unmatched
+
+1. Ensure `pf2e-module` is `v1.4.0` or newer (required for Foundry v12+ `type="base"` / `style` and `rolls[]` classification).
+2. Import NPC actors first (`POST /modules/pathfinder/npc/import`) and restart `pf2e-module` so the roster cache is populated.
+3. Map Foundry speaker names/aliases to player slugs in `mnemosyne/pf2e/players/_aliases.json` before importing or rebuilding stats.

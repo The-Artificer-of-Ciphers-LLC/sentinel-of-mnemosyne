@@ -30,8 +30,8 @@ Discord limits global slash commands and flattens long lists into noisy autocomp
 
 - `/sen` handles general conversation and ephemeral (`private`) queries.
 - `/vault` exposes second-brain capture, triage, inspection, and `ops` administration.
-- `/music` exposes practice logging, lessons, ideas, and routines.
-- `/pf` exposes Pathfinder 2e NPCs, sessions, rules, player actions, and Foundry admin imports.
+- `/music` exposes practice logging, lessons, ideas, routines, and ListenBrainz/Discogs discovery (`listens`, `enrich`, `discogs`, `want`, `recs`).
+- `/pf` exposes Pathfinder 2e NPCs, sessions, rules, player actions, Foundry chat search/summarize, campaign/player stats (`stats`), and Foundry admin imports.
 - `/channel` (`bind`, `status`, `unbind`, `list`) manages per-channel domain bindings and persona settings via Modals V2.
 
 Inside the bot, `SurfaceRouter` enforces per-channel `ChannelBinding` boundaries across every slash command, Message Context Menu, `@mention`, DM, and `ActionToken` button—blocking cross-domain commands with an ephemeral redirect card ([ADR-0012](../adr/0012-discord-surface-decomposition-and-persona-delivery.md)). Each command is registered with `allowed_installs(guilds=True, users=True)` and `allowed_contexts(guilds=True, dms=True, private_channels=True)`, allowing both server channels and personal DMs without extra configuration.
@@ -62,3 +62,7 @@ Foundry roll notifications (`/internal/notify`) and onboarding nudges target a c
 ### 6. Phase 1 Compatibility via `DISCORD_MESSAGE_CONTENT=auto`
 
 With `DISCORD_MESSAGE_CONTENT=auto` (the default), the bot attempts to connect with `message_content=True`. If Discord rejects the intent with Gateway close code `4014`, the bot logs a warning and automatically reconnects with `message_content=False`. When `has_message_content=True`, legacy `:cmd` prefixes and `:` thread replies continue to route alongside modern Interactions, giving teams a gradual migration path.
+
+### 7. Fail-Soft Message Progress Reactions (`MessageReactionLifecycle`)
+
+Local LLM responses can take several seconds, and free-form DMs, `@Sentinel` mentions, and `/sen` thread replies do not have Discord's built-in slash-command "thinking" indicator. To give immediate visual feedback without posting extra noise messages, `MessageReactionLifecycle` cycles emoji reactions on the triggering message (`👀` seen → `🧠` thinking → `✍️` writing → cleared on reply, or `❌` on error) alongside typing indicators. Reaction calls are strictly fail-soft so missing `Add Reactions` permissions never block a reply, while slash commands rely on Discord's native deferred thinking state.

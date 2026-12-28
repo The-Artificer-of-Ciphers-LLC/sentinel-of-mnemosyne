@@ -1,8 +1,8 @@
 # Your first Music practice workflow
 
-In this tutorial, we will start Sentinel with the Music module enabled, verify its health from Discord, log a guitar practice session, query piece history, generate a practice routine, inspect the resulting zero-orphan notes in Obsidian, and check your earned practice badges.
+In this tutorial, we will start Sentinel with the Music module enabled, verify its health from Discord, log a guitar practice session, query piece history, generate a practice routine, inspect the resulting zero-orphan notes in Obsidian, and check your practice stats.
 
-**Before you begin:** Complete the [Full Installation Walkthrough](full-install-walkthrough.md) so Sentinel Core, the Discord bot, and Obsidian are running, and ensure `MESSAGE_CONTENT` is enabled (`DISCORD_MESSAGE_CONTENT=auto` or `true` in `.env`) so `:music` commands work inside `/sen` threads.
+**Before you begin:** Complete the [Full Installation Walkthrough](full-install-walkthrough.md) so Sentinel Core, the Discord bot, and Obsidian are running. All `/music` slash commands work with zero privileged intents.
 
 ---
 
@@ -33,12 +33,12 @@ Wait until `sentinel-music` reports `Up (healthy)` before continuing.
 
 ---
 
-## Step 2 — Check `:music status`
+## Step 2 — Check `/music status`
 
-In an allowed Discord channel, start a `/sen` conversation (for example, `/sen prompt:Ready for music practice`) to open a thread, then post:
+In an allowed Discord channel (or `#music`), run:
 
 ```text
-:music status
+/music status
 ```
 
 **Expected output:**
@@ -47,16 +47,16 @@ In an allowed Discord channel, start a `/sen` conversation (for example, `/sen p
 Music module status: `ok`
 ```
 
-Notice that `:music` commands run inside `/sen` threads and route directly to the Music module through Sentinel Core.
+Notice that `/music` slash commands route directly to the Music module through Sentinel Core without requiring `MESSAGE_CONTENT`.
 
 ---
 
 ## Step 3 — Log a guitar practice session
 
-In the same `/sen` thread, log a 30-minute guitar session working on *Autumn Leaves* at 90 BPM toward a 110 BPM target:
+In the same channel, log a 30-minute guitar session working on *Autumn Leaves* at 90 BPM toward a 110 BPM target:
 
 ```text
-:music log guitar | 30 | pieces=Autumn Leaves@90/110 | focus=repertoire
+/music practice instrument:guitar minutes:30 pieces:Autumn Leaves@90/110 focus:repertoire
 ```
 
 **Expected output:**
@@ -74,7 +74,7 @@ Logged practice: **guitar** (30m) → `music/practice-log/YYYY-MM-DD-guitar.md`
 Check the recorded BPM progression and totals for *Autumn Leaves*:
 
 ```text
-:music history Autumn Leaves
+/music history piece:Autumn Leaves
 ```
 
 **Expected output:**
@@ -95,7 +95,7 @@ Notice how the module normalizes `"Autumn Leaves"` to the deterministic slug `au
 Generate and save a pedagogy-balanced 30-minute guitar routine:
 
 ```text
-:music routine guitar minutes=30
+/music routine build instrument:guitar minutes:30
 ```
 
 **Expected output:**
@@ -125,31 +125,28 @@ Because every generated note links back to its subtree index (`practice-log-inde
 
 ---
 
-## Step 7 — Check your practice badges
+## Step 7 — Check your practice stats
 
-Back in your `/sen` thread, check your deterministic achievement badges:
+In Discord, check your practice totals and streak:
 
 ```text
-:music badges
+/music stats
 ```
 
 **Expected output:**
 
 ```text
-**Practice Badges (1/18 earned)**
-**Earned:**
-- **Downbeat** — Complete your first practice session.
-**In Progress:**
-- Double Digits (10%)
+**Practice Stats**
+Sessions: **1** | Total: **30m** | Instruments: **guitar**
 ...
 ```
 
-You have now started the Music module, logged a structured practice session, queried deterministic piece history, generated a saved routine, verified zero-orphan vault notes, and unlocked your first badge.
+You have now started the Music module, logged a structured practice session, queried deterministic piece history, generated a saved routine, verified zero-orphan vault notes, and checked your practice stats.
 
 ---
 
 ## Next steps
 
-- [How to configure Music integrations, audio tools, DAW linking, and practice goals](../how-to/use-music-integrations-and-tools.md) — connect ListenBrainz, Discogs, audio analysis, DAW projects, and goals
+- [How to configure Music integrations, audio tools, DAW linking, and practice goals](../how-to/use-music-integrations-and-tools.md) — connect ListenBrainz (`/music listens`, `/music enrich`), Discogs (`/music discogs`, `/music want`, `/music recs`), audio analysis, DAW projects, and goals (plus legacy thread-only `:music badges`)
 - [Discord Command Reference](../reference/discord-commands.md) — full list of `:music` and `/music` commands and options
 - [About the Music module architecture](../explanation/music-module-architecture.md) — understand why history is separated from ambient Recall

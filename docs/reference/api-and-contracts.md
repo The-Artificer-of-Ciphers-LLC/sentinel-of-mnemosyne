@@ -1,7 +1,7 @@
 # Sentinel API and contracts reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.56.1`, Discord interface `v0.5.0`, Pathfinder module `v1.2.0`, Music module `v0.6.0`, Shared `v0.1.0`
+**Version audit:** Sentinel Core `v0.58.1`, Discord interface `v0.8.0`, Pathfinder module `v1.4.0`, Music module `v0.7.0`, Shared `v0.2.2` (`sentinel-v0.59.4`)
 **Scope:** HTTP APIs, message envelopes, module registration, container contracts, deployment files, and route inventory.
 
 For rationale, see [Architecture](../explanation/architecture.md). For vault paths, see [Obsidian Vault Layout](obsidian-vault.md). For environment variables, see [Configuration](configuration.md). For feature coverage, see [Feature Reference](features.md).
@@ -311,7 +311,11 @@ Pathfinder registers these routes:
 | `POST` | `/rule/list` | List cached rule topics |
 | `POST` | `/session` | Session verb router for `start`, `show`, and `end` |
 | `POST` | `/foundry/event` | Receive Foundry VTT events |
-| `POST` | `/foundry/messages/import` | Import Foundry chat logs |
+| `POST` | `/foundry/messages/import` | Import Foundry v11/v12+ chat logs and update stats ledger |
+| `POST` | `/foundry/search` | Search imported Foundry chat notes |
+| `POST` | `/foundry/summarize` | Summarize imported Foundry chat notes by query and/or date range |
+| `POST` | `/foundry/stats` | Query deterministic Foundry campaign/player stats and optional `WR-07` Bard's Tally (`player`, `narrative`, `ruleset_id`) |
+| `POST` | `/foundry/stats/rebuild` | Rebuild stats ledger from a Foundry inbox without rewriting chat notes (`inbox_dir`, `ruleset_id`, `include_imported`) |
 | `GET` | `/npcs/` | List Sentinel NPCs |
 | `GET` | `/npcs/{slug}/foundry-actor` | Return PF2e actor JSON for Foundry |
 | `POST` | `/ingest` | Bulk import a PF2e archive folder |
@@ -331,7 +335,7 @@ The Discord command reference maps these routes to `:pf` commands.
 
 ## Music Module Endpoints
 
-The `music-module` container (`v0.6.0`) registers as `music` and exposes 28 routes (all proxied under `/modules/music/...`):
+The `music-module` container (`v0.7.0`) registers `28` paths (`30` HTTP endpoints including `GET`/`POST` discovery routes) as `music`, all proxied under `/modules/music/...`:
 
 ### Health
 
@@ -374,7 +378,7 @@ The `music-module` container (`v0.6.0`) registers as `music` and exposes 28 rout
 | `GET` | `/discovery/discogs` | `GET /modules/music/discovery/discogs` | Discogs wantlist and similar release recommendations |
 | `POST` | `/discovery/discogs` | `POST /modules/music/discovery/discogs` | Query Discogs discovery with request body options |
 | `POST` | `/discovery/discogs/wantlist` | `POST /modules/music/discovery/discogs/wantlist` | Add a Discogs release to wantlist and enrich an idea note |
-| `POST` | `/discovery/recommendations` | `POST /modules/music/discovery/recommendations` | Paired ListenBrainz and Discogs recommendations |
+| `POST` | `/discovery/recommendations` | `POST /modules/music/discovery/recommendations` | Paired ListenBrainz + style/genre Discogs recommendations (title/`master_id` deduped, round-robin up to 8 seeds, `sort=have`, excludes listened albums/artists & `Various`, `15s` timeout) |
 
 ### Audio, Metronome, Tuner & Transcription
 
@@ -437,7 +441,7 @@ Optional secret files:
 | Deploy sample service | `discord-bot` |
 | Image | `ghcr.io/the-artificer-of-ciphers-llc/sentinel-discord:latest` |
 | Required secrets | `discord_bot_token`, `sentinel_api_key` |
-| Main command | `/sen` |
+| Main commands | `/sen`, `/vault`, `/music`, `/pf`, `/channel` slash roots + 3 message context menus |
 
 ### Pathfinder Module
 
@@ -469,36 +473,7 @@ The vault mount is read-write for import flows that need filesystem locks, marke
 
 ## Environment Variables
 
-Non-secret configuration belongs in `.env`; secrets belong in `secrets/`.
-
-| Variable | Used by | Purpose |
-|---|---|---|
-| `LMSTUDIO_BASE_URL` | Core | LM Studio `/v1` API base URL |
-| `MODEL_NAME` | Core | Core chat model without provider prefix |
-| `EMBEDDING_MODEL` | Core | Embedding model for recall/sweep |
-| `AI_PROVIDER` | Core | `lmstudio`, `claude`, `ollama`, `llamacpp`, or `mlx-serve` |
-| `AI_FALLBACK_PROVIDER` | Core | `lmstudio`, `claude`, `ollama`, `llamacpp`, `mlx-serve`, or `none` |
-| `MLX_SERVE_BASE_URL` | Core | `mlx-serve` `/v1` API base URL |
-| `LLAMACPP_BASE_URL` | Core | `llama.cpp` `/v1` API base URL |
-| `CLAUDE_MODEL` | Core | Claude model id |
-| `OBSIDIAN_API_URL` | Core | Obsidian Local REST API URL |
-| `OBSIDIAN_BASE_URL` | Pathfinder | Obsidian Local REST API URL |
-| `OBSIDIAN_API_KEY` | Pathfinder | Optional direct Obsidian REST bearer token |
-| `OBSIDIAN_VAULT_PATH` | Pathfinder | Host path mounted as `/vault` |
-| `LITELLM_MODEL` | Pathfinder | Module model with LiteLLM provider prefix |
-| `LITELLM_API_BASE` | Pathfinder | OpenAI-compatible model server URL |
-| `RULES_EMBEDDING_MODEL` | Pathfinder | Fallback embedding model label; Core's active `model` from `POST /embeddings` takes precedence |
-| `SESSION_AUTO_RECAP` | Pathfinder | Auto-recap setting for session end |
-| `SESSION_TZ` | Pathfinder | Timezone for session notes |
-| `SESSION_RECAP_MODEL` | Pathfinder | Optional recap model override |
-| `FOUNDRY_NARRATION_MODEL` | Pathfinder | Optional Foundry narration model override |
-| `DISCORD_BOT_INTERNAL_URL` | Pathfinder | Internal Discord notification service URL |
-| `DISCORD_ALLOWED_CHANNELS` | Discord | Comma-separated channel allowlist |
-| `DISCORD_NOTIFY_CHANNEL_ID` | Discord | Foundry notification channel override |
-| `SENTINEL_ADMIN_USER_IDS` | Core, Discord | Admin allowlist for destructive operations |
-| `CORS_ALLOW_ORIGINS` | Core | Explicit browser origins |
-| `CORS_ALLOW_ORIGIN_REGEX` | Core | Regex browser origins, typically Forge |
-| `LOG_LEVEL` | All Python services | Logging verbosity |
+Non-secret configuration belongs in `.env`; secrets belong in `secrets/`. See [Configuration reference](configuration.md) for the complete inventory of environment variables, defaults, and secret files across all services.
 
 ---
 

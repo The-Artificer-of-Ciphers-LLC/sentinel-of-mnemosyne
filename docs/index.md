@@ -51,7 +51,7 @@ Authoritative, neutral technical descriptions.
 | [Feature reference](reference/features.md) | Shipped capabilities and component versions |
 | [Configuration reference](reference/configuration.md) | Environment variables, defaults, and secret files across all services |
 | [API and contracts reference](reference/api-and-contracts.md) | Sentinel Core HTTP API, message envelope schema, module protocol, and container contracts |
-| [Discord Command Reference](reference/discord-commands.md) | Every `/sen` command, second-brain verb, and `:pf` command with examples |
+| [Discord Command Reference](reference/discord-commands.md) | Every `/sen`, `/vault`, `/music`, `/pf`, and `/channel` slash command, context menu, and legacy `:pf`/`:music` verb |
 | [Obsidian vault reference](reference/obsidian-vault.md) | Vault directory structure, frontmatter/schema conventions, and sweep protection |
 | [Foundry secrets and port reference](reference/foundry-secrets-and-ports.md) | Secret file names and port assignments for Foundry |
 | [Release components and CI/CD reference](reference/release-components.md) | `release-components.json` manifest, `scripts/release.py`, workflows, and security settings |
@@ -65,11 +65,11 @@ Background reading that builds conceptual understanding—context, trade-offs, a
 | Doc | Purpose |
 |---|---|
 | [Architecture](explanation/architecture.md) | How the components fit together, design decisions, and request flow |
-| [About the Discord interaction model](explanation/discord-interaction-model.md) | Why Sentinel uses 5 slash roots, `SurfaceRouter`, context menus, Components V2, `ActionToken`, and Webhook delivery |
+| [About the Discord interaction model](explanation/discord-interaction-model.md) | Why Sentinel uses 5 slash roots, `SurfaceRouter`, `MessageReactionLifecycle`, context menus, Components V2, `ActionToken`, and Webhook delivery |
 | [About channel-scoped personalities and 2nd-brain isolation](explanation/channel-personalities-and-isolation.md) | Why `ChannelGateway`, `SpaceScope`, `PersonalityEngine`, and single-bot Webhooks isolate 2nd-brain memory |
 | [About second-brain memory](explanation/second-brain-memory.md) | Recall tiers, `SemanticRecall` sidecar, PARA taxonomy, and the 6 Rs pipeline |
 | [About the multi-module release strategy](explanation/release-strategy.md) | Independent component versioning, `shared/` propagation, and 4-checkpoint releases |
-| [About the Music module architecture](explanation/music-module-architecture.md) | Deterministic `HIST-04` vs `RCL-01`, deep note mutation (`app/notes.py`), Pitfall-8 guardrails, stdlib DSP, fail-soft seams, and AST contract parity |
+| [About the Music module architecture](explanation/music-module-architecture.md) | Deterministic `HIST-04` vs `RCL-01`, deep note mutation (`app/notes.py`), Pitfall-8 guardrails, stdlib DSP, fail-soft two-stage Discogs discovery, and AST contract parity |
 
 ---
 
@@ -91,6 +91,7 @@ Background reading that builds conceptual understanding—context, trade-offs, a
 | [ADR-0012](adr/0012-discord-surface-decomposition-and-persona-delivery.md) | Discord Surface Decomposition & Persona Delivery |
 | [Product Requirements Document](PRD-Sentinel-of-Mnemosyne.md) | Vision, module specs, and milestone definitions |
 | [Roadmap](../ROADMAP.md) | High-level milestone status and upcoming releases |
+| [Multi-Ruleset RPG Module & Foundry Chat Statistics](plans/RPG-MODULE-AND-CHAT-STATS.md) | 3-Tier Ruleset Strategy, Phase 1–5 RPG seam (`VaultNamespace`, `RulesetAdapter`), and Foundry v12+ `CampaignStats` + Bard's Tally |
 | [Release Audit & Roadmap 2026](plans/RELEASE-AUDIT-AND-ROADMAP-2026.md) | Detailed feature audit, gap plan, and `v0.6.0`–`v1.0.0` roadmap |
 | [Backlog Parallel Execution Plan](plans/BACKLOG-PARALLEL-EXECUTION-PLAN.md) | Parallelized PR-first execution waves, dependency DAG, and file-ownership matrix |
 | [Finalization Plan (Operator, Org & Downstream)](plans/FINALIZATION-PLAN-OTHER-AREAS.md) | Live cutovers, GitHub org/ruleset setup, release cuts, and `v0.7.0`–`v1.0.0` gates |

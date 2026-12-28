@@ -1,7 +1,7 @@
 # Obsidian vault reference
 
 **Type:** Reference (Diataxis)
-**Version audit:** Sentinel Core `v0.55.0`, Pathfinder module `v1.1.3`, Music module `v0.6.0`
+**Version audit:** Sentinel Core `v0.58.1`, Pathfinder module `v1.4.0`, Music module `v0.7.0` (`sentinel-v0.59.4`)
 
 Sentinel uses an Obsidian vault as its system of record. The vault remains plain markdown owned by the operator. Sentinel Core and modules access it through the Obsidian Local REST API, and Pathfinder also mounts the vault at `/vault` for archive and Foundry import flows.
 
@@ -127,9 +127,9 @@ Raw capture lands in `inbox/`. The 6 Rs pipeline Reduces inbox content into born
 
 Operational and temporal content — journal entries, accomplishments, observations, and tensions — lives under `ops/`: `ops/journal/{YYYY-MM-DD}/`, `ops/accomplishments/`, `ops/observations/`, and `ops/tensions/`, alongside the existing `ops/sessions/`, `ops/sweeps/`, and `ops/reminders.md`. `ops/` content is excluded from warm recall.
 
-## Migration Cutover
+## Vault Namespace Invariant
 
-The Phase 47 one-shot `:migrate` command physically relocated any pre-existing flat-7 vault content into the PARA/ops structure: `journal/` and `accomplishments/` moved directly into `ops/` with embeddings preserved, and `learning/` and `references/` were folded into born-compliant `notes/{claim-slug}.md` via the Reduce pipeline. Wikilinks were rewritten to match, and the migration rolls back atomically on failure. There is zero grandfathering — a vault that has run the live migration has no flat-7 `journal/`, `accomplishments/`, `learning/`, or `references/` note content remaining at the top level.
+Top-level vaults use the PARA + `ops/` layout (`notes/` for knowledge notes, `ops/` for temporal logs, and `inbox/` for raw staging). Legacy flat-7 directories (`journal/`, `accomplishments/`, `learning/`, `references/`) are not part of active vaults. For rationale and cutover details, see [About second-brain memory](../explanation/second-brain-memory.md).
 
 ---
 
@@ -172,7 +172,7 @@ Live sweeps also require runtime model readiness. Dry-runs do not mutate the vau
 
 ## Pathfinder Vault Layout
 
-The Pathfinder module writes under:
+The Pathfinder module resolves all paths via `VaultNamespace.pf2e_legacy()` (`app/rpg_system.py`; see [Multi-Ruleset RPG Module & Foundry Chat Statistics](../plans/RPG-MODULE-AND-CHAT-STATS.md)) under:
 
 ```text
 mnemosyne/pf2e/
@@ -187,6 +187,7 @@ Primary paths:
 | `mnemosyne/pf2e/rulings/` | Cached PF2e rulings |
 | `mnemosyne/pf2e/sessions/YYYY-MM-DD.md` | Session notes |
 | `mnemosyne/pf2e/sessions/foundry-chat/` | Foundry chat import reports |
+| `mnemosyne/pf2e/stats/campaign-ledger.md` | Idempotent Foundry campaign & player stats ledger (Markdown summary + fenced `sentinel-stats-ledger` JSON) |
 | `mnemosyne/pf2e/ingest-reports/` | PF2e archive import reports |
 | `mnemosyne/pf2e/players/_aliases.json` | Optional Discord user id to readable slug mapping |
 | `mnemosyne/pf2e/players/_drafts/` | Multi-step onboarding drafts |
@@ -204,7 +205,7 @@ Per-player routes enforce path-prefix isolation so one player's writes do not la
 
 ## Music Module Vault Layout
 
-The Music module (`v0.6.0`) seeds a zero-orphan 4-note hub mesh under `music/` on startup and writes structured practice, lesson, idea, routine, and goal notes:
+The Music module (`v0.7.0`) seeds a zero-orphan 4-note hub mesh under `music/` on startup and writes structured practice, lesson, idea, routine, and goal notes:
 
 | Path | Purpose |
 |---|---|

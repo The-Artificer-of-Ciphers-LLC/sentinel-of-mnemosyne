@@ -33,12 +33,20 @@ All application commands are registered with `allowed_installs(guilds=True, user
 | | `routine build <instrument> [minutes] [level] [focus]` | Generate a structured practice routine |
 | | `routine list` | List saved practice routines |
 | | `routine feedback <slug> <notes> [rating]` | Submit feedback on a routine |
-| | *(Extended `v0.6.0` commands)* | Available via `:music` (multi-week plans, discovery, audio, DAW, badges, goals) |
+| | `listens [count=10] [username]` | Fetch recent ListenBrainz listens and MBID recommendations |
+| | `enrich <note_path> [count=5] [username]` | Attach recent ListenBrainz listens to a vault note |
+| | `discogs [query] [release] [limit=10] [username]` | Query Discogs wantlist and deduplicated similar releases |
+| | `want <release_id> [notes] [idea] [rating]` | Add a release to Discogs wantlist (and optionally link an idea note) |
+| | `recs [count=10] [limit=10]` | Get paired ListenBrainz + style/genre-matched Discogs recommendations |
+| | *(Extended commands via `:music`)* | Multi-week plans, audio, DAW, badges, and goals |
 | `/pf` | `harvest <monsters>` | Generate PF2e monster harvesting DCs and craftables |
 | | `npc show \| stat \| say \| create \| update \| relate \| export \| import` | Manage NPCs, generate dialogue, export Foundry JSON, or import via Modal V2 `FileUpload` |
 | | `session start \| log \| undo \| show \| end` | Track PF2e session logs and recaps |
 | | `rule ask \| show \| history \| list` | Query PF2e Remaster rules and inspect cached rulings |
 | | `player onboard \| note \| ask \| npc \| recall \| todo \| style` | Per-player onboarding and isolated memory (`players/{slug}/`) |
+| | `foundry search <query> [date_from] [date_to] [limit=10]` | Search imported Foundry chat logs |
+| | `foundry summarize [query] [date_from] [date_to] [limit=20]` | Summarize imported Foundry chat logs |
+| | `stats [player] [bard=False]` | Show Foundry campaign/player statistics and optional Bard's Tally |
 | | `admin ingest \| foundry-import` | *(Admin)* Archive ingest and Foundry chat-log import |
 | `/channel` | `bind` | *(Admin)* Open a Modals V2 form to bind the current channel to a `domain_id`, `persona_id`, and `arscontexta` dimensions |
 | | `status` | Show the current channel's resolved `domain_id`, `persona_id`, `display_name`, and `access_mode` |
@@ -55,9 +63,10 @@ Right-click (or long-press) any Discord message → **Apps**:
 | `Ask Sentinel` | Sends the target message to `/sen` for analysis or response |
 | `Log to PF2e Session` | Appends the target message to the active Pathfinder 2e session log |
 
-### 3. Direct Messages, `@Sentinel` Mentions & Interactive Buttons
+### 3. Direct Messages, `@Sentinel` Mentions, Progress Reactions & Interactive Buttons
 
 - **Bot DMs and `@Sentinel` mentions:** Route straight to Sentinel Core chat without requiring `MESSAGE_CONTENT`.
+- **Fail-soft progress reactions (`MessageReactionLifecycle`):** On DMs, `@Sentinel` mentions, and `/sen` thread replies, the bot adds and clears status reactions (`👀` seen → `🧠` thinking → `✍️` writing → cleared on reply, or `❌` on error). Missing `Add Reactions` permissions fail soft without blocking the reply. Slash commands use Discord's native deferred thinking state instead.
 - **Inline buttons (`Reply`, `Reply in Scene`):** Open Modals V2 for follow-up input and carry a signed stateless `ActionToken`.
 
 ### 4. Per-Channel Domain Gating (`SurfaceRouter`)
@@ -94,7 +103,7 @@ Right-click (or long-press) any Discord message → **Apps**:
 When `MESSAGE_CONTENT` is enabled (`DISCORD_MESSAGE_CONTENT=auto` with Portal intent enabled, or `enabled`), the bot also dispatches `:`-prefixed commands inside `/sen` threads:
 
 - `:<subcommand>` — second-brain capture/recall verbs documented in [/sen Subcommands](#sen-subcommands).
-- `:pf <noun> <verb> ...` — Pathfinder 2e module commands (`npc`, `harvest`, `rule`, `session`, `ingest`, `cartosia`, `foundry`, `player`).
+- `:pf <noun> <verb> ...` — Pathfinder 2e module commands (`npc`, `harvest`, `rule`, `session`, `ingest`, `cartosia`, `foundry`, `player`, `stats`).
 - `:music <subcommand> ...` — Music module commands (`help`, `status`, `practice`/`log`, `lesson`, `idea`, `history`, `stats`/`streak`, `routine`, `routines`, `listens`, `enrich`, `discogs`, `want`, `recs`, `metronome`, `tap`, `tuner`, `audio`, `daw`, `badges`, `goals`/`goal`).
 - Plain text (no `:` prefix) inside a `/sen` thread — routed straight to the AI for free-form conversation.
 
@@ -471,7 +480,7 @@ Search or summarize imported Foundry chat logs under `mnemosyne/pf2e/sessions/fo
 
 #### `:pf foundry import-messages <inbox_dir> [--dry-run|--live] [--limit N]` (admin only)
 
-Import a Foundry chat log dump from disk. Dry-run reports counts; live writes report notes plus per-player and per-NPC projections.
+Import a Foundry chat log dump from disk (v11 NeDB and v12+ LevelDB `type="base"` / `style` + `rolls[]` exports). Dry-run reports counts; live writes chat-import notes, per-player/per-NPC projections, and updates `mnemosyne/pf2e/stats/campaign-ledger.md`.
 
 | Flag | Effect (default: `--dry-run`) |
 |------|--------------------------------|
@@ -504,6 +513,15 @@ Dry-run mode reports projection metrics (player_updates, npc_updates, unmatched_
 - `npcs/{npc_slug}.md` — appends a row to `## Foundry Chat History` on existing NPC notes (created if missing).
 
 Idempotency is per-record per-target — re-running a live import on the same inbox produces zero new writes (FCM-04). The dedupe state is stored in-place at `<inbox_dir>/.foundry_chat_import_state.json` with three arrays: `imported_keys`, `player_projection_keys`, `npc_projection_keys`.
+
+### `:pf stats [player] [--bard]` *(alias `:pf foundry stats`)*
+
+Query deterministic Foundry campaign or player statistics from `mnemosyne/pf2e/stats/campaign-ledger.md` (`POST /modules/pathfinder/foundry/stats`).
+
+| Flag / Arg | Effect |
+|---|---|
+| `[player]` | Filter to a canonical character/player (unifies multi-year aliases via `speaker.actor` and `_aliases.json`) |
+| `--bard` | Append a `WR-07`-grounded **Bard's Tally** narrative summary generated strictly from the deterministic ledger and top highlights |
 
 ### `:pf ingest` / `:pf cartosia`
 
@@ -740,5 +758,6 @@ For diagnostic steps and fixes, see [How to troubleshoot the Discord interface](
 ## See Also
 
 - [Foundry VTT First Setup](../tutorial/foundry-first-setup.md) — Foundry VTT module installation.
-- `.planning/REQUIREMENTS.md` — full PVL-* / FCM-* requirement IDs.
-- `.planning/phases/37-pf2e-per-player-memory/37-CONTEXT.md` — Phase 37 architecture map and decision history.
+- [Obsidian vault reference](obsidian-vault.md) — Vault namespaces, `players/{slug}/` isolation, and `stats/campaign-ledger.md`.
+- [API and contracts reference](api-and-contracts.md) — Module routes and payload schemas.
+- [Multi-Ruleset RPG Module & Foundry Chat Statistics](../plans/RPG-MODULE-AND-CHAT-STATS.md) — Phase 1 RPG seam and stats architecture.

@@ -2,7 +2,7 @@
 
 Use this guide to enable ListenBrainz and Discogs integrations, analyze and transcribe WAV recordings, parse and link DAW projects, manage practice goals, and opt into Core ambient recall. For full command syntax and environment variable defaults, see the [Discord Command Reference](../reference/discord-commands.md) and [Configuration Reference](../reference/configuration.md). For design rationale, see [About the Music module architecture](../explanation/music-module-architecture.md).
 
-**Prerequisites:** Sentinel Core, the Discord bot, and the Music module (`--profile music`) are running. Run `:music` commands inside a `/sen` Discord thread.
+**Prerequisites:** Sentinel Core, the Discord bot, and the Music module (`--profile music`) are running. Use zero-intent `/music` slash commands in `#music` (or any allowed channel); legacy `:music` commands require `MESSAGE_CONTENT` and run inside `/sen` threads.
 
 ---
 
@@ -64,7 +64,7 @@ Use this guide to enable ListenBrainz and Discogs integrations, analyze and tran
    docker compose -f docker-compose.ghcr.yml --profile music up -d music-module
    ```
 
-3. Search Discogs releases or look up a specific release ID in `#music`:
+3. Search Discogs releases or look up a specific release ID in `#music` (search results are deduplicated by release/master):
 
    - **By search query:** `/music discogs query:Kind of Blue limit:5`
    - **By release ID:** `/music discogs release:123456`
@@ -75,10 +75,10 @@ Use this guide to enable ListenBrainz and Discogs integrations, analyze and tran
    /music want release_id:123456 notes:Modal jazz voicing study idea:autumn-leaves-reharm
    ```
 
-5. If both ListenBrainz and Discogs are enabled, fetch paired recommendations:
+5. If both ListenBrainz and Discogs are enabled, fetch paired recommendations (uses two-stage Discogs `style`/`genre` related-artist discovery, round-robin seed selection, and album-title/`master_id` deduplication while excluding albums you have already listened to):
 
    ```text
-   /music recs
+   /music recs count:10 limit:8
    ```
 
 ---
@@ -188,4 +188,4 @@ By default, `music/` notes are excluded from Sentinel Core's warm Recall so prac
      docker compose -f docker-compose.ghcr.yml --profile music up -d sentinel-core
      ```
 
-- **If you want deterministic `:music history` queries only:** leave `MUSIC_AMBIENT_RECALL_ENABLED=false` (the default).
+- **If you want deterministic `/music history` (or `:music history`) queries only:** leave `MUSIC_AMBIENT_RECALL_ENABLED=false` (the default).
