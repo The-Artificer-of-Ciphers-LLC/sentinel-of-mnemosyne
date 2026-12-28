@@ -9,6 +9,11 @@ Tag format: `sentinel-v<version>` (individual component tags remain `<component>
 
 ## [Unreleased]
 
+## [0.59.4] - 2026-12-28
+
+### Added & Fixed
+- Unified release bundling `modules/pathfinder` `1.4.0` (Phase 1 multi-ruleset RPG seam `VaultNamespace`/`RulesetAdapter`/`GameSystemRegistry`, Foundry v12+ chat importer fix, 3-layer `CampaignStats` ledger + WR-07 Bard's Tally, `POST /foundry/stats` & `POST /foundry/stats/rebuild`; #171), `modules/music` `0.7.0` (album-title/`master_id` deduplication, round-robin seeding across up to 8 listens, and two-stage Discogs style/genre related-artist discovery; #170), `interfaces/discord` `0.8.0` (`/pf stats` & `:pf stats` commands + style-tagged `/music recs` formatting; #170, #171), and repository-wide privacy/example-domain sanitization (`example.com`, `192.0.2.x`, `CONTRIBUTING.md` guardrail; #169).
+
 ## [0.59.3] - 2026-12-28
 
 ### Added & Fixed
