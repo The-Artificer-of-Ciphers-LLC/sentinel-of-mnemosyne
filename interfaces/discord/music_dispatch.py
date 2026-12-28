@@ -1310,6 +1310,15 @@ def _format_routine_list(data: dict, _call: MusicModuleCall) -> str:
     return "\n".join(lines)
 
 
+def _format_mbid_rec(item: dict) -> str | None:
+    mbid = item.get("recording_mbid")
+    if not mbid:
+        return None
+    score = item.get("score")
+    score_str = f" (score {float(score):.2f})" if isinstance(score, (int, float)) else ""
+    return f"- [Recording `{str(mbid)[:8]}`](https://musicbrainz.org/recording/{mbid}){score_str}"
+
+
 def _format_listens(data: dict, _call: MusicModuleCall) -> str:
     status = data.get("status", "ok")
     listens = data.get("listens") or []
@@ -1327,9 +1336,14 @@ def _format_listens(data: dict, _call: MusicModuleCall) -> str:
     if recs:
         lines.append("**Recommendations:**")
         for item in recs[:5]:
-            artist = item.get("artist_name") or item.get("artist") or "?"
-            track = item.get("recording_name") or item.get("track_name") or item.get("title") or "?"
-            lines.append(f"- **{track}** — {artist}")
+            artist = item.get("artist_name") or item.get("artist")
+            track = item.get("recording_name") or item.get("track_name") or item.get("title")
+            if artist or track:
+                lines.append(f"- **{track or '?'}** — {artist or '?'}")
+            else:
+                mbid_line = _format_mbid_rec(item)
+                if mbid_line:
+                    lines.append(mbid_line)
     return "\n".join(lines)
 
 
@@ -1342,7 +1356,13 @@ def _format_enrich(data: dict, call: MusicModuleCall) -> str:
 
 def _format_discogs(data: dict, _call: MusicModuleCall) -> str:
     status = data.get("status", "ok")
-    results = data.get("results") or data.get("releases") or data.get("wantlist") or []
+    results = (
+        data.get("similar_releases")
+        or data.get("results")
+        or data.get("releases")
+        or data.get("wantlist")
+        or []
+    )
     if not results:
         err = data.get("error")
         return f"Discogs ({status}): {err or 'no releases found.'}"
@@ -1352,9 +1372,18 @@ def _format_discogs(data: dict, _call: MusicModuleCall) -> str:
             continue
         rid = item.get("id") or item.get("release_id") or "?"
         title = item.get("title") or "?"
+        artists = item.get("artists")
+        artists_str = (
+            ", ".join(str(a) for a in artists if a)
+            if isinstance(artists, list)
+            else ""
+        )
         year = item.get("year")
         yr_str = f" ({year})" if year else ""
-        lines.append(f"- `{rid}` — **{title}**{yr_str}")
+        if artists_str and artists_str.lower() not in str(title).lower():
+            lines.append(f"- `{rid}` — **{title}** — {artists_str}{yr_str}")
+        else:
+            lines.append(f"- `{rid}` — **{title}**{yr_str}")
     return "\n".join(lines)
 
 
@@ -1369,7 +1398,12 @@ def _format_want(data: dict, call: MusicModuleCall) -> str:
 
 def _format_recs(data: dict, _call: MusicModuleCall) -> str:
     status = data.get("status", "ok")
-    recs = data.get("recommendations") or data.get("paired") or []
+    recs = (
+        data.get("paired_releases")
+        or data.get("paired")
+        or data.get("recommendations")
+        or []
+    )
     if not recs:
         err = data.get("error")
         return f"Paired Recommendations ({status}): {err or 'none found.'}"
@@ -1377,11 +1411,29 @@ def _format_recs(data: dict, _call: MusicModuleCall) -> str:
     for item in recs[:8]:
         if not isinstance(item, dict):
             continue
-        artist = item.get("artist") or item.get("artist_name") or "?"
-        title = item.get("title") or item.get("release_title") or item.get("track_name") or "?"
-        rid = item.get("release_id") or item.get("discogs_id")
-        rid_str = f" (`{rid}`)" if rid else ""
-        lines.append(f"- **{title}** — {artist}{rid_str}")
+        title = item.get("title") or item.get("release_title") or item.get("track_name")
+        artist = item.get("artist") or item.get("artist_name")
+        rid = item.get("release_id") or item.get("discogs_id") or item.get("id")
+        if title:
+            if artist:
+                rid_str = f" (`{rid}`)" if rid else ""
+                lines.append(f"- **{title}** — {artist}{rid_str}")
+            else:
+                meta_parts = []
+                if item.get("year"):
+                    meta_parts.append(str(item["year"]))
+                fmt = item.get("format")
+                if isinstance(fmt, list) and fmt:
+                    meta_parts.append(str(fmt[0]))
+                meta_str = f" ({', '.join(meta_parts)})" if meta_parts else ""
+                paired_from = item.get("paired_from")
+                from_str = f" *(from: {paired_from})*" if paired_from else ""
+                prefix = f"`{rid}` — " if rid else ""
+                lines.append(f"- {prefix}**{title}**{meta_str}{from_str}")
+            continue
+        mbid_line = _format_mbid_rec(item)
+        if mbid_line:
+            lines.append(mbid_line)
     return "\n".join(lines)
 
 

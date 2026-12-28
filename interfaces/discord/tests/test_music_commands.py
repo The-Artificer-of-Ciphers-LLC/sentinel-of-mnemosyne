@@ -1340,6 +1340,72 @@ async def test_dispatch_music_discogs_want_and_recs():
     assert "**Blue Train** — Coltrane (`42`)" in res_recs
 
 
+def test_discovery_formatters_handle_live_paired_releases_similar_releases_and_mbid_recs():
+    call = music_contract.paired_recommendations_call(count=5, limit=5)
+
+    # 1. Real sentinel-music /discovery/recommendations payload (paired_releases + MBID-only recommendations)
+    recs_out = music_dispatch._format_recs(
+        {
+            "status": "ok",
+            "recommendations": [
+                {"recording_mbid": "60bd9d53-01ff-4562-8058-eb44b3940317", "score": 0.692}
+            ],
+            "paired_releases": [
+                {
+                    "id": 9233400,
+                    "title": "The Pretty Reckless - Who You Selling For",
+                    "year": "2016",
+                    "format": ["Vinyl", "LP"],
+                    "paired_from": "The Pretty Reckless Who You Selling For",
+                }
+            ],
+        },
+        call,
+    )
+    assert "`9233400` — **The Pretty Reckless - Who You Selling For** (2016, Vinyl)" in recs_out
+    assert "? — ?" not in recs_out
+
+    # 2. MBID-only recommendations fallback when paired_releases is empty
+    mbid_recs_out = music_dispatch._format_recs(
+        {
+            "status": "ok",
+            "recommendations": [
+                {"recording_mbid": "60bd9d53-01ff-4562-8058-eb44b3940317", "score": 0.692}
+            ],
+            "paired_releases": [],
+        },
+        call,
+    )
+    assert "https://musicbrainz.org/recording/60bd9d53-01ff-4562-8058-eb44b3940317" in mbid_recs_out
+    assert "score 0.69" in mbid_recs_out
+    assert "? — ?" not in mbid_recs_out
+
+    # 3. Real sentinel-music /discovery/discogs payload prefers similar_releases over wantlist
+    discogs_out = music_dispatch._format_discogs(
+        {
+            "status": "ok",
+            "wantlist": [{"id": 1575617, "title": "Here's To Future Days", "artists": ["Thompson Twins"], "year": 1985}],
+            "similar_releases": [{"id": 2825456, "title": "Miles Davis - Kind Of Blue", "year": "2010"}],
+        },
+        call,
+    )
+    assert "`2825456` — **Miles Davis - Kind Of Blue** (2010)" in discogs_out
+    assert "Thompson Twins" not in discogs_out
+
+    # 4. Real sentinel-music /discovery/listenbrainz payload formats MBID recommendations without ? — ?
+    listens_out = music_dispatch._format_listens(
+        {
+            "status": "ok",
+            "listens": [{"artist_name": "Devo", "track_name": "The Satisfied Mind"}],
+            "recommendations": [{"recording_mbid": "60bd9d53-01ff-4562-8058-eb44b3940317", "score": 0.692}],
+        },
+        call,
+    )
+    assert "**The Satisfied Mind** — Devo" in listens_out
+    assert "https://musicbrainz.org/recording/60bd9d53-01ff-4562-8058-eb44b3940317" in listens_out
+    assert "? — ?" not in listens_out
+
+
 async def test_dispatch_music_metronome_tap_and_tuner():
     http_client = _make_http_client()
     sentinel_met = _make_sentinel_client(
