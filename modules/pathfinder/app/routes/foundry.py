@@ -23,6 +23,8 @@ import app.foundry as _foundry
 from app.config import settings
 from app.foundry_chat_import import import_nedb_chatlogs_from_inbox
 from app.foundry_search import search_foundry_chat, summarize_foundry_chat
+from app.foundry_stats import CampaignStats
+from app.rpg_system import CapabilityUnsupportedError, UnknownRulesetError
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +134,18 @@ class FoundrySummarizeResponse(BaseModel):
     highlights: list[FoundrySummarizeHighlight] = Field(default_factory=list)
     sources: list[str] = Field(default_factory=list)
     summary_text: str
+
+
+class FoundryStatsRequest(BaseModel):
+    player: Optional[str] = None
+    narrative: bool = False
+    ruleset_id: Optional[str] = None
+
+
+class FoundryStatsRebuildRequest(BaseModel):
+    inbox_dir: str = "/vault/inbox"
+    ruleset_id: Optional[str] = None
+    include_imported: bool = True
 
 
 # ---------------------------------------------------------------------------
@@ -340,6 +354,64 @@ async def foundry_summarize(
         raise HTTPException(status_code=422, detail=str(exc))
 
     return JSONResponse(FoundrySummarizeResponse(**result).model_dump())
+
+
+@router.post("/stats")
+async def foundry_stats(
+    req: FoundryStatsRequest,
+    x_sentinel_key: str = Header(default=""),
+) -> JSONResponse:
+    """Return deterministic Foundry campaign/player stats and optional Bard's Tally."""
+    api_key = os.environ.get("SENTINEL_API_KEY") or _SENTINEL_API_KEY or settings.sentinel_api_key
+    if x_sentinel_key != api_key:
+        raise HTTPException(status_code=401, detail={"error": "unauthorized"})
+
+    if obsidian is None:
+        raise HTTPException(status_code=503, detail={"error": "obsidian client not initialised"})
+
+    try:
+        engine = CampaignStats(vault=obsidian)
+        result = await engine.query(
+            player=req.player,
+            narrative=req.narrative,
+            ruleset_id=req.ruleset_id,
+        )
+    except (UnknownRulesetError, CapabilityUnsupportedError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    return JSONResponse(result)
+
+
+@router.post("/stats/rebuild")
+async def foundry_stats_rebuild(
+    req: FoundryStatsRebuildRequest,
+    x_sentinel_key: str = Header(default=""),
+) -> JSONResponse:
+    """Rebuild the Foundry stats ledger from an inbox without rewriting chat notes."""
+    api_key = os.environ.get("SENTINEL_API_KEY") or _SENTINEL_API_KEY or settings.sentinel_api_key
+    if x_sentinel_key != api_key:
+        raise HTTPException(status_code=401, detail={"error": "unauthorized"})
+
+    if obsidian is None:
+        raise HTTPException(status_code=503, detail={"error": "obsidian client not initialised"})
+
+    from app.player_identity_resolver import load_foundry_alias_map  # noqa: PLC0415
+
+    alias_map = await load_foundry_alias_map(obsidian)
+    try:
+        engine = CampaignStats(vault=obsidian)
+        result = await engine.rebuild(
+            req.inbox_dir,
+            ruleset_id=req.ruleset_id,
+            alias_map=alias_map,
+            include_imported=req.include_imported,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except (UnknownRulesetError, CapabilityUnsupportedError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    return JSONResponse(result)
 
 
 def _handle_chat(event: FoundryChatEvent) -> JSONResponse:

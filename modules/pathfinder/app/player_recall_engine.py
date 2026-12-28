@@ -39,9 +39,11 @@ import re
 from datetime import date
 from typing import Any
 
+from app.rpg_system import PF2E_NAMESPACE
+
 logger = logging.getLogger(__name__)
 
-_PLAYER_NAMESPACE_PREFIX = "mnemosyne/pf2e/players"
+_PLAYER_NAMESPACE_PREFIX = PF2E_NAMESPACE.players_dir().rstrip("/")
 
 # Mirror player_vault_store._SLUG_RE so an invalid slug fails fast here too.
 _SLUG_RE = re.compile(r"^(?:p-[a-f0-9]{12}|[a-zA-Z0-9_-]{1,40})$")

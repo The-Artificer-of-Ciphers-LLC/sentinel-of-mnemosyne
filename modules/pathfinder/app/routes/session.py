@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.config import settings
 from app.llm import generate_session_recap, generate_story_so_far
+from app.rpg_system import PF2E_NAMESPACE
 from app.session import (
     KNOWN_EVENT_TYPES,
     apply_npc_links,
@@ -140,7 +141,7 @@ async def _build_npc_frontmatter_block(
     """
     blocks: list[str] = []
     for slug in npc_slugs:
-        note = await obsidian_client.get_note(f"mnemosyne/pf2e/npcs/{slug}.md")
+        note = await obsidian_client.get_note(PF2E_NAMESPACE.npc_note(slug))
         if note is not None:
             blocks.append(note)
     return "\n\n".join(blocks)
@@ -169,7 +170,7 @@ async def _create_location_stubs(
                 loc_slug,
             )
             continue
-        loc_path = f"mnemosyne/pf2e/locations/{loc_slug}.md"
+        loc_path = PF2E_NAMESPACE.location_note(loc_slug)
         existing = await obsidian_client.get_note(loc_path)
         if existing is None:
             stub_md = build_location_stub_markdown(name, loc_slug, date_str)
@@ -283,7 +284,7 @@ async def _handle_start(req: SessionRequest, today_str: str, path: str) -> dict:
         recap_text = forced_prior_recap
     else:
         try:
-            prior_sessions = await obsidian.list_directory("mnemosyne/pf2e/sessions/")
+            prior_sessions = await obsidian.list_directory(PF2E_NAMESPACE.sessions_dir())
             for prior_path in sorted(prior_sessions, reverse=True):
                 if prior_path == path:
                     continue
@@ -632,7 +633,7 @@ async def session_dispatch(req: SessionRequest) -> JSONResponse:
         )
 
     today_str = datetime.date.today().isoformat()
-    path = f"mnemosyne/pf2e/sessions/{today_str}.md"
+    path = PF2E_NAMESPACE.session_note(today_str)
     verb = req.verb
 
     if verb == "start":

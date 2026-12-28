@@ -98,6 +98,8 @@ REGISTRATION_PAYLOAD = {
         {"path": "session", "description": "Session notes — start/log/end/show/undo with Obsidian persistence (SES-01..03)"},
         {"path": "foundry/event", "description": "Receive Foundry VTT game events (FVT-01..03)"},
         {"path": "foundry/messages/import", "description": "Import Foundry NeDB chat logs from Obsidian inbox"},
+        {"path": "foundry/stats", "description": "Query Foundry campaign/player stats and Bard's Tally"},
+        {"path": "foundry/stats/rebuild", "description": "Rebuild Foundry stats ledger from inbox"},
         {"path": "npcs/", "description": "List all Sentinel NPCs (FVT-04)"},
         {"path": "npcs/{slug}/foundry-actor", "description": "Return PF2e actor JSON for NPC (FVT-04)"},
         {"path": "ingest", "description": "Bulk import PF2e archive subfolder (260427-cui)"},

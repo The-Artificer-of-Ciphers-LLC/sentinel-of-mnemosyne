@@ -28,9 +28,11 @@ import json
 import logging
 from typing import Any, Literal
 
+from app.rpg_system import PF2E_NAMESPACE
+
 logger = logging.getLogger(__name__)
 
-ALIAS_MAP_PATH = "mnemosyne/pf2e/players/_aliases.json"
+ALIAS_MAP_PATH = PF2E_NAMESPACE.player_alias_map()
 
 _SLUG_PREFIX = "p-"
 _SLUG_HEX_LEN = 12  # total slug length = len("p-") + 12 = 14

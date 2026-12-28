@@ -11,6 +11,8 @@ import re
 import yaml
 from zoneinfo import ZoneInfo  # stdlib Python 3.9+; do NOT import pytz
 
+from app.rpg_system import PF2E_NAMESPACE
+
 logger = logging.getLogger(__name__)
 
 
@@ -311,7 +313,7 @@ async def build_npc_roster_cache(obsidian_client) -> dict:
     """
     roster: dict[str, str] = {}
     try:
-        npc_paths = await obsidian_client.list_directory("mnemosyne/pf2e/npcs/")
+        npc_paths = await obsidian_client.list_directory(PF2E_NAMESPACE.npcs_dir())
     except Exception as exc:
         logger.warning("build_npc_roster_cache: list_directory failed: %s", exc)
         return roster

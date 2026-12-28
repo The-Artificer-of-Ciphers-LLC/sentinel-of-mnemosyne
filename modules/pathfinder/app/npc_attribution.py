@@ -10,8 +10,10 @@ from dataclasses import dataclass
 import re
 from typing import Any, Literal
 
-_NPC_PATH_PREFIX = "mnemosyne/pf2e/npcs"
-REVIEW_QUEUE_NOTE_PATH = "mnemosyne/pf2e/npcs/_attribution_review_queue.md"
+from app.rpg_system import PF2E_NAMESPACE
+
+_NPC_PATH_PREFIX = PF2E_NAMESPACE.npcs_dir().rstrip("/")
+REVIEW_QUEUE_NOTE_PATH = PF2E_NAMESPACE.npc_attribution_queue()
 
 _NON_NPC_SPEAKERS = frozenset({"unknown", "system", "gamemaster", "gm", "narrator"})
 _PUNCT_RE = re.compile(r"[^a-z0-9\s]+")

@@ -42,8 +42,10 @@ _NPC_HISTORY_SECTION_RE = re.compile(
     rf"^## {re.escape(_NPC_HISTORY_HEADING)}\b", re.MULTILINE
 )
 
-_PLAYER_MAP_PREFIX = "mnemosyne/pf2e/players"
-_NPC_NOTE_PREFIX = "mnemosyne/pf2e/npcs"
+from app.rpg_system import PF2E_NAMESPACE
+
+_PLAYER_MAP_PREFIX = PF2E_NAMESPACE.players_dir().rstrip("/")
+_NPC_NOTE_PREFIX = PF2E_NAMESPACE.npcs_dir().rstrip("/")
 
 
 # ---------------------------------------------------------------------------

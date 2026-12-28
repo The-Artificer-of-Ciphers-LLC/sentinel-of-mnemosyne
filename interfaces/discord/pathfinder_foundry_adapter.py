@@ -8,6 +8,7 @@ from pathfinder_command_catalog import FOUNDRY_IMPORT_MESSAGES_USAGE
 from pathfinder_foundry_contract import (
     import_messages_call,
     search_foundry_call,
+    stats_foundry_call,
     summarize_foundry_call,
 )
 
@@ -267,3 +268,111 @@ class FoundrySummarizeCommand(PathfinderCommand):
         else:
             content = summary_text
         return PathfinderResponse(kind="text", content=content)
+
+
+def format_foundry_stats(data: dict) -> str:
+    """Format deterministic Foundry campaign/player stats + optional Bard's Tally."""
+    status = data.get("status", "ok")
+    if status == "empty":
+        return "No Foundry campaign statistics have been recorded yet. Import or rebuild chat logs first."
+
+    lines: list[str] = []
+    player = data.get("player")
+    requested = data.get("requested_player")
+    if requested and player is None:
+        return f"No Foundry stats found matching **{requested}**."
+
+    if isinstance(player, dict):
+        name = player.get("display_name") or "Unknown"
+        avg = player.get("avg_d20")
+        avg_str = f", avg {avg}" if avg is not None else ""
+        lines.append(f"**Stats for {name}** (`{data.get('ruleset_id', 'pf2e')}`)")
+        lines.append(
+            f"- **d20 Rolls:** {player.get('d20_count', 0)} (Nat 20: {player.get('nat20', 0)}, Nat 1: {player.get('nat1', 0)}{avg_str})"
+        )
+        outcomes = player.get("outcomes") or {}
+        if any(outcomes.values()):
+            lines.append(
+                f"- **Outcomes:** Crit {outcomes.get('criticalSuccess', 0)} | "
+                f"Hit {outcomes.get('success', 0)} | Fail {outcomes.get('failure', 0)} | "
+                f"Fumble {outcomes.get('criticalFailure', 0)}"
+            )
+        lines.append(
+            f"- **Damage:** {player.get('damage_rolled', 0)} rolled (max {player.get('max_damage_rolled', 0)}), "
+            f"{player.get('damage_taken', 0)} taken, {player.get('healing_received', 0)} healed"
+        )
+        lines.append(
+            f"- **XP & Survival:** {player.get('xp_earned', 0)} XP | "
+            f"Dying: {player.get('dying_count', 0)} | Recovery checks: {player.get('dying_recovery_checks', 0)}"
+        )
+        top_items = player.get("top_items") or []
+        if top_items:
+            items_str = ", ".join(f"`{it['slug']}` ({it['count']})" for it in top_items[:5])
+            lines.append(f"- **Signature Gear/Spells:** {items_str}")
+    else:
+        totals = data.get("totals") or {}
+        avg = totals.get("avg_d20")
+        avg_str = f", avg {avg}" if avg is not None else ""
+        lines.append(f"**Campaign Statistics** (`{data.get('ruleset_id', 'pf2e')}`)")
+        lines.append(
+            f"- **Timeline:** {totals.get('sessions', 0)} session(s), "
+            f"{totals.get('messages', 0)} message(s) (IC: {totals.get('ic_messages', 0)}, Rolls: {totals.get('roll_messages', 0)})"
+        )
+        lines.append(
+            f"- **d20 Rolls:** {totals.get('d20_count', 0)} (Nat 20: {totals.get('nat20', 0)}, Nat 1: {totals.get('nat1', 0)}{avg_str})"
+        )
+        lines.append(
+            f"- **Combat & XP:** {totals.get('total_xp_awarded', 0)} XP across {totals.get('xp_award_events', 0)} award(s) | "
+            f"{data.get('enemy_combatants_faced', 0)} enemy combatant(s) faced"
+        )
+        lines.append(
+            f"- **Damage & Close Calls:** {totals.get('damage_rolled', 0)} rolled, "
+            f"{totals.get('damage_taken', 0)} taken, {totals.get('healing_received', 0)} healed | "
+            f"Dying: {totals.get('dying_count', 0)}"
+        )
+        actors = data.get("actors") or []
+        if actors:
+            top_str = ", ".join(
+                f"{a.get('display_name', '?')} ({a.get('d20_count', 0)} d20)"
+                for a in actors[:6]
+            )
+            lines.append(f"- **Top Actors:** {top_str}")
+
+    narrative = data.get("narrative")
+    if narrative:
+        lines.append("")
+        lines.append("**Bard's Tally:**")
+        lines.append(str(narrative))
+    elif data.get("narrative_error"):
+        lines.append("")
+        lines.append(f"*Bard's Tally unavailable: {data['narrative_error']}*")
+
+    return "\n".join(lines)
+
+
+class FoundryStatsCommand(PathfinderCommand):
+    """Handle ``:pf stats [player] [--bard]`` and ``:pf foundry stats [player] [--bard]``."""
+
+    async def handle(self, request: PathfinderRequest) -> PathfinderResponse:
+        tokens = [t for t in request.rest.split() if t]
+        narrative = False
+        player_parts: list[str] = []
+        for tok in tokens:
+            if tok in {"--bard", "--narrative"}:
+                narrative = True
+            elif tok.startswith("--"):
+                return PathfinderResponse(kind="text", content=f"Unknown flag `{tok}`.")
+            else:
+                player_parts.append(tok)
+
+        player = " ".join(player_parts).strip() or None
+        result = await _post_foundry_call(
+            request,
+            stats_foundry_call(player=player, narrative=narrative),
+        )
+        if not isinstance(result, dict):
+            return PathfinderResponse(
+                kind="text",
+                content=f"Foundry stats returned unexpected response: {result!r}",
+            )
+        return PathfinderResponse(kind="text", content=format_foundry_stats(result))

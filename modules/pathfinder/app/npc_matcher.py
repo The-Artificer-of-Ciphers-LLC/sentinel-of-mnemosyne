@@ -9,9 +9,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from app.rpg_system import PF2E_NAMESPACE
+
 logger = logging.getLogger(__name__)
 
-_NPC_PATH_PREFIX = "mnemosyne/pf2e/npcs"
+_NPC_PATH_PREFIX = PF2E_NAMESPACE.npcs_dir().rstrip("/")
 
 
 async def match_npc_speaker(

@@ -20,6 +20,8 @@ from app.pf_archive_import_plan import PFArchiveImportPlan
 from app.pf_archive_router import RouteDecision, slugify
 from app.pf_npc_extract import NpcExtractionError, extract_npc
 
+from app.rpg_system import PF2E_NAMESPACE
+
 logger = logging.getLogger(__name__)
 
 
@@ -336,7 +338,7 @@ async def _write_dialogue_buffers(
     obsidian: ObsidianLike,
 ) -> None:
     for owner_slug, chunks in dialogue_buffers.items():
-        dest = f"mnemosyne/pf2e/npcs/{owner_slug}/dialogue.md"
+        dest = PF2E_NAMESPACE.npc_dialogue_note(owner_slug)
         existing = await obsidian.get_note(dest)
         if existing is not None and not force:
             merged = existing.rstrip() + "\n\n---\n\n" + "\n\n".join(chunks)

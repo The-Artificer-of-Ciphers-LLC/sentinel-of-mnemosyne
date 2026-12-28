@@ -8,7 +8,11 @@ from unittest.mock import AsyncMock
 import pytest
 
 import pathfinder_foundry_adapter
-from pathfinder_foundry_contract import search_foundry_call, summarize_foundry_call
+from pathfinder_foundry_contract import (
+    search_foundry_call,
+    stats_foundry_call,
+    summarize_foundry_call,
+)
 from pathfinder_types import PathfinderModuleCall, PathfinderRequest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
@@ -146,3 +150,52 @@ async def test_foundry_summarize_command_supports_date_range_and_query():
     _, payload2, _ = client.post_to_module.call_args[0]
     assert payload2["query"] == "goblin ambush"
     assert payload2["limit"] == 10
+
+
+async def test_foundry_stats_contract_and_command():
+    stats_fields = _extract_model_fields("FoundryStatsRequest")
+    call = stats_foundry_call(player="Valeros", narrative=True)
+    assert call.route == "modules/pathfinder/foundry/stats"
+    assert set(call.payload.keys()).issubset(stats_fields.keys())
+
+    cmd = pathfinder_foundry_adapter.FoundryStatsCommand()
+    client = AsyncMock()
+    client.post_to_module = AsyncMock(
+        return_value={
+            "status": "ok",
+            "ruleset_id": "pf2e",
+            "player": {
+                "display_name": "Valeros",
+                "d20_count": 40,
+                "avg_d20": 11.5,
+                "nat20": 3,
+                "nat1": 1,
+                "outcomes": {"criticalSuccess": 5, "success": 20, "failure": 10, "criticalFailure": 1},
+                "damage_rolled": 350,
+                "max_damage_rolled": 42,
+                "damage_taken": 90,
+                "healing_received": 60,
+                "xp_earned": 1200,
+                "dying_count": 1,
+                "dying_recovery_checks": 1,
+                "top_items": [{"slug": "longsword", "count": 18}],
+            },
+            "narrative": "Valeros swung his longsword 18 times!",
+        }
+    )
+
+    resp = await cmd.handle(
+        PathfinderRequest(
+            noun="stats",
+            verb="*",
+            rest="Valeros --bard",
+            user_id="u1",
+            sentinel_client=client,
+        )
+    )
+    route, payload, _ = client.post_to_module.call_args[0]
+    assert route == "modules/pathfinder/foundry/stats"
+    assert payload == {"player": "Valeros", "narrative": True}
+    assert "**Stats for Valeros**" in resp.content
+    assert "**Bard's Tally:**" in resp.content
+    assert "Valeros swung his longsword 18 times!" in resp.content

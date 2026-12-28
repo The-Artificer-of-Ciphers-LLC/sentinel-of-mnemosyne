@@ -11,6 +11,8 @@ from pathfinder_types import PathfinderModuleCall
 _FOUNDRY_IMPORT_MESSAGES_ROUTE = "modules/pathfinder/foundry/messages/import"
 _FOUNDRY_SEARCH_ROUTE = "modules/pathfinder/foundry/search"
 _FOUNDRY_SUMMARIZE_ROUTE = "modules/pathfinder/foundry/summarize"
+_FOUNDRY_STATS_ROUTE = "modules/pathfinder/foundry/stats"
+_FOUNDRY_STATS_REBUILD_ROUTE = "modules/pathfinder/foundry/stats/rebuild"
 
 
 def import_messages_call(
@@ -63,3 +65,32 @@ def summarize_foundry_call(
             "limit": limit,
         },
     )
+
+
+def stats_foundry_call(
+    *,
+    player: str | None = None,
+    narrative: bool = False,
+    ruleset_id: str | None = None,
+) -> PathfinderModuleCall:
+    payload: dict[str, object] = {"narrative": narrative}
+    if player is not None and player.strip():
+        payload["player"] = player.strip()
+    if ruleset_id is not None and ruleset_id.strip():
+        payload["ruleset_id"] = ruleset_id.strip()
+    return PathfinderModuleCall(route=_FOUNDRY_STATS_ROUTE, payload=payload)
+
+
+def rebuild_foundry_stats_call(
+    *,
+    inbox_dir: str = "/vault/inbox",
+    include_imported: bool = True,
+    ruleset_id: str | None = None,
+) -> PathfinderModuleCall:
+    payload: dict[str, object] = {
+        "inbox_dir": inbox_dir,
+        "include_imported": include_imported,
+    }
+    if ruleset_id is not None and ruleset_id.strip():
+        payload["ruleset_id"] = ruleset_id.strip()
+    return PathfinderModuleCall(route=_FOUNDRY_STATS_REBUILD_ROUTE, payload=payload)
