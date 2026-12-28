@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 from typing import Any, Optional
 
 import httpx
@@ -53,7 +54,7 @@ def _normalize_wantlist_item(raw: dict[str, Any]) -> dict[str, Any]:
 
 def _normalize_search_release(raw: dict[str, Any]) -> dict[str, Any]:
     """Extract a clean summary dict from a Discogs database search result."""
-    return {
+    normalized: dict[str, Any] = {
         "id": raw.get("id"),
         "title": raw.get("title") or "",
         "year": raw.get("year"),
@@ -62,6 +63,191 @@ def _normalize_search_release(raw: dict[str, Any]) -> dict[str, Any]:
         "format": list(raw.get("format") or []),
         "resource_url": raw.get("resource_url"),
     }
+    if raw.get("master_id") is not None:
+        normalized["master_id"] = raw.get("master_id")
+    return normalized
+
+
+_DISAMBIGUATOR_RE = re.compile(r"\s*\(\d+\)\s*$")
+_EDITION_SUFFIX_RE = re.compile(
+    r"\s*(?:\([^)]*(?:deluxe|remaster|expanded|special|anniversary|edition|bonus|reissue|mono|stereo|explicit|clean|lp|cd|vinyl)[^)]*\)|\[[^\]]+\])\s*$",
+    re.IGNORECASE,
+)
+_WHITESPACE_RE = re.compile(r"\s+")
+_MAX_PAIRED_SEEDS = 8
+
+
+def _strip_discogs_disambiguator(text: str) -> str:
+    """Strip Discogs numeric disambiguator suffixes such as ``(2)``."""
+    return _DISAMBIGUATOR_RE.sub("", text).strip()
+
+
+def _split_discogs_title(title: str) -> tuple[str, str]:
+    """Split ``Artist - Album`` on the first separator, or return ``("", title)``."""
+    for sep in (" - ", " – ", " — "):
+        if sep in title:
+            artist, album = title.split(sep, 1)
+            return artist.strip(), album.strip()
+    return "", title.strip()
+
+
+def _normalize_artist(artist: str) -> str:
+    """Normalize an artist name for deduplication and exclusion."""
+    cleaned = _strip_discogs_disambiguator(artist).lower()
+    return _WHITESPACE_RE.sub(" ", cleaned).strip()
+
+
+def _normalize_album_text(text: str) -> str:
+    """Normalize an album title, stripping trailing edition/pressing suffixes."""
+    cleaned = text.strip()
+    while True:
+        stripped = _EDITION_SUFFIX_RE.sub("", cleaned).strip()
+        if stripped == cleaned:
+            break
+        cleaned = stripped
+    cleaned = cleaned.replace("–", "-").replace("—", "-").lower()
+    return _WHITESPACE_RE.sub(" ", cleaned).strip()
+
+
+def _normalize_album_key(title: str) -> str:
+    """Normalize a Discogs ``Artist - Album`` title into a canonical dedupe key."""
+    artist, album = _split_discogs_title(title)
+    if artist:
+        return f"{_normalize_artist(artist)} - {_normalize_album_text(album)}"
+    return _normalize_album_text(title)
+
+
+def _dedupe_releases(
+    releases: list[dict[str, Any]],
+    *,
+    limit: int,
+    exclude_release_ids: set[Any] | None = None,
+    exclude_master_ids: set[Any] | None = None,
+    exclude_album_keys: set[str] | None = None,
+    exclude_album_titles: set[str] | None = None,
+    exclude_artist_keys: set[str] | None = None,
+    max_per_artist: int | None = None,
+) -> list[dict[str, Any]]:
+    """Collapse duplicate pressings/editions and filter out excluded releases/artists."""
+    seen_ids: set[Any] = set(exclude_release_ids or ())
+    seen_masters: set[Any] = {m for m in (exclude_master_ids or ()) if m}
+    seen_albums: set[str] = {k for k in (exclude_album_keys or ()) if k}
+    excluded_titles = {t for t in (exclude_album_titles or ()) if t}
+    excluded_artists = {a for a in (exclude_artist_keys or ()) if a}
+    artist_counts: dict[str, int] = {}
+    out: list[dict[str, Any]] = []
+
+    for item in releases:
+        rel_id = item.get("id")
+        master_id = item.get("master_id")
+        title = str(item.get("title") or "")
+        artist_raw, album_raw = _split_discogs_title(title)
+        artist_key = _normalize_artist(artist_raw) if artist_raw else ""
+        album_title_key = _normalize_album_text(album_raw or title)
+        album_key = _normalize_album_key(title)
+
+        if rel_id is not None and rel_id in seen_ids:
+            continue
+        if master_id and master_id in seen_masters:
+            continue
+        if album_key and album_key in seen_albums:
+            continue
+        if album_title_key and album_title_key in excluded_titles:
+            continue
+        if artist_key and artist_key in excluded_artists:
+            continue
+        if max_per_artist is not None and artist_key:
+            if artist_counts.get(artist_key, 0) >= max_per_artist:
+                continue
+
+        if rel_id is not None:
+            seen_ids.add(rel_id)
+        if master_id:
+            seen_masters.add(master_id)
+        if album_key:
+            seen_albums.add(album_key)
+        if artist_key:
+            artist_counts[artist_key] = artist_counts.get(artist_key, 0) + 1
+        out.append(item)
+        if len(out) >= limit:
+            break
+
+    return out
+
+
+def _round_robin_merge(
+    buckets: list[list[dict[str, Any]]],
+    *,
+    limit: int,
+    max_per_artist: int | None = None,
+) -> list[dict[str, Any]]:
+    """Interleave items round-robin across buckets with global dedupe and artist cap."""
+    seen_ids: set[Any] = set()
+    seen_masters: set[Any] = set()
+    seen_albums: set[str] = set()
+    artist_counts: dict[str, int] = {}
+    merged: list[dict[str, Any]] = []
+    deferred: list[dict[str, Any]] = []
+
+    if not buckets or limit <= 0:
+        return []
+
+    max_len = max((len(b) for b in buckets), default=0)
+    for idx in range(max_len):
+        for bucket in buckets:
+            if idx >= len(bucket):
+                continue
+            item = bucket[idx]
+            rel_id = item.get("id")
+            master_id = item.get("master_id")
+            title = str(item.get("title") or "")
+            artist_raw, _ = _split_discogs_title(title)
+            artist_key = _normalize_artist(artist_raw) if artist_raw else ""
+            album_key = _normalize_album_key(title)
+
+            if rel_id is not None and rel_id in seen_ids:
+                continue
+            if master_id and master_id in seen_masters:
+                continue
+            if album_key and album_key in seen_albums:
+                continue
+            if max_per_artist is not None and artist_key and artist_counts.get(artist_key, 0) >= max_per_artist:
+                deferred.append(item)
+                continue
+
+            if rel_id is not None:
+                seen_ids.add(rel_id)
+            if master_id:
+                seen_masters.add(master_id)
+            if album_key:
+                seen_albums.add(album_key)
+            if artist_key:
+                artist_counts[artist_key] = artist_counts.get(artist_key, 0) + 1
+            merged.append(item)
+            if len(merged) >= limit:
+                return merged
+
+    for item in deferred:
+        rel_id = item.get("id")
+        master_id = item.get("master_id")
+        album_key = _normalize_album_key(str(item.get("title") or ""))
+        if rel_id is not None and rel_id in seen_ids:
+            continue
+        if master_id and master_id in seen_masters:
+            continue
+        if album_key and album_key in seen_albums:
+            continue
+        if rel_id is not None:
+            seen_ids.add(rel_id)
+        if master_id:
+            seen_masters.add(master_id)
+        if album_key:
+            seen_albums.add(album_key)
+        merged.append(item)
+        if len(merged) >= limit:
+            break
+
+    return merged
 
 
 def enrich_idea_with_discogs(
@@ -98,7 +284,7 @@ class DiscogsClient:
         base_url: str = DEFAULT_DISCOGS_BASE_URL,
         user_agent: str = DEFAULT_USER_AGENT,
         http_client: Optional[httpx.AsyncClient] = None,
-        timeout: float = 5.0,
+        timeout: float = 15.0,
         enabled: Optional[bool] = None,
     ) -> None:
         self.username = (
@@ -225,7 +411,7 @@ class DiscogsClient:
                 "configured": True,
                 "username": self.username,
                 "wantlist": [],
-                "error": str(exc),
+                "error": str(exc) or type(exc).__name__,
             }
 
     async def add_to_wantlist(
@@ -286,7 +472,7 @@ class DiscogsClient:
                 "username": self.username,
                 "release_id": release_id,
                 "added": False,
-                "error": str(exc),
+                "error": str(exc) or type(exc).__name__,
             }
 
     async def find_similar_releases(
@@ -294,9 +480,11 @@ class DiscogsClient:
         *,
         query: Optional[str] = None,
         release_id: Optional[int] = None,
+        style: Optional[str] = None,
+        genre: Optional[str] = None,
         limit: int = 10,
     ) -> dict[str, Any]:
-        """Find similar releases by ``release_id`` metadata or free-text ``query``."""
+        """Find similar releases by ``release_id``, ``style``/``genre``, or ``query``."""
         if not self.enabled:
             return {
                 "status": "disabled",
@@ -311,7 +499,12 @@ class DiscogsClient:
                 "similar_releases": [],
                 "error": "DISCOGS_TOKEN is not configured",
             }
-        if release_id is None and not (query and query.strip()):
+        if (
+            release_id is None
+            and not (query and query.strip())
+            and not (style and style.strip())
+            and not (genre and genre.strip())
+        ):
             return {
                 "status": "ok",
                 "configured": True,
@@ -319,7 +512,11 @@ class DiscogsClient:
                 "error": None,
             }
         try:
-            search_params: dict[str, Any] = {"type": "release", "per_page": limit}
+            per_page = min(max(limit * 3, 25), 100)
+            search_params: dict[str, Any] = {"type": "release", "per_page": per_page}
+            exclude_master_ids: set[Any] = set()
+            exclude_album_keys: set[str] = set()
+
             if release_id is not None:
                 release_data = await self._get_json(f"releases/{release_id}")
                 genres = release_data.get("genres") or []
@@ -329,6 +526,14 @@ class DiscogsClient:
                     for a in (release_data.get("artists") or [])
                     if isinstance(a, dict) and a.get("name")
                 ]
+                if release_data.get("master_id"):
+                    exclude_master_ids.add(release_data["master_id"])
+                if release_data.get("title"):
+                    title_str = str(release_data["title"])
+                    if artists:
+                        exclude_album_keys.add(_normalize_album_key(f"{artists[0]} - {title_str}"))
+                    else:
+                        exclude_album_keys.add(_normalize_album_key(title_str))
                 if styles:
                     search_params["style"] = styles[0]
                 if genres:
@@ -337,16 +542,30 @@ class DiscogsClient:
                     search_params["q"] = artists[0]
                 elif not styles and not genres and release_data.get("title"):
                     search_params["q"] = release_data["title"]
+            if style and style.strip():
+                search_params["style"] = style.strip()
+            if genre and genre.strip():
+                search_params["genre"] = genre.strip()
             if query and query.strip():
                 search_params["q"] = query.strip()
+            if ("style" in search_params or "genre" in search_params) and "q" not in search_params:
+                search_params["sort"] = "have"
+                search_params["sort_order"] = "desc"
 
             data = await self._get_json("database/search", params=search_params)
             raw_results = data.get("results") or []
-            similar = [
+            normalized = [
                 _normalize_search_release(item)
                 for item in raw_results
-                if isinstance(item, dict) and item.get("id") != release_id
-            ][:limit]
+                if isinstance(item, dict)
+            ]
+            similar = _dedupe_releases(
+                normalized,
+                limit=limit,
+                exclude_release_ids={release_id} if release_id is not None else None,
+                exclude_master_ids=exclude_master_ids,
+                exclude_album_keys=exclude_album_keys,
+            )
             return {
                 "status": "ok",
                 "configured": True,
@@ -359,7 +578,7 @@ class DiscogsClient:
                 "status": "unavailable",
                 "configured": True,
                 "similar_releases": [],
-                "error": str(exc),
+                "error": str(exc) or type(exc).__name__,
             }
 
     async def get_discovery(
@@ -423,28 +642,61 @@ async def find_paired_recommendations(
     count: int = 10,
     limit: int = 10,
 ) -> dict[str, Any]:
-    """Pair ListenBrainz listens/CF recommendations with Discogs vinyl/CD searches."""
+    """Pair ListenBrainz listens with style/genre-matched Discogs albums by other artists."""
     lbz_res = await listenbrainz_client.get_discovery(count=count)
     listens = lbz_res.get("listens") or []
     recommendations = lbz_res.get("recommendations") or []
 
-    seeds: list[str] = []
-    seen_seeds: set[str] = set()
+    listened_artist_keys: set[str] = set()
+    listened_album_keys: set[str] = set()
+    listened_album_titles: set[str] = set()
+    raw_seeds: list[tuple[str, str, str]] = []
+    seen_seed_pairs: set[tuple[str, str]] = set()
+
     for listen in listens:
         artist = (listen.get("artist_name") or "").strip()
         release = (listen.get("release_name") or "").strip()
-        seed = f"{artist} {release}".strip() if artist and release else artist or release
-        if seed and seed.lower() not in seen_seeds:
-            seen_seeds.add(seed.lower())
-            seeds.append(seed)
+        artist_key = _normalize_artist(artist) if artist else ""
+        if artist_key:
+            listened_artist_keys.add(artist_key)
+        if artist and release:
+            listened_album_keys.add(_normalize_album_key(f"{artist} - {release}"))
+        if release:
+            listened_album_titles.add(_normalize_album_text(release))
+
+        seed_query = f"{artist} {release}".strip() if artist and release else artist or release
+        if not seed_query:
+            continue
+        pair = (artist.lower(), release.lower())
+        if pair in seen_seed_pairs:
+            continue
+        seen_seed_pairs.add(pair)
+        raw_seeds.append((seed_query, seed_query, artist_key))
+
+    # Prefer distinct artists first, then fill up to _MAX_PAIRED_SEEDS.
+    seeds: list[tuple[str, str]] = []
+    seen_primary_artists: set[str] = set()
+    overflow_seeds: list[tuple[str, str]] = []
+    for seed_label, seed_query, artist_key in raw_seeds:
+        if artist_key and artist_key not in seen_primary_artists:
+            seen_primary_artists.add(artist_key)
+            seeds.append((seed_label, seed_query))
+        else:
+            overflow_seeds.append((seed_label, seed_query))
+    for item in overflow_seeds:
+        if len(seeds) >= _MAX_PAIRED_SEEDS:
+            break
+        seeds.append(item)
+    seeds = seeds[:_MAX_PAIRED_SEEDS]
+
+    seen_seed_queries = {q.lower() for _, q in seeds}
     for rec in recommendations:
         mbid = (rec.get("recording_mbid") or "").strip()
-        if mbid and mbid.lower() not in seen_seeds and len(seeds) < 3:
-            seen_seeds.add(mbid.lower())
-            seeds.append(mbid)
+        if mbid and mbid.lower() not in seen_seed_queries and len(seeds) < 3:
+            seen_seed_queries.add(mbid.lower())
+            seeds.append((mbid, mbid))
 
     paired_releases: list[dict[str, Any]] = []
-    seen_release_ids: set[Any] = set()
     errors: list[str] = []
     if lbz_res.get("error"):
         errors.append(lbz_res["error"])
@@ -457,30 +709,106 @@ async def find_paired_recommendations(
         dsc_status = "unconfigured"
         errors.append("DISCOGS_TOKEN is not configured")
     elif seeds:
-        search_results = await asyncio.gather(
-            *[
-                discogs_client.find_similar_releases(query=seed, limit=limit)
-                for seed in seeds[:3]
-            ]
+        sem = asyncio.Semaphore(4)
+
+        async def _bounded_search(**kwargs: Any) -> dict[str, Any]:
+            async with sem:
+                return await discogs_client.find_similar_releases(**kwargs)
+
+        stage1_results = await asyncio.gather(
+            *[_bounded_search(query=seed_query, limit=5) for _, seed_query in seeds]
         )
-        statuses = {res["status"] for res in search_results}
-        if statuses == {"unavailable"}:
+        stage1_statuses = {res["status"] for res in stage1_results}
+        if stage1_statuses == {"unavailable"}:
             dsc_status = "unavailable"
-        elif "unavailable" in statuses:
+        elif "unavailable" in stage1_statuses:
             dsc_status = "degraded"
-        for seed, res in zip(seeds[:3], search_results):
+
+        seed_master_ids: set[Any] = set()
+        fallback_buckets: list[list[dict[str, Any]]] = []
+        style_specs: list[tuple[Optional[str], Optional[str], str]] = []
+        seen_style_pairs: set[tuple[str, str]] = set()
+
+        for (seed_label, _), res in zip(seeds, stage1_results):
             if res.get("error"):
                 errors.append(res["error"])
-            for rel in res.get("similar_releases") or []:
-                rel_id = rel.get("id")
-                if rel_id in seen_release_ids:
-                    continue
-                seen_release_ids.add(rel_id)
-                paired_releases.append({**rel, "paired_from": seed})
-                if len(paired_releases) >= limit:
-                    break
-            if len(paired_releases) >= limit:
-                break
+            matches = res.get("similar_releases") or []
+            bucket: list[dict[str, Any]] = []
+            extracted_style = False
+            for rel in matches:
+                if rel.get("master_id"):
+                    seed_master_ids.add(rel["master_id"])
+                bucket.append(
+                    {
+                        **rel,
+                        "paired_from": seed_label,
+                        "recommendation_type": "direct_match",
+                    }
+                )
+                if not extracted_style:
+                    styles = rel.get("style") or []
+                    genres = rel.get("genre") or []
+                    if styles or genres:
+                        style_val = str(styles[0]).strip() if styles else None
+                        genre_val = str(genres[0]).strip() if genres else None
+                        if style_val or genre_val:
+                            style_key = ((style_val or "").lower(), (genre_val or "").lower())
+                            if style_key not in seen_style_pairs:
+                                seen_style_pairs.add(style_key)
+                                style_specs.append((style_val, genre_val, seed_label))
+                            extracted_style = True
+            if bucket:
+                fallback_buckets.append(bucket)
+
+        if style_specs:
+            stage2_limit = max(limit * 3, 25)
+            stage2_results = await asyncio.gather(
+                *[
+                    _bounded_search(style=style_val, genre=genre_val, limit=stage2_limit)
+                    for style_val, genre_val, _ in style_specs
+                ]
+            )
+            excluded_artists = listened_artist_keys | {"various", "various artists"}
+            related_buckets: list[list[dict[str, Any]]] = []
+            for (style_val, genre_val, seed_label), res in zip(style_specs, stage2_results):
+                if res.get("error"):
+                    errors.append(res["error"])
+                elif res.get("status") == "unavailable" and dsc_status == "ok":
+                    dsc_status = "degraded"
+                filtered = _dedupe_releases(
+                    res.get("similar_releases") or [],
+                    limit=stage2_limit,
+                    exclude_master_ids=seed_master_ids,
+                    exclude_album_keys=listened_album_keys,
+                    exclude_album_titles=listened_album_titles,
+                    exclude_artist_keys=excluded_artists,
+                )
+                if filtered:
+                    related_buckets.append(
+                        [
+                            {
+                                **rel,
+                                "paired_from": seed_label,
+                                "matched_style": style_val,
+                                "matched_genre": genre_val,
+                                "recommendation_type": "related_style",
+                            }
+                            for rel in filtered
+                        ]
+                    )
+
+            paired_releases = _round_robin_merge(
+                related_buckets,
+                limit=limit,
+                max_per_artist=2,
+            )
+
+        if not paired_releases and fallback_buckets:
+            paired_releases = _round_robin_merge(
+                fallback_buckets,
+                limit=limit,
+                max_per_artist=2,
+            )
 
     lbz_status = lbz_res.get("status", "unavailable")
     if lbz_status == "disabled" and dsc_status == "disabled":
