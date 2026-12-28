@@ -46,9 +46,9 @@ result: pass
 notes: |
   Fixed live during UAT — original failure (G-02 thread-on-thread crash) and
   follow-on (G-03 duplicate sends) both resolved. End-to-end run completed:
-  ":pf player start" → "What is your character's name?" → "Garahan" →
-  "How would you like me to address you?" → "Garahan" → style-prompt →
-  "Tactician" → "Player onboarded as Garahan (Tactician). Profile: ...".
+  ":pf player start" → "What is your character's name?" → "TestChar" →
+  "How would you like me to address you?" → "TestChar" → style-prompt →
+  "Tactician" → "Player onboarded as TestChar (Tactician). Profile: ...".
 
 ### 3. Plain-text answer captured (character_name → preferred_name)
 expected: Inside the onboarding thread, type a plain message like `Kaela Stormblade`. Bot replies in the same thread with "How would you like me to address you?". The AI is NOT invoked (no Sentinel-style response).
@@ -87,7 +87,7 @@ notes: |
 expected: From inside the onboarding thread, run `:pf player cancel`. Bot replies "Cancelled the onboarding dialog." Thread becomes archived. The `_drafts/` file for that thread/user is gone from the vault.
 result: pass
 notes: |
-  Live walk-through (after G-04 fix): "What is your character's name?" → "Katrina"
+  Live walk-through (after G-04 fix): "What is your character's name?" → "TestChar2"
   → "How would you like me to address you?" → ":pf player cancel" →
   "Onboarding cancelled. Run :pf player start to begin again." Thread archived
   (visible momentarily). User typed "test" → Discord auto-unarchived the thread
@@ -107,12 +107,12 @@ expected: Run `:pf player start`, answer the character-name question only, resta
 result: pass
 notes: |
   Pre-restart draft snapshot (vault):
-    thread_id: 1502858437661429770
+    thread_id: 1111111111111111111
     step: preferred_name
-    character_name: Garahan
-    user_id: 121993035381735427
+    character_name: TestChar
+    user_id: 222222222222222222
   After `docker compose restart discord` (fresh Discord gateway session
-  ab6a163a0dfd5853393ecb3bda0ae18e), user posted preferred-name answer in the
+  <redacted-session-id>), user posted preferred-name answer in the
   same thread → bot accepted → posted the style-preset prompt. No re-asking,
   no session-expired. Vault-backed state survived process restart cleanly.
   D-06 ("no in-process cache; vault is single source of truth") working as
@@ -123,7 +123,7 @@ expected: In a regular channel, run `:pf player start TestChar | TestPref | Tact
 result: pass
 notes: |
   Live verification: ":pf player start RegressionTest | RT | Tactician" →
-  "Player onboarded as RT (Tactician). Profile: mnemosyne/pf2e/players/p-3071e202906d/profile.md".
+  "Player onboarded as RT (Tactician). Profile: mnemosyne/pf2e/players/p-000000000001/profile.md".
   No thread created, no questions asked, route invoked directly with the
   four-field payload — exactly the pre-Phase-38 behavior. SPEC criterion 9
   (pipe-syntax regression) confirmed live. The 4 GREEN-on-day-zero
@@ -151,7 +151,7 @@ notes: |
   Tests 2 (no-args creates thread), 3 (plain-text answer captured),
   4 (second answer + style prompt), 5 (case-insensitive style → completion +
   archive), and an implicit Test 6 (profile written to vault — verified by the
-  bot's success message citing `mnemosyne/pf2e/players/p-3071e202906d/profile.md`)
+  bot's success message citing `mnemosyne/pf2e/players/p-000000000001/profile.md`)
   all PASSED in a single live walk-through. Two G-bugs (G-02 + G-03) were
   caught and fixed mid-UAT. Live-bot is now healthy through Test 6 inclusive.
 

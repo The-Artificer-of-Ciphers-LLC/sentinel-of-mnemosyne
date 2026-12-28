@@ -27,7 +27,7 @@ reasoning_checkpoint:
     The reported litellm exception is the pf2e-module FastAPI *startup* crash-loop
     (not a scattered per-request error). main.py's lifespan() unconditionally calls
     build_rules_index() -> embed_texts() against settings.litellm_api_base with no
-    try/except; that value (env LITELLM_API_BASE=http://192.168.0.50:1234/v1, live
+    try/except; that value (env LITELLM_API_BASE=http://192.0.2.50:1234/v1, live
     .env) is an unreachable LM Studio host, so the exception propagates out of
     lifespan, ASGI startup fails, and Docker's `restart: unless-stopped` policy
     crash-loops the whole container forever -- matching "reproducible every run"
@@ -47,7 +47,7 @@ reasoning_checkpoint:
     catalog regardless of which model actually has a running instance, so the
     fallback loaded[0] is arbitrary and will almost certainly 404 "No instance found".
   confirming_evidence:
-    - "curl http://192.168.0.50:1234/v1/models -> curl exit 7 (connection refused): confirms LM Studio host is down, matches user's stated root cause"
+    - "curl http://192.0.2.50:1234/v1/models -> curl exit 7 (connection refused): confirms LM Studio host is down, matches user's stated root cause"
     - "curl http://localhost:52415/v1/models -> HTTP 200, valid OpenAI-shaped model list, owned_by:'exo', 120 models, all tasks=['TextGeneration'] only"
     - "curl -X POST http://localhost:52415/v1/embeddings -> {'detail':'Method Not Allowed'}; corroborated by open GitHub issue exo-explore/exo#1047 (embeddings not yet supported)"
     - "main.py:208-214 code comment (L-10) explicitly documents the fail-fast design: build_rules_index failure -> SystemExit -> Docker restart-loop"
@@ -60,7 +60,7 @@ reasoning_checkpoint:
     If the pf2e-module container currently starts and stays up (no restart-loop) despite
     LITELLM_API_BASE pointing at an unreachable host, the startup fail-fast hypothesis
     is wrong and the exception must be a per-request path instead. Not directly
-    observable from this checkout (containers run on the operational checkout /Volumes/Mini Me,
+    observable from this checkout (containers run on the operational checkout <deploy-checkout>,
     not inspected for live container status in this session) -- flagged as a checkpoint
     item for the user to confirm post-fix via `docker compose logs pf2e-module`.
   fix_rationale: >
@@ -87,8 +87,8 @@ reasoning_checkpoint:
 ## Evidence
 
 - timestamp: 2026-07-05 — User confirmed via symptom gathering: LM Studio is not working; wants to switch providers to `http://localhost:52415/v1`; reproducible every run; provider is local/self-hosted.
-- timestamp: 2026-07-05 — checked: `modules/pathfinder/app/config.py` — found: `litellm_api_base` default `http://host.docker.internal:1234/v1`; live operational `.env` (`/Volumes/Mini Me/.../sentinel-of-mnemosyne/.env`) overrides via `LITELLM_API_BASE=http://192.168.0.50:1234/v1` and `LITELLM_MODEL=openai/google/gemma-4-e4b` — implication: the env var on the OPERATIONAL checkout is the actual single source of truth driving the live bug, not the dev checkout (which has no `.env`).
-- timestamp: 2026-07-05 — checked: reachability of `http://192.168.0.50:1234/v1/models` — found: curl exit 7, connection refused — implication: confirms user's stated root cause (LM Studio down) with direct evidence.
+- timestamp: 2026-07-05 — checked: `modules/pathfinder/app/config.py` — found: `litellm_api_base` default `http://host.docker.internal:1234/v1`; live operational `.env` (`<deploy-checkout>/.env`) overrides via `LITELLM_API_BASE=http://192.0.2.50:1234/v1` and `LITELLM_MODEL=openai/google/gemma-4-e4b` — implication: the env var on the OPERATIONAL checkout is the actual single source of truth driving the live bug, not the dev checkout (which has no `.env`).
+- timestamp: 2026-07-05 — checked: reachability of `http://192.0.2.50:1234/v1/models` — found: curl exit 7, connection refused — implication: confirms user's stated root cause (LM Studio down) with direct evidence.
 - timestamp: 2026-07-05 — checked: reachability of `http://localhost:52415/v1/models` — found: HTTP 200, OpenAI-shaped response, `owned_by:"exo"`, 120 models, all `tasks:["TextGeneration"]` — implication: new endpoint is up and OpenAI-compatible for chat, confirms it is "exo" not LM Studio.
 - timestamp: 2026-07-05 — checked: `POST http://localhost:52415/v1/embeddings` — found: `{"detail":"Method Not Allowed"}`; web search corroborates via open GitHub issue exo-explore/exo#1047 ("Add support for embedding models") — implication: exo cannot serve the rules-engine's embedding calls; any code path depending on embeddings against this host will fail.
 - timestamp: 2026-07-05 — checked: `modules/pathfinder/app/main.py` lines 185-218 (lifespan) — found: `build_rules_index()` called with zero exception handling; comment explicitly documents fail-fast-to-SystemExit-to-Docker-restart-loop design (L-10) — implication: this is the actual mechanism producing "reproducible every run"; a wholesale api_base switch to exo would still crash startup (405 instead of connection-refused) unless this is also fixed.
@@ -101,11 +101,11 @@ reasoning_checkpoint:
 - timestamp: 2026-07-05 — checked: exo `/state` endpoint — found: only `mlx-community/Qwen3.5-27B-8bit` has `RunnerReady`; requesting `mlx-community/gemma-4-e4b-it-4bit` (present in the `/v1/models` catalog) returned `404 "No instance found"` — implication: exo's catalog (`/v1/models`) lists far more models than are actually running; catalog membership does not imply readiness, unlike LM Studio. `select_model`'s `loaded[0]` fallback is effectively random relative to which model can actually serve a request.
 - timestamp: 2026-07-05 — checked: `POST /v1/chat/completions` against `mlx-community/Qwen3.5-27B-8bit` (the one ready instance) — found: HTTP 200 returned immediately (request accepted, connection/protocol layer works); full response body did not arrive within 180s (large 27B/8bit model, first-token latency) — implication: chat plumbing is structurally correct end-to-end; full-response timing/timeout tuning is a separate, hardware-bound concern flagged for the user, not a code defect.
 - timestamp: 2026-07-05 — checked: `modules/pathfinder/tests/test_model_selector.py` and `test_resolve_model.py` — found: all existing fixtures use bare (unprefixed) ids consistently in both `loaded` and `preferences`/`default`, so the prefix-mismatch bug was never exercised by the existing suite — implication: safe to fix without touching existing test expectations; new tests needed to cover the real-world prefixed-vs-bare scenario.
-- timestamp: 2026-07-05 — checked: `sentinel-core/app/config.py` — found: `lmstudio_base_url` default also `http://host.docker.internal:1234/v1`, and the live `.env`'s `LMSTUDIO_BASE_URL=http://192.168.0.50:1234/v1` is consumed by `sentinel-core`, a separate service — implication: sentinel-core likely has the identical dead-host problem, but the orchestrator explicitly scoped this session to pf2e-module only; flagged for the user's awareness, not fixed here (out of scope, not silently dropped).
+- timestamp: 2026-07-05 — checked: `sentinel-core/app/config.py` — found: `lmstudio_base_url` default also `http://host.docker.internal:1234/v1`, and the live `.env`'s `LMSTUDIO_BASE_URL=http://192.0.2.50:1234/v1` is consumed by `sentinel-core`, a separate service — implication: sentinel-core likely has the identical dead-host problem, but the orchestrator explicitly scoped this session to pf2e-module only; flagged for the user's awareness, not fixed here (out of scope, not silently dropped).
 
 ## Continuation (2026-07-05, post-checkpoint) — user approved deviated values; sentinel-core fix + live .env edit
 
-- timestamp: 2026-07-05 — checked: live `.env` at `/Volumes/Mini Me/Users/trekkie/projects/sentinel-of-mnemosyne/.env` lines 97-98 — found: verbatim match to the values documented in this file's earlier evidence (`LITELLM_API_BASE=http://192.168.0.50:1234/v1`, `LITELLM_MODEL=openai/google/gemma-4-e4b`) — implication: safe to apply the user-approved 2-line edit exactly as proposed (no STOP-and-report trigger).
+- timestamp: 2026-07-05 — checked: live `.env` at `<deploy-checkout>/.env` lines 97-98 — found: verbatim match to the values documented in this file's earlier evidence (`LITELLM_API_BASE=http://192.0.2.50:1234/v1`, `LITELLM_MODEL=openai/google/gemma-4-e4b`) — implication: safe to apply the user-approved 2-line edit exactly as proposed (no STOP-and-report trigger).
 - timestamp: 2026-07-05 — checked: `sentinel-core/app/main.py` lifespan, `app/composition.py` (`build_provider_router`, `build_application`, `initialize_startup`), `app/services/model_registry.py`, `app/services/model_selector.py::discover_active_model`, `app/clients/litellm_provider.py::get_context_window_from_lmstudio` — found: EVERY startup call that touches `lmstudio_base_url` already has non-fatal error handling (returns defaults / empty / False / logs a warning) — model registry fetch, active-model discovery, context-window fetch, stop-sequence profile fetch, and the embedding-model-loaded probe are all documented as "non-fatal" / "never raises" in their own docstrings; the one operation that could be slow/failing (`_startup_rebuild` embedding-index rebuild) runs as a fire-and-forget `asyncio.create_task` wrapped in its own try/except, never awaited synchronously by `initialize_startup` — implication: sentinel-core has **no eager-init crash path** analogous to pathfinder's pre-fix `build_rules_index()` — the FastAPI app already starts and stays up regardless of `lmstudio_base_url` reachability. No `_build_rules_index_safely()`-style resilience change is needed or was invented.
 - timestamp: 2026-07-05 — checked: `sentinel-core/app/services/model_selector.py::select_model` prefix-comparison logic vs. `.env`/`.env.example` (`MODEL_NAME=gemma-4-e4b-it-mlx` / `google/gemma-4-e4b`, `MODEL_PREFERRED=qwen3.6-35b-a3b`, both dev and operational `.env.example`) — found: unlike pathfinder's convention, sentinel-core's `model_name`/`model_preferred` settings are stored **bare** (no `openai/` prefix) by convention; the `openai/` prefix is added later, only at the litellm call site via `_prefixed()` — implication: the provider-prefix-vs-bare-id mismatch bug fixed in pathfinder's `model_selector.py` does **not** exist in sentinel-core under its own convention; no analogous fix needed (confirmed, not assumed).
 - timestamp: 2026-07-05 — checked: full sentinel-core test suite BEFORE any sentinel-core code edit — found: 2 pre-existing failures unrelated to lmstudio/provider config: `tests/test_recall.py::test_recency_order_hot` and `::test_recency_order_is_blend_not_filter`, both asserting on hardcoded absolute date literals (`"2026-06-12"` / `"2026-06-02"`) that `FakeVault.get_recent_sessions()` filters against the REAL wall clock (`datetime.now(timezone.utc)`) via `hot_window_days` — implication: as real calendar time (now 2026-07-05) passed the hardcoded dates' `hot_window_days=30` window, the fixtures silently fell out of range; this is a time-bomb test defect, not a flake — root-caused via direct comparison against the correctly-written sibling test `test_retention_window_excludes_out_of_window_sessions` (same file), which already computes dates relative to `datetime.now(timezone.utc)` at test-run time instead of hardcoding literals. Per project policy (no waving off warnings/errors, no deferring discovered defects), fixed inline: rewrote both failing tests plus a third (`test_retention_window_tunable`, same hardcoded-literal pattern, not yet failing but would break automatically at 30 days past 2026-06-12, i.e. ~2026-07-12) to derive dates from real `datetime.now(timezone.utc)` + `timedelta`, matching the established safe pattern.
@@ -123,7 +123,7 @@ reasoning_checkpoint:
 root_cause: |
   Three compounding issues in modules/pathfinder (pf2e-module), plus one shared
   config default in sentinel-core:
-  1. `litellm_api_base` (live .env: LITELLM_API_BASE=http://192.168.0.50:1234/v1) points at
+  1. `litellm_api_base` (live .env: LITELLM_API_BASE=http://192.0.2.50:1234/v1) points at
      an unreachable LM Studio host.
   2. `app/main.py`'s `lifespan()` builds the RAG rules-embedding index at startup with NO
      exception handling around `build_rules_index()` -> `embed_texts()`; any failure there
@@ -156,7 +156,7 @@ fix: |
      prefix stripped) before comparing `preferred`/`default` against `loaded`, so explicit
      model pins actually take effect instead of silently falling through to an arbitrary
      (possibly non-running) catalog entry.
-  4. Live operational `.env` (`/Volumes/Mini Me/Users/trekkie/projects/sentinel-of-mnemosyne/.env`,
+  4. Live operational `.env` (`<deploy-checkout>/.env`,
      not tracked in git) — APPLIED this continuation, user-approved:
      `LITELLM_API_BASE=http://host.docker.internal:52415/v1`,
      `LITELLM_MODEL=openai/mlx-community/Qwen3.5-27B-8bit` (the one exo instance confirmed
@@ -233,4 +233,4 @@ files_changed:
   - sentinel-core/tests/test_config.py
   - sentinel-core/tests/test_embeddings.py
   - sentinel-core/tests/test_recall.py (3 time-bomb tests fixed — incidental, found during this session)
-  - /Volumes/Mini Me/Users/trekkie/projects/sentinel-of-mnemosyne/.env (APPLIED — LITELLM_API_BASE, LITELLM_MODEL)
+  - <deploy-checkout>/.env (APPLIED — LITELLM_API_BASE, LITELLM_MODEL)

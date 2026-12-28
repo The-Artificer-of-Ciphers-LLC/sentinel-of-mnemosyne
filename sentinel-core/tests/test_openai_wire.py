@@ -222,7 +222,7 @@ async def test_llamacpp_props_total_slots_and_chat_complete_raw_logprobs() -> No
         return httpx.Response(404)
 
     async with _mock_client(handler) as client:
-        adapter = HttpOpenAIWireAdapter(client, base_url="http://plex2.nomorestars.com:8000/v1")
+        adapter = HttpOpenAIWireAdapter(client, base_url="http://judge.example.com:8000/v1")
         catalog = await adapter.list_models()
         meta = catalog.metadata["granite-guardian-4.1-8b"]
         assert meta.loaded_context_length == 8192

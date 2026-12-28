@@ -26,8 +26,8 @@ files_modified:
 autonomous: true
 requirements: [ADR-0007-S5, ADR-0007-CONSEQ-FAMILYPROFILE, ADR-0007-LIMIT-TOKENIZER, ADR-0007-CONSEQ-SEED]
 verification:
-  core: "cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q"
-  pathfinder: "cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/modules/pathfinder && /Users/trekkie/projects/sentinel-of-mnemosyne/modules/pathfinder/.venv/bin/python -m pytest tests/ -q"
+  core: "cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q"
+  pathfinder: "cd <repo-root>/.claude/worktrees/active-model-seam/modules/pathfinder && <repo-root>/modules/pathfinder/.venv/bin/python -m pytest tests/ -q"
   baseline_in: "whatever 03-SUMMARY.md recorded"
   expected_out: |
     sentinel-core = (03-SUMMARY.md total) + N04, 12 skipped, 0 failed.
@@ -249,8 +249,8 @@ the chat path pins temperature 0.4. ADR-0007's third Known Limitation is satisfi
   </action>
 
   <verify>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/modules/pathfinder && /Users/trekkie/projects/sentinel-of-mnemosyne/modules/pathfinder/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/modules/pathfinder && <repo-root>/modules/pathfinder/.venv/bin/python -m pytest tests/ -q</automated>
   </verify>
 
   <acceptance_criteria>
@@ -344,7 +344,7 @@ the chat path pins temperature 0.4. ADR-0007's third Known Limitation is satisfi
   </action>
 
   <verify>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
   </verify>
 
   <acceptance_criteria>
@@ -454,7 +454,7 @@ the chat path pins temperature 0.4. ADR-0007's third Known Limitation is satisfi
   </action>
 
   <verify>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
   </verify>
 
   <acceptance_criteria>

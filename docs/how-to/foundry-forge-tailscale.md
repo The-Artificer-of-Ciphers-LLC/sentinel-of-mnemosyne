@@ -12,11 +12,11 @@
 
 ---
 
-## Install Tailscale on your Mac Mini
+## Install Tailscale on your Sentinel host
 
 1. Go to [tailscale.com/download](https://tailscale.com/download) and download the Mac version.
 2. Install and open Tailscale. Sign in with the same account you used on the website.
-3. Your Mac will appear in the [Tailscale admin console](https://login.tailscale.com/admin/machines) with a machine name like `mac-mini` and a Tailscale IP like `100.XX.XX.XX`.
+3. Your Mac will appear in the [Tailscale admin console](https://login.tailscale.com/admin/machines) with a machine name like `<your-host>` and a Tailscale IP like `100.64.x.x`.
 
 ---
 
@@ -25,20 +25,20 @@
 Tailscale can issue a real, browser-trusted HTTPS certificate for your machine. In Terminal:
 
 ```bash
-tailscale cert mac-mini.YOUR-TAILNET.ts.net
+tailscale cert <your-host>.YOUR-TAILNET.ts.net
 ```
 
-Replace `mac-mini` with your actual machine name and `YOUR-TAILNET` with your tailnet name — both visible in the [Tailscale admin console](https://login.tailscale.com/admin/machines). The machine name is shown under the device, and your tailnet name appears in the top-left of the admin console.
+Replace `<your-host>` with your actual machine name and `YOUR-TAILNET` with your tailnet name — both visible in the [Tailscale admin console](https://login.tailscale.com/admin/machines). The machine name is shown under the device, and your tailnet name appears in the top-left of the admin console.
 
 This creates two files in your current directory:
-- `mac-mini.YOUR-TAILNET.ts.net.crt` — the certificate
-- `mac-mini.YOUR-TAILNET.ts.net.key` — the private key
+- `<your-host>.YOUR-TAILNET.ts.net.crt` — the certificate
+- `<your-host>.YOUR-TAILNET.ts.net.key` — the private key
 
 Move them to the sentinel project:
 ```bash
 mkdir -p ~/sentinel/certs
-mv mac-mini.YOUR-TAILNET.ts.net.crt ~/sentinel/certs/
-mv mac-mini.YOUR-TAILNET.ts.net.key ~/sentinel/certs/
+mv <your-host>.YOUR-TAILNET.ts.net.crt ~/sentinel/certs/
+mv <your-host>.YOUR-TAILNET.ts.net.key ~/sentinel/certs/
 ```
 
 > The certificate expires every 90 days. Tailscale renews it automatically as long as the machine is connected — just re-run the `tailscale cert` command when needed and restart Sentinel.
@@ -52,7 +52,7 @@ For the full experience, your players can also install Tailscale and join your t
 Each player:
 1. Installs Tailscale from [tailscale.com/download](https://tailscale.com/download)
 2. Signs in with their own account
-3. You invite them to your tailnet: in the [Tailscale admin console](https://login.tailscale.com/admin/machines), click **Share** on your Mac Mini and send them an invite link
+3. You invite them to your tailnet: in the [Tailscale admin console](https://login.tailscale.com/admin/machines), click **Share** on your Sentinel host and send them an invite link
 
 ---
 
@@ -71,9 +71,9 @@ Then add the cert files as Docker secrets. Add these lines to the `secrets:` sec
 ```yaml
 secrets:
   ssl_cert:
-    file: ./certs/mac-mini.YOUR-TAILNET.ts.net.crt
+    file: ./certs/<your-host>.YOUR-TAILNET.ts.net.crt
   ssl_key:
-    file: ./certs/mac-mini.YOUR-TAILNET.ts.net.key
+    file: ./certs/<your-host>.YOUR-TAILNET.ts.net.key
 ```
 
 Restart the stack:
@@ -90,7 +90,7 @@ docker compose --profile pf2e up -d
 In Foundry **Settings → Module Settings → Sentinel Connector**, change the **Sentinel Base URL** to:
 
 ```
-https://mac-mini.YOUR-TAILNET.ts.net:8000
+https://<your-host>.YOUR-TAILNET.ts.net:8000
 ```
 
-That's it. Now rolls from Forge will reach your Mac Mini over an encrypted Tailscale tunnel, and the full LLM narration flow works.
+That's it. Now rolls from Forge will reach your Sentinel host over an encrypted Tailscale tunnel, and the full LLM narration flow works.

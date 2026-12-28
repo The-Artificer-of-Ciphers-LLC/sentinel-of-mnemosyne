@@ -36,9 +36,9 @@ This is **out-of-milestone capability-seam work**, following the same precedent 
 ## Where the work happens
 
 Everything is done in the worktree
-`/Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam`
+`<repo-root>/.claude/worktrees/active-model-seam`
 on branch `refactor/active-model-seam`. The main checkout at
-`/Users/trekkie/projects/sentinel-of-mnemosyne` is not touched.
+`<repo-root>` is not touched.
 
 The worktree has **no venv of its own**. Do not create or symlink one — the
 `.venv` symlink pattern has destroyed the source venv before. Run the suites with
@@ -46,12 +46,12 @@ the main checkout's interpreters:
 
 ```
 # sentinel-core (baseline entering this work: 717 passed, 12 skipped / 729 collected)
-cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core \
-  && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q
+cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core \
+  && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q
 
 # pathfinder (baseline: 405 passed, 0 skipped)
-cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/modules/pathfinder \
-  && /Users/trekkie/projects/sentinel-of-mnemosyne/modules/pathfinder/.venv/bin/python -m pytest tests/ -q
+cd <repo-root>/.claude/worktrees/active-model-seam/modules/pathfinder \
+  && <repo-root>/modules/pathfinder/.venv/bin/python -m pytest tests/ -q
 ```
 
 **Pathfinder needs its own interpreter.** The sentinel-core venv cannot import

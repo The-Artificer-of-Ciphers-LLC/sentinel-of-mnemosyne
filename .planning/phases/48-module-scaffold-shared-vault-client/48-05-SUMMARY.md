@@ -33,7 +33,7 @@ unchanged at exactly its 405 baseline.
 
 ## Task 2 — Live-Docker smoke — PASS (operator-gated)
 
-Run against the live stack from the deploy checkout (`/Volumes/Mini Me/...`),
+Run against the live stack from the deploy checkout (`<deploy-checkout>`),
 never from the dev tree — per the two blocking anti-patterns recorded in
 `.continue-here.md`, both of which were verified satisfied before starting
 (deploy-checkout ancestry assertion for Phase 47+48; all compose invocations

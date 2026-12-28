@@ -203,7 +203,7 @@ function deriveOutcome(rollTotal, dcValue) {
 Hooks.once('init', () => {
   game.settings.register(MODULE_ID, 'sentinelBaseUrl', {
     name: 'Sentinel Base URL',
-    hint: 'Sentinel server URL. LAN: http://192.168.1.x:8000  |  Forge play: https://mac-mini.tailXXXX.ts.net:8000  |  Leave empty for webhook-only mode.',
+    hint: 'Sentinel server URL. LAN: http://<your-lan-ip>:8000  |  Remote/Forge play: https://sentinel.example.com:8000  |  Leave empty for webhook-only mode.',
     scope: 'world',
     config: true,
     type: String,

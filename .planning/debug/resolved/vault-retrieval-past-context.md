@@ -32,7 +32,7 @@ Verse 1 (the earliest user message after stating the goal) is missing; later ver
 while in-window. Asking "what song am I parodying" later returns nothing.
 
 **Transcript evidence (abridged):**
-- User sent original lyrics, then "Verse 1: We are on in our hatred..." as first rewrite.
+    `"Verse 1: <redacted sample lyric>..."`
 - Sentinel's "show me the song so far" recap omitted Verse 1 entirely (showed Verses 2–4).
 - On "where is verse 1" / "look in your database", Sentinel could not surface it, repeatedly asked
   user to re-paste, and never returned stored content.

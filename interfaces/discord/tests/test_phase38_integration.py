@@ -166,7 +166,7 @@ async def test_acceptance_01_start_no_args_creates_thread_and_posts_first_questi
         channel=channel,
         sentinel_client=sentinel_client,
         http_client=vault.client,
-        author_display_name="Trekkie",
+        author_display_name="Alice",
     )
     try:
         response = await PlayerStartCommand().handle(request)
@@ -175,7 +175,7 @@ async def test_acceptance_01_start_no_args_creates_thread_and_posts_first_questi
         assert channel.create_thread.await_count == 1
         kwargs = channel.create_thread.call_args.kwargs
         assert kwargs["name"].startswith("Onboarding")
-        assert "Trekkie" in kwargs["name"]
+        assert "Alice" in kwargs["name"]
         assert kwargs["type"] == discord.ChannelType.public_thread
         assert kwargs["auto_archive_duration"] == 60
 
@@ -242,7 +242,7 @@ async def test_acceptance_02_thread_reply_updates_draft_no_ai(monkeypatch):
         subcommand_help="",
         sentinel_client=sentinel_client,
         http_client=vault.client,
-        author_display_name="Trekkie",
+        author_display_name="Alice",
     )
 
     # AI bypassed — neither command_router.route_message nor call_core were touched.
@@ -591,7 +591,7 @@ async def test_acceptance_08_start_with_draft_in_thread_resumes_no_reset(monkeyp
         channel=channel,
         sentinel_client=sentinel_client,
         http_client=vault.client,
-        author_display_name="Trekkie",
+        author_display_name="Alice",
     )
     response = await PlayerStartCommand().handle(request)
 

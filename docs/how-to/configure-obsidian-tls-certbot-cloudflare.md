@@ -19,7 +19,7 @@ Use this guide to issue and auto-renew a trusted Let's Encrypt TLS certificate f
 1. Open the Cloudflare Dashboard → **My Profile → API Tokens → Create Token**.
 2. Choose **Create Custom Token** with:
    - **Permissions:** `Zone` → `DNS` → `Edit`
-   - **Zone Resources:** `Include` → `Specific zone` → your domain (for example, `nomorestars.com`)
+   - **Zone Resources:** `Include` → `Specific zone` → your domain (for example, `example.com`)
 3. Copy the generated token.
 
 ---
@@ -65,7 +65,7 @@ sudo tee /etc/letsencrypt/renewal-hooks/deploy/sentinel-obsidian.sh > /dev/null 
 #!/usr/bin/env bash
 set -euo pipefail
 
-DOMAIN="holodeck.nomorestars.com"
+DOMAIN="obsidian.example.com"
 SSL_DIR="/srv/sentinel/obsidian-config/ssl"
 COMPOSE_DIR="/srv/sentinel"
 OWNER_UID="${OBSIDIAN_PUID:-1000}"
@@ -104,7 +104,7 @@ sudo certbot certonly \
   --dns-cloudflare-propagation-seconds 30 \
   --agree-tos \
   -m <your-email@example.com> \
-  -d holodeck.nomorestars.com \
+  -d obsidian.example.com \
   --deploy-hook /etc/letsencrypt/renewal-hooks/deploy/sentinel-obsidian.sh
 ```
 
@@ -117,11 +117,11 @@ sudo certbot certonly \
 Confirm TLS verification succeeds **without** `-k` and test dry-run renewal:
 
 ```bash
-curl -fsS -o /dev/null -w "https_3001=%{http_code}\n" https://holodeck.nomorestars.com:3001/
+curl -fsS -o /dev/null -w "https_3001=%{http_code}\n" https://obsidian.example.com:3001/
 sudo certbot renew --dry-run --no-random-sleep-on-renew
 ```
 
-Open `https://holodeck.nomorestars.com:3001` in your browser; Selkies connects over `wss://` with no certificate warnings or reconnect loops.
+Open `https://obsidian.example.com:3001` in your browser; Selkies connects over `wss://` with no certificate warnings or reconnect loops.
 
 ---
 

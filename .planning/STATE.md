@@ -203,7 +203,7 @@ Recent decisions affecting current work:
 - [Roadmap]: 11-phase structure derived from requirement categories
 - [Phase 01]: docker-compose include directive pattern locked (never -f flag stacking)
 - [Phase 01]: depends_on uses condition: service_started (not service_healthy)
-- [Phase 01]: LMSTUDIO_BASE_URL uses host.docker.internal per single Mac Mini topology
+- [Phase 01]: LMSTUDIO_BASE_URL uses host.docker.internal per single local host topology
 - [Phase 01]: Pi harness uses Fastify bridge + pi-adapter.ts, node:22-alpine, pinned @mariozechner/pi-coding-agent@0.66.1
 - [Phase 02-memory-layer]: 25% context budget enforced before token guard — prevents large Obsidian profiles from causing systematic 422s
 - [Phase 02-memory-layer]: BackgroundTasks (not asyncio.create_task) for session write — FastAPI-idiomatic, response sent before write begins
@@ -337,7 +337,7 @@ Recent decisions affecting current work:
 | 260426-2x1 | Model profile library — auto-discovers arch from LM Studio /api/v0/models/{id}, table of 7 family profiles (qwen2/llama3/mistral/etc), stop sequences wired into all 10 pathfinder acompletion sites + sentinel-core LLM provider | 2026-04-26 | ba0a680 | [260426-2x1-model-profile-library](.planning/quick/260426-2x1-model-profile-library/) |
 | 260427-5kl | LiteLLM helpers consolidation refactor — DRY audit H-1/H-2/H-3/H-4: shared/sentinel_shared/model_profiles.py replaces dual copies, ResolvedModel + resolve() unifies pathfinder model resolution, acompletion_with_profile wrapper kills 11 boilerplate sites, strip_litellm_prefix consolidated | 2026-04-27 | 6f3e3f5 | [260427-5kl-litellm-helpers-consolidation](.planning/quick/260427-5kl-litellm-helpers-consolidation/) |
 | 260427-vl1 | 2nd-brain note import + vault sweeper — :note/:inbox/:vault-sweep subcommands, classifier service with 7-topic taxonomy, embedding-similarity de-dup ≥0.92, fail-closed admin gate, acompletion_with_profile promoted to sentinel_shared, json_schema strict-mode classifier output | 2026-04-27 | (see SUMMARY) | [260427-vl1-note-import-vault-sweeper](.planning/quick/260427-vl1-note-import-vault-sweeper/) |
-| 260513-pi4 | Import external Obsidian music/songwriting vault from ~/trekkie/ into Sentinel vault under notes/music/ — 37/37 files via Obsidian REST API, skipped AppleDouble sidecars + empty files | 2026-05-13 | (this commit) | [260513-pi4-import-music-vault](.planning/quick/260513-pi4-import-music-vault/) |
+| 260513-pi4 | Import external Obsidian music/songwriting vault from <source-vault>/ into Sentinel vault under notes/music/ — 37/37 files via Obsidian REST API, skipped AppleDouble sidecars + empty files | 2026-05-13 | (this commit) | [260513-pi4-import-music-vault](.planning/quick/260513-pi4-import-music-vault/) |
 | 260708-mz4 | OKF (Open Knowledge Format) incorporation assessment — recommend **do-not-incorporate-now**: OKF v0.1 draft is a markdown+frontmatter vault format ≈ Sentinel's existing model; single-user (no external consumer), and wikilink→mdlink conversion would degrade Obsidian UX. Convergence = design validation. Backlog: optional `sentinel_shared` export adapter | 2026-07-08 | (this commit) | [260708-mz4-okf-incorporation-assessment](.planning/quick/260708-mz4-okf-incorporation-assessment/) |
 
 ## Session Continuity

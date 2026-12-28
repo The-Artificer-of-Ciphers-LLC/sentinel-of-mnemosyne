@@ -21,7 +21,7 @@ from tests.fakes.vault import FakeVault  # noqa: E402
 
 def _note(
     *,
-    user_id: str = "trekkie",
+    user_id: str = "alice",
     prompt: str = "Hello",
     response: str = "Hi there!",
     model: str | None = None,
@@ -76,12 +76,12 @@ class _RaisingReadVault(FakeVault):
 @pytest.mark.asyncio
 async def test_scan_mixed_clean_and_degenerate_computes_rate():
     vault = FakeVault()
-    _populate(vault, "ops/sessions/2026-08-20/trekkie-10-00-00.md", _note(response="A clean, ordinary reply."))
-    _populate(vault, "ops/sessions/2026-08-20/trekkie-11-00-00.md", _note(response="la la la"))
-    _populate(vault, "ops/sessions/2026-08-21/trekkie-09-00-00.md", _note(response="Another clean reply."))
+    _populate(vault, "ops/sessions/2026-08-20/alice-10-00-00.md", _note(response="A clean, ordinary reply."))
+    _populate(vault, "ops/sessions/2026-08-20/alice-11-00-00.md", _note(response="la la la"))
+    _populate(vault, "ops/sessions/2026-08-21/alice-09-00-00.md", _note(response="Another clean reply."))
     _populate(
         vault,
-        "ops/sessions/2026-08-21/trekkie-10-00-00.md",
+        "ops/sessions/2026-08-21/alice-10-00-00.md",
         _note(response="Sure, done.<end_of_turn><start_of_turn>model"),
     )
 
@@ -100,10 +100,10 @@ async def test_scan_mixed_clean_and_degenerate_computes_rate():
 @pytest.mark.asyncio
 async def test_since_until_restrict_which_day_folders_are_scanned():
     vault = FakeVault()
-    _populate(vault, "ops/sessions/2026-08-18/trekkie-10-00-00.md", _note())
-    _populate(vault, "ops/sessions/2026-08-20/trekkie-10-00-00.md", _note())
-    _populate(vault, "ops/sessions/2026-08-22/trekkie-10-00-00.md", _note())
-    _populate(vault, "ops/sessions/2026-08-25/trekkie-10-00-00.md", _note())
+    _populate(vault, "ops/sessions/2026-08-18/alice-10-00-00.md", _note())
+    _populate(vault, "ops/sessions/2026-08-20/alice-10-00-00.md", _note())
+    _populate(vault, "ops/sessions/2026-08-22/alice-10-00-00.md", _note())
+    _populate(vault, "ops/sessions/2026-08-25/alice-10-00-00.md", _note())
 
     result = await scan(vault, since="2026-08-19", until="2026-08-22")
 
@@ -113,7 +113,7 @@ async def test_since_until_restrict_which_day_folders_are_scanned():
 @pytest.mark.asyncio
 async def test_user_restricts_by_id_prefix():
     vault = FakeVault()
-    _populate(vault, "ops/sessions/2026-08-20/trekkie-10-00-00.md", _note(user_id="trekkie"))
+    _populate(vault, "ops/sessions/2026-08-20/alice-10-00-00.md", _note(user_id="alice"))
     _populate(vault, "ops/sessions/2026-08-20/ratetest-11-00-00.md", _note(user_id="ratetest"))
     _populate(vault, "ops/sessions/2026-08-20/ratetest-12-00-00.md", _note(user_id="ratetest"))
 
@@ -128,7 +128,7 @@ async def test_missing_content_is_skipped_and_counted_not_crashed():
     # Register the file in dirs (so scan() discovers it) but never populate
     # its body — read_note() falls back to "" (production's 404 semantics).
     vault.dirs["ops/sessions"] = ["2026-08-20/"]
-    vault.dirs["ops/sessions/2026-08-20"] = ["trekkie-10-00-00.md"]
+    vault.dirs["ops/sessions/2026-08-20"] = ["alice-10-00-00.md"]
 
     result = await scan(vault)
 
@@ -139,7 +139,7 @@ async def test_missing_content_is_skipped_and_counted_not_crashed():
 
 @pytest.mark.asyncio
 async def test_unreadable_summary_exception_is_skipped_not_raised():
-    path = "ops/sessions/2026-08-20/trekkie-10-00-00.md"
+    path = "ops/sessions/2026-08-20/alice-10-00-00.md"
     vault = _RaisingReadVault(raise_for=path)
     _populate(vault, path, _note())
 
@@ -152,11 +152,11 @@ async def test_unreadable_summary_exception_is_skipped_not_raised():
 @pytest.mark.asyncio
 async def test_summary_without_sentinel_section_excluded_from_denominator():
     vault = FakeVault()
-    body_no_section = "---\nuser_id: trekkie\n---\n\n## User\nHello\n"
-    body_empty_section = "---\nuser_id: trekkie\n---\n\n## User\nHi\n\n## Sentinel\n   \n"
-    _populate(vault, "ops/sessions/2026-08-20/trekkie-10-00-00.md", body_no_section)
-    _populate(vault, "ops/sessions/2026-08-20/trekkie-11-00-00.md", body_empty_section)
-    _populate(vault, "ops/sessions/2026-08-20/trekkie-12-00-00.md", _note())
+    body_no_section = "---\nuser_id: alice\n---\n\n## User\nHello\n"
+    body_empty_section = "---\nuser_id: alice\n---\n\n## User\nHi\n\n## Sentinel\n   \n"
+    _populate(vault, "ops/sessions/2026-08-20/alice-10-00-00.md", body_no_section)
+    _populate(vault, "ops/sessions/2026-08-20/alice-11-00-00.md", body_empty_section)
+    _populate(vault, "ops/sessions/2026-08-20/alice-12-00-00.md", _note())
 
     result = await scan(vault)
 
@@ -182,17 +182,17 @@ async def test_breakdown_attributes_the_rate_to_each_model():
     vault = FakeVault()
     _populate(
         vault,
-        "ops/sessions/2026-09-06/trekkie-10-00-00.md",
+        "ops/sessions/2026-09-06/alice-10-00-00.md",
         _note(model="qwen/qwen3.8-27b", response="A clean, ordinary reply."),
     )
     _populate(
         vault,
-        "ops/sessions/2026-09-06/trekkie-11-00-00.md",
+        "ops/sessions/2026-09-06/alice-11-00-00.md",
         _note(model="qwen/qwen3.8-27b", response="Another clean reply."),
     )
     _populate(
         vault,
-        "ops/sessions/2026-09-07/trekkie-09-00-00.md",
+        "ops/sessions/2026-09-07/alice-09-00-00.md",
         _note(model="google/gemma-4-31b", response="la la la"),
     )
 
@@ -223,22 +223,22 @@ async def test_missing_or_malformed_model_line_lands_in_the_unknown_bucket():
     vault = FakeVault()
     _populate(
         vault,
-        "ops/sessions/2026-08-20/trekkie-10-00-00.md",
+        "ops/sessions/2026-08-20/alice-10-00-00.md",
         _note(response="A clean reply."),  # no model: line at all
     )
     _populate(
         vault,
-        "ops/sessions/2026-08-20/trekkie-11-00-00.md",
+        "ops/sessions/2026-08-20/alice-11-00-00.md",
         "## User\nHello\n\n## Sentinel\nla la la\n",  # no frontmatter block
     )
     _populate(
         vault,
-        "ops/sessions/2026-08-20/trekkie-12-00-00.md",
-        "---\nuser_id: trekkie\nmodel:   \n---\n\n## User\nHi\n\n## Sentinel\nFine.\n",
+        "ops/sessions/2026-08-20/alice-12-00-00.md",
+        "---\nuser_id: alice\nmodel:   \n---\n\n## User\nHi\n\n## Sentinel\nFine.\n",
     )
     _populate(
         vault,
-        "ops/sessions/2026-08-20/trekkie-13-00-00.md",
+        "ops/sessions/2026-08-20/alice-13-00-00.md",
         _note(model="qwen/qwen3.8-27b", response="A named clean reply."),
     )
 
@@ -265,12 +265,12 @@ async def test_aggregate_figures_are_unchanged_by_the_breakdown():
     vault = FakeVault()
     _populate(
         vault,
-        "ops/sessions/2026-09-06/trekkie-10-00-00.md",
+        "ops/sessions/2026-09-06/alice-10-00-00.md",
         _note(model="qwen/qwen3.8-27b", response="A clean, ordinary reply."),
     )
     _populate(
         vault,
-        "ops/sessions/2026-09-06/trekkie-11-00-00.md",
+        "ops/sessions/2026-09-06/alice-11-00-00.md",
         _note(model="qwen/qwen3.8-27b", response="la la la"),
     )
 
@@ -286,7 +286,7 @@ async def test_aggregate_figures_are_unchanged_by_the_breakdown():
         "signal_counts": {"consecutive_repetition": 1},
         "flagged_files": [
             {
-                "path": "ops/sessions/2026-09-06/trekkie-11-00-00.md",
+                "path": "ops/sessions/2026-09-06/alice-11-00-00.md",
                 "signals": ["consecutive_repetition"],
             }
         ],
@@ -300,8 +300,8 @@ async def test_aggregate_figures_are_unchanged_by_the_breakdown():
 @pytest.mark.asyncio
 async def test_json_emission_matches_human_output_numbers(capsys):
     vault = FakeVault()
-    _populate(vault, "ops/sessions/2026-08-20/trekkie-10-00-00.md", _note(response="la la la"))
-    _populate(vault, "ops/sessions/2026-08-20/trekkie-11-00-00.md", _note(response="A clean reply."))
+    _populate(vault, "ops/sessions/2026-08-20/alice-10-00-00.md", _note(response="la la la"))
+    _populate(vault, "ops/sessions/2026-08-20/alice-11-00-00.md", _note(response="A clean reply."))
     result = await scan(vault)
 
     emit(result, as_json=True)

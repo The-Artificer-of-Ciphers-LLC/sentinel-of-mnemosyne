@@ -108,7 +108,7 @@ def make_request(content: str = "hello", budget: int = 8192) -> MessageRequest:
     """
     return MessageRequest(
         content=content,
-        user_id="trekkie",
+        user_id="alice",
         model_name="test-model",
     )
 
@@ -152,11 +152,11 @@ async def test_assemble_returns_sessions():
 
     STRENGTHENED (Plan 41-04): sessions is list[SessionSummary]; assert on typed fields.
     The seeded note must parse to a SessionSummary with .body containing the seeded text
-    and .user_id == "trekkie".
+    and .user_id == "alice".
     """
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     notes = {
-        f"ops/sessions/{today}/trekkie-12-00-00.md": "session body here",
+        f"ops/sessions/{today}/alice-12-00-00.md": "session body here",
     }
     recall, _ = make_recall(notes=notes)
     result = await recall.assemble(make_request(), budget=8192)
@@ -167,8 +167,8 @@ async def test_assemble_returns_sessions():
         f"sessions must be list[SessionSummary]; got types: "
         f"{[type(s).__name__ for s in result.sessions]}"
     )
-    assert result.sessions[0].user_id == "trekkie", (
-        f"SessionSummary.user_id must be 'trekkie'; got {result.sessions[0].user_id!r}"
+    assert result.sessions[0].user_id == "alice", (
+        f"SessionSummary.user_id must be 'alice'; got {result.sessions[0].user_id!r}"
     )
     assert "session body here" in result.sessions[0].body, (
         f"SessionSummary.body must contain seeded text; got {result.sessions[0].body!r}"
@@ -1699,20 +1699,20 @@ def test_session_summary_is_frozen_value():
 
     summary = SessionSummary(
         date="2026-06-12",
-        user_id="trekkie",
+        user_id="alice",
         time="12-00-00",
         user_msg="Hello Sentinel",
         sentinel_msg="Hello user",
-        path="ops/sessions/2026-06-12/trekkie-12-00-00.md",
+        path="ops/sessions/2026-06-12/alice-12-00-00.md",
         body="# Session\n## User\nHello Sentinel\n## Sentinel\nHello user\n",
     )
 
     assert summary.date == "2026-06-12"
-    assert summary.user_id == "trekkie"
+    assert summary.user_id == "alice"
     assert summary.time == "12-00-00"
     assert summary.user_msg == "Hello Sentinel"
     assert summary.sentinel_msg == "Hello user"
-    assert summary.path == "ops/sessions/2026-06-12/trekkie-12-00-00.md"
+    assert summary.path == "ops/sessions/2026-06-12/alice-12-00-00.md"
     assert "Hello Sentinel" in summary.body
 
     # Must be frozen — field assignment must raise
@@ -1755,8 +1755,8 @@ async def test_recency_order_hot():
     today = now.strftime("%Y-%m-%d")
     old_date = (now - timedelta(days=10)).strftime("%Y-%m-%d")
     notes = {
-        f"ops/sessions/{old_date}/trekkie-10-00-00.md": f"---\ndate: {old_date}\nuser_id: trekkie\ntime: 10-00-00\n---\n## User\nOld message\n## Sentinel\nOld reply\n",
-        f"ops/sessions/{today}/trekkie-10-00-00.md": f"---\ndate: {today}\nuser_id: trekkie\ntime: 10-00-00\n---\n## User\nNew message\n## Sentinel\nNew reply\n",
+        f"ops/sessions/{old_date}/alice-10-00-00.md": f"---\ndate: {old_date}\nuser_id: alice\ntime: 10-00-00\n---\n## User\nOld message\n## Sentinel\nOld reply\n",
+        f"ops/sessions/{today}/alice-10-00-00.md": f"---\ndate: {today}\nuser_id: alice\ntime: 10-00-00\n---\n## User\nNew message\n## Sentinel\nNew reply\n",
     }
     policy = RetentionPolicy(hot_limit=10, hot_window_days=30)
     vault = FakeVault(notes=notes)
@@ -1791,8 +1791,8 @@ async def test_recency_order_is_blend_not_filter():
     today = now.strftime("%Y-%m-%d")
     old_date = (now - timedelta(days=10)).strftime("%Y-%m-%d")
     notes = {
-        f"ops/sessions/{old_date}/trekkie-10-00-00.md": f"---\ndate: {old_date}\nuser_id: trekkie\ntime: 10-00-00\n---\n## User\nOld message\n## Sentinel\nOld reply\n",
-        f"ops/sessions/{today}/trekkie-10-00-00.md": f"---\ndate: {today}\nuser_id: trekkie\ntime: 10-00-00\n---\n## User\nNew message\n## Sentinel\nNew reply\n",
+        f"ops/sessions/{old_date}/alice-10-00-00.md": f"---\ndate: {old_date}\nuser_id: alice\ntime: 10-00-00\n---\n## User\nOld message\n## Sentinel\nOld reply\n",
+        f"ops/sessions/{today}/alice-10-00-00.md": f"---\ndate: {today}\nuser_id: alice\ntime: 10-00-00\n---\n## User\nNew message\n## Sentinel\nNew reply\n",
     }
     policy = RetentionPolicy(hot_limit=10, hot_window_days=30)
     vault = FakeVault(notes=notes)
@@ -1821,8 +1821,8 @@ async def test_recency_warm_carrier_journal():
     today = now.strftime("%Y-%m-%d")
     old_date = (now - timedelta(days=10)).strftime("%Y-%m-%d")
     notes = {
-        f"ops/sessions/{old_date}/trekkie-10-00-00.md": f"---\ndate: {old_date}\nuser_id: trekkie\ntime: 10-00-00\n---\n## User\nOld journal-like reflection\n## Sentinel\nOld reply\n",
-        f"ops/sessions/{today}/trekkie-10-00-00.md": f"---\ndate: {today}\nuser_id: trekkie\ntime: 10-00-00\n---\n## User\nNew journal-like reflection\n## Sentinel\nNew reply\n",
+        f"ops/sessions/{old_date}/alice-10-00-00.md": f"---\ndate: {old_date}\nuser_id: alice\ntime: 10-00-00\n---\n## User\nOld journal-like reflection\n## Sentinel\nOld reply\n",
+        f"ops/sessions/{today}/alice-10-00-00.md": f"---\ndate: {today}\nuser_id: alice\ntime: 10-00-00\n---\n## User\nNew journal-like reflection\n## Sentinel\nNew reply\n",
     }
     policy = RetentionPolicy(hot_limit=10, hot_window_days=30)
     vault = FakeVault(notes=notes)
@@ -1848,8 +1848,8 @@ async def test_recency_warm_carrier_topic_dir():
     today = now.strftime("%Y-%m-%d")
     old_date = (now - timedelta(days=10)).strftime("%Y-%m-%d")
     notes = {
-        f"ops/sessions/{old_date}/trekkie-11-00-00.md": f"---\ndate: {old_date}\nuser_id: trekkie\ntime: 11-00-00\n---\n## User\nOld unrelated topic content\n## Sentinel\nOld reply\n",
-        f"ops/sessions/{today}/trekkie-11-00-00.md": f"---\ndate: {today}\nuser_id: trekkie\ntime: 11-00-00\n---\n## User\nNew unrelated topic content\n## Sentinel\nNew reply\n",
+        f"ops/sessions/{old_date}/alice-11-00-00.md": f"---\ndate: {old_date}\nuser_id: alice\ntime: 11-00-00\n---\n## User\nOld unrelated topic content\n## Sentinel\nOld reply\n",
+        f"ops/sessions/{today}/alice-11-00-00.md": f"---\ndate: {today}\nuser_id: alice\ntime: 11-00-00\n---\n## User\nNew unrelated topic content\n## Sentinel\nNew reply\n",
     }
     policy = RetentionPolicy(hot_limit=10, hot_window_days=30)
     vault = FakeVault(notes=notes)
@@ -1876,8 +1876,8 @@ async def test_recency_excludes_self():
     today = now.strftime("%Y-%m-%d")
     old_date = (now - timedelta(days=10)).strftime("%Y-%m-%d")
     notes = {
-        f"ops/sessions/{old_date}/trekkie-12-00-00.md": f"---\ndate: {old_date}\nuser_id: trekkie\ntime: 12-00-00\n---\n## User\nOld session content\n## Sentinel\nOld reply\n",
-        f"ops/sessions/{today}/trekkie-12-00-00.md": f"---\ndate: {today}\nuser_id: trekkie\ntime: 12-00-00\n---\n## User\nNew session content\n## Sentinel\nNew reply\n",
+        f"ops/sessions/{old_date}/alice-12-00-00.md": f"---\ndate: {old_date}\nuser_id: alice\ntime: 12-00-00\n---\n## User\nOld session content\n## Sentinel\nOld reply\n",
+        f"ops/sessions/{today}/alice-12-00-00.md": f"---\ndate: {today}\nuser_id: alice\ntime: 12-00-00\n---\n## User\nNew session content\n## Sentinel\nNew reply\n",
         f"self/identity-{today}.md": "self content must never surface in warm",
     }
     policy = RetentionPolicy(hot_limit=10, hot_window_days=30)
@@ -1967,7 +1967,7 @@ async def test_old_session_warm_reachable_journal():
         # carrier note in journal/ — embeds the session content
         carrier_path: "old session carrier content journal warm reachable test",
         # ops/sessions note — must NOT appear in warm (criterion 4)
-        f"ops/sessions/{old_date}/trekkie-09-00-00.md": "old session carrier content journal warm reachable test",
+        f"ops/sessions/{old_date}/alice-09-00-00.md": "old session carrier content journal warm reachable test",
     }
     policy = RetentionPolicy(hot_limit=3, hot_window_days=2)  # old session excluded from hot
     recall = Recall(vault=FakeVault(notes=notes), config=RecallConfig(), policy=policy)
@@ -1998,7 +1998,7 @@ async def test_old_session_warm_reachable_topic_dir():
 
     notes = {
         carrier_path: "old session topic dir carrier references warm reachable",
-        f"ops/sessions/{old_date}/trekkie-08-00-00.md": "old session topic dir carrier references warm reachable",
+        f"ops/sessions/{old_date}/alice-08-00-00.md": "old session topic dir carrier references warm reachable",
     }
     policy = RetentionPolicy(hot_limit=3, hot_window_days=2)
     recall = Recall(vault=FakeVault(notes=notes), config=RecallConfig(), policy=policy)
@@ -2030,8 +2030,8 @@ async def test_retention_window_tunable():
     notes = {}
     # Seed 3 distinct session notes for the user
     for i in range(3):
-        path = f"ops/sessions/{today}/trekkie-0{i}-00-00.md"
-        notes[path] = f"---\ndate: {today}\nuser_id: trekkie\ntime: 0{i}-00-00\n---\n## User\nMsg {i}\n## Sentinel\nReply {i}\n"
+        path = f"ops/sessions/{today}/alice-0{i}-00-00.md"
+        notes[path] = f"---\ndate: {today}\nuser_id: alice\ntime: 0{i}-00-00\n---\n## User\nMsg {i}\n## Sentinel\nReply {i}\n"
 
     # hot_limit=1 → at most 1 session returned
     policy_1 = RetentionPolicy(hot_limit=1, hot_window_days=30)
@@ -2065,12 +2065,12 @@ async def test_retention_window_excludes_out_of_window_sessions():
     old_date = (now - timedelta(days=91)).strftime("%Y-%m-%d")
 
     notes = {
-        f"ops/sessions/{today}/trekkie-10-00-00.md": (
-            f"---\ndate: {today}\nuser_id: trekkie\ntime: 10-00-00\n---\n"
+        f"ops/sessions/{today}/alice-10-00-00.md": (
+            f"---\ndate: {today}\nuser_id: alice\ntime: 10-00-00\n---\n"
             "## User\nRecent message\n## Sentinel\nRecent reply\n"
         ),
-        f"ops/sessions/{old_date}/trekkie-10-00-00.md": (
-            f"---\ndate: {old_date}\nuser_id: trekkie\ntime: 10-00-00\n---\n"
+        f"ops/sessions/{old_date}/alice-10-00-00.md": (
+            f"---\ndate: {old_date}\nuser_id: alice\ntime: 10-00-00\n---\n"
             "## User\nOld message\n## Sentinel\nOld reply\n"
         ),
     }

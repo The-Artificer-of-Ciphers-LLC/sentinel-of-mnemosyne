@@ -129,8 +129,8 @@ The warm-tier namespace exclusion (T-39-01) is preserved verbatim in `RecallConf
 
 ### Files exist
 
-- `/Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/app/services/recall.py` — FOUND (325 lines)
-- `/Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/tests/test_recall.py` — FOUND (197 lines)
+- `<repo-root>/sentinel-core/app/services/recall.py` — FOUND (325 lines)
+- `<repo-root>/sentinel-core/tests/test_recall.py` — FOUND (197 lines)
 
 ### Commits exist
 

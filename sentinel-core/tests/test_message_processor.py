@@ -144,7 +144,7 @@ def make_processor(
 
 
 def make_request(content: str = "hello") -> MessageRequest:
-    return MessageRequest(content=content, user_id="trekkie", model_name="test-model")
+    return MessageRequest(content=content, user_id="alice", model_name="test-model")
 
 
 # ---------------------------------------------------------------------------
@@ -202,7 +202,7 @@ async def test_summary_path_and_content_shape_on_happy_path():
     assert result.model == "test-model"
     # Path shape: ops/sessions/<date>/<user_id>-<time>.md
     assert result.summary_path.startswith("ops/sessions/")
-    assert "/trekkie-" in result.summary_path
+    assert "/alice-" in result.summary_path
     assert result.summary_path.endswith(".md")
     # Content carries both halves of the exchange under their headers.
     assert "## User" in result.summary_content
@@ -313,12 +313,12 @@ async def test_empty_body_session_does_not_introduce_stray_separator():
 
     notes = {
         # Session with real body
-        f"ops/sessions/{today}/trekkie-10-00-00.md": (
-            f"---\ndate: {today}\nuser_id: trekkie\ntime: 10-00-00\n---\n"
+        f"ops/sessions/{today}/alice-10-00-00.md": (
+            f"---\ndate: {today}\nuser_id: alice\ntime: 10-00-00\n---\n"
             "## User\nReal message\n## Sentinel\nReal reply\n"
         ),
         # Session with empty body — should be silently skipped, not add separator
-        f"ops/sessions/{today}/trekkie-09-00-00.md": "",
+        f"ops/sessions/{today}/alice-09-00-00.md": "",
     }
     policy = RetentionPolicy(hot_limit=10, hot_window_days=30)
     vault = FakeVault(notes=notes)
@@ -462,7 +462,7 @@ async def test_session_summary_frontmatter_records_the_model_that_answered():
     await seam.for_task("chat")
 
     req = build_message_request(
-        ctx, MessageEnvelope(content="hello", user_id="trekkie")
+        ctx, MessageEnvelope(content="hello", user_id="alice")
     )
     # The SAME seam the factory read, which is how composition wires it: one
     # object answers "which model" for the recorded name and for the completion.
@@ -486,7 +486,7 @@ async def test_response_anomaly_warning_records_the_model_that_answered(caplog):
 
     req = build_message_request(
         ctx,
-        MessageEnvelope(content="what is in my second brain?", user_id="trekkie"),
+        MessageEnvelope(content="what is in my second brain?", user_id="alice"),
     )
     degenerate = (
         "This covers la-system methodology, la-system principles, and "

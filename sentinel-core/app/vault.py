@@ -197,7 +197,7 @@ def _parse_session_summary(path: str, raw: str) -> SessionSummary | None:
     """Parse a raw session-note markdown string into a :class:`SessionSummary`.
 
     ``path`` is the vault-relative path, e.g.
-    ``ops/sessions/2026-06-12/trekkie-14-30-00.md``.
+    ``ops/sessions/2026-06-12/alice-14-30-00.md``.
 
     Returns ``None`` if the path shape is too malformed to extract the
     ``date``/``user_id``/``time`` triplet (caller should skip the note).
@@ -219,7 +219,7 @@ def _parse_session_summary(path: str, raw: str) -> SessionSummary | None:
             return None
         date = parts[2]
         stem = parts[3].removesuffix(".md") if parts[3].endswith(".md") else parts[3]
-        # stem looks like "trekkie-14-30-00"; user_id is everything before the
+        # stem looks like "alice-14-30-00"; user_id is everything before the
         # first "-\d\d-" pattern (HH-MM-SS timestamp is always digits).
         m = re.search(r"-(\d{2}-\d{2}-\d{2})$", stem)
         if m:

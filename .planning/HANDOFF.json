@@ -20,12 +20,12 @@
     {"id": "phase-verify", "name": "Run gsd-verifier + phase.complete once 48-05 is done", "status": "not_started"}
   ],
   "blockers": [
-    {"description": "48-05 live-Docker smoke can only run after Phase 47+48 are deployed to the Mini Me stack; that deploy checkout is 2 phases behind (Phase 46 / 0fcb592). Dev main is 27 commits ahead of origin (unpushed).", "type": "external", "workaround": "Deploy Phases 47+48 to /Volumes/Mini Me (push + pull + rebuild), then run the smoke."},
+    {"description": "48-05 live-Docker smoke can only run after Phase 47+48 are deployed to the deploy stack; that deploy checkout is 2 phases behind (Phase 46 / 0fcb592). Dev main is 27 commits ahead of origin (unpushed).", "type": "external", "workaround": "Deploy Phases 47+48 to <deploy-checkout> (push + pull + rebuild), then run the smoke."},
     {"description": "Production access is guarded in this environment: reading the deploy .env/secrets and `docker exec` into the running prod containers are both denied by the auto-mode classifier.", "type": "human_action", "workaround": "User runs the smoke steps themselves, or explicitly grants scoped prod access."}
   ],
   "async_jobs": [],
   "human_actions_pending": [
-    {"action": "Deploy Phases 47+48 to the Mini Me deploy checkout (git push dev main -> pull on /Volumes/Mini Me -> rebuild stack)", "context": "Prereq for the live smoke; the running stack is Phase-46-era.", "blocking": true},
+    {"action": "Deploy Phases 47+48 to the deploy checkout (git push dev main -> pull on <deploy-checkout> -> rebuild stack)", "context": "Prereq for the live smoke; the running stack is Phase-46-era.", "blocking": true},
     {"action": "Run the 6-step music live-Docker smoke from 48-05-PLAN.md Task 2 (compose --profile music up; registration; healthz; 4-note seed present; :vault-sweep leaves music/ notes in place)", "context": "Final gate to complete Phase 48. Writes to the real Obsidian vault.", "blocking": true}
   ],
   "decisions": [
@@ -35,5 +35,5 @@
   ],
   "uncommitted_files": [],
   "next_action": "When the deploy is ready: run the 6-step live-Docker smoke (48-05-PLAN.md Task 2). If it passes, re-run /gsd-execute-phase 48 — it skips 48-01..04, resumes at 48-05, re-runs the automated gate, re-presents the smoke checkpoint; reply 'approved' -> orchestrator writes 48-05-SUMMARY.md, runs gsd-verifier, and marks Phase 48 complete.",
-  "context_notes": "All Phase 48 CODE is done and independently re-verified (shared 49, pf2e 405, music 10, sentinel-core 598/12). The ONLY remaining work is the human live-Docker smoke, deferred by the user. Do NOT try to 'just run the smoke' locally: this dev checkout has no .env/secrets, and the running stack lives on the Mini Me deploy checkout which is 2 phases behind — running compose from here (same project name 'sentinel-of-mnemosyne') risks reconciling/disrupting the live Core/discord/pf2e. gsd-tools gotcha: `query init.* <phase>` takes a POSITIONAL phase arg, not --phase (wrong flag silently returns phase_found:false)."
+  "context_notes": "All Phase 48 CODE is done and independently re-verified (shared 49, pf2e 405, music 10, sentinel-core 598/12). The ONLY remaining work is the human live-Docker smoke, deferred by the user. Do NOT try to 'just run the smoke' locally: this dev checkout has no .env/secrets, and the running stack lives on the deploy checkout which is 2 phases behind — running compose from here (same project name 'sentinel-of-mnemosyne') risks reconciling/disrupting the live Core/discord/pf2e. gsd-tools gotcha: `query init.* <phase>` takes a POSITIONAL phase arg, not --phase (wrong flag silently returns phase_found:false)."
 }

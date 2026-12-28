@@ -231,8 +231,8 @@ def test_user_id_accepts_valid_chars():
     """MessageEnvelope.user_id accepts alphanumeric, hyphens, and underscores."""
     from app.models import MessageEnvelope
 
-    env = MessageEnvelope(content="hi", user_id="trekkie_01-a")
-    assert env.user_id == "trekkie_01-a"
+    env = MessageEnvelope(content="hi", user_id="alice_01-a")
+    assert env.user_id == "alice_01-a"
 
 
 # ---------------------------------------------------------------------------
@@ -244,8 +244,8 @@ def test_user_id_accepts_valid_chars():
 def obsidian_with_context():
     """Mock ObsidianVault that returns self/ context and no sessions."""
     mock = AsyncMock()
-    mock.get_user_context.return_value = "# User: trekkie\n\nI am a developer."
-    mock.read_self_context.return_value = "# User: trekkie\n\nI am a developer."
+    mock.get_user_context.return_value = "# User: alice\n\nI am a developer."
+    mock.read_self_context.return_value = "# User: alice\n\nI am a developer."
     mock.get_recent_sessions.return_value = []
     mock.write_session_summary.return_value = None
     mock.find.return_value = []
@@ -295,7 +295,7 @@ async def test_context_injected_when_file_exists(obsidian_with_context, mock_ai_
 
         resp = await client.post(
             "/message",
-            json={"content": "hello", "user_id": "trekkie"},
+            json={"content": "hello", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -319,7 +319,7 @@ async def test_context_injected_messages_shape(obsidian_with_context, mock_ai_pr
 
         resp = await client.post(
             "/message",
-            json={"content": "hello", "user_id": "trekkie"},
+            json={"content": "hello", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -327,7 +327,7 @@ async def test_context_injected_messages_shape(obsidian_with_context, mock_ai_pr
     assert len(captured_messages) == 4
     assert captured_messages[0]["role"] == "system"
     assert captured_messages[1]["role"] == "user"
-    assert "trekkie" in captured_messages[1]["content"].lower() or "developer" in captured_messages[1]["content"].lower()
+    assert "alice" in captured_messages[1]["content"].lower() or "developer" in captured_messages[1]["content"].lower()
     assert captured_messages[2]["role"] == "assistant"
     assert captured_messages[2]["content"] == "Understood."
     assert captured_messages[3]["role"] == "user"
@@ -380,7 +380,7 @@ async def test_no_injection_when_obsidian_down():
 
         resp = await client.post(
             "/message",
-            json={"content": "hello", "user_id": "trekkie"},
+            json={"content": "hello", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -400,7 +400,7 @@ async def test_response_succeeds_when_write_fails(obsidian_write_fails):
 
         resp = await client.post(
             "/message",
-            json={"content": "hello", "user_id": "trekkie"},
+            json={"content": "hello", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -426,7 +426,7 @@ async def test_token_guard_fires_on_inflated_context():
 
         resp = await client.post(
             "/message",
-            json={"content": "hello", "user_id": "trekkie"},
+            json={"content": "hello", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -448,7 +448,7 @@ async def test_context_truncated_to_budget():
 
         resp = await client.post(
             "/message",
-            json={"content": "hello", "user_id": "trekkie"},
+            json={"content": "hello", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -699,7 +699,7 @@ def obsidian_with_search_results():
     mock.write_session_summary.return_value = None
     mock.find.return_value = [
         {
-            "filename": "core/users/trekkie.md",
+            "filename": "core/users/alice.md",
             "score": 1.0,
             "matches": [{"match": {"start": 0, "end": 17}, "context": "I am a developer."}],
         }
@@ -709,8 +709,8 @@ def obsidian_with_search_results():
     # Path-aware so canonical self/ paths fall through to "" (triggering self-heal)
     # instead of picking up this warm-tier body via the old blanket return_value.
     async def _read_note(path: str) -> str:
-        if path == "core/users/trekkie.md":
-            return "# trekkie\n\nI am a developer."
+        if path == "core/users/alice.md":
+            return "# alice\n\nI am a developer."
         return ""
 
     mock.read_note.side_effect = _read_note
@@ -721,19 +721,19 @@ def obsidian_with_search_results():
 def obsidian_with_context_and_search():
     """Mock ObsidianVault that returns both hot-tier self/ context and vault search results."""
     mock = AsyncMock()
-    mock.get_user_context.return_value = "# User: trekkie\n\nI am a developer."
-    mock.read_self_context.return_value = "# User: trekkie\n\nI am a developer."
+    mock.get_user_context.return_value = "# User: alice\n\nI am a developer."
+    mock.read_self_context.return_value = "# User: alice\n\nI am a developer."
     mock.get_recent_sessions.return_value = []
     mock.write_session_summary.return_value = None
     mock.find.return_value = [
         {
-            "filename": "core/users/trekkie.md",
+            "filename": "core/users/alice.md",
             "score": 1.0,
             "matches": [{"match": {"start": 0, "end": 17}, "context": "I am a developer."}],
         }
     ]
     # Recall._warm_search reads bodies post-RRF; provide a real string so WR-01 doesn't skip.
-    mock.read_note.return_value = "# trekkie\n\nI am a developer."
+    mock.read_note.return_value = "# alice\n\nI am a developer."
     return mock
 
 
@@ -741,7 +741,7 @@ async def test_warm_tier_called_on_every_message(mock_ai_provider):
     """vault.find() is called on every POST /message exchange (D-03)."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         app.state.ai_provider = mock_ai_provider
-        resp = await client.post("/message", json={"content": "hello", "user_id": "trekkie"}, headers=AUTH_HEADER)
+        resp = await client.post("/message", json={"content": "hello", "user_id": "alice"}, headers=AUTH_HEADER)
     assert resp.status_code == 200
     app.state.vault.find.assert_called_once_with("hello")
 
@@ -756,7 +756,7 @@ async def test_warm_tier_injected_when_results_present(obsidian_with_search_resu
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         app.state.vault = obsidian_with_search_results
         app.state.ai_provider = mock_ai_provider
-        resp = await client.post("/message", json={"content": "hello", "user_id": "trekkie"}, headers=AUTH_HEADER)
+        resp = await client.post("/message", json={"content": "hello", "user_id": "alice"}, headers=AUTH_HEADER)
     assert resp.status_code == 200
     # system + hot tier (self-heal stub, D-04) + vault pair + user message = 6 messages
     assert len(captured_messages) == 6
@@ -766,7 +766,7 @@ async def test_warm_tier_injected_when_results_present(obsidian_with_search_resu
     assert captured_messages[2]["content"] == "Understood."
     assert captured_messages[3]["role"] == "user"  # vault (warm) context
     assert "[BEGIN RETRIEVED CONTEXT" in captured_messages[3]["content"]
-    assert "trekkie.md" in captured_messages[3]["content"] or "developer" in captured_messages[3]["content"]
+    assert "alice.md" in captured_messages[3]["content"] or "developer" in captured_messages[3]["content"]
     assert captured_messages[4]["role"] == "assistant"
     assert captured_messages[4]["content"] == "Understood."
     assert captured_messages[5]["role"] == "user"
@@ -786,7 +786,7 @@ async def test_warm_tier_skipped_when_empty(mock_ai_provider):
     mock_ai_provider.complete.side_effect = capturing_complete
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         app.state.ai_provider = mock_ai_provider
-        resp = await client.post("/message", json={"content": "hello", "user_id": "trekkie"}, headers=AUTH_HEADER)
+        resp = await client.post("/message", json={"content": "hello", "user_id": "alice"}, headers=AUTH_HEADER)
     assert resp.status_code == 200
     # system + hot tier (self-heal stub, D-04) + user message; no vault pair
     assert len(captured_messages) == 4
@@ -812,7 +812,7 @@ async def test_warm_tier_truncated_independently(mock_ai_provider):
         app.state.vault = long_vault_obsidian
         app.state.ai_provider = mock_ai_provider
         app.state.context_window = 400  # SEARCH_BUDGET_RATIO=0.10 → 40 tokens budget
-        resp = await client.post("/message", json={"content": "hello", "user_id": "trekkie"}, headers=AUTH_HEADER)
+        resp = await client.post("/message", json={"content": "hello", "user_id": "alice"}, headers=AUTH_HEADER)
     # After truncation the full array fits within 400 tokens → 200
     assert resp.status_code == 200
 
@@ -827,7 +827,7 @@ async def test_warm_tier_both_tiers_five_messages(obsidian_with_context_and_sear
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         app.state.vault = obsidian_with_context_and_search
         app.state.ai_provider = mock_ai_provider
-        resp = await client.post("/message", json={"content": "hello", "user_id": "trekkie"}, headers=AUTH_HEADER)
+        resp = await client.post("/message", json={"content": "hello", "user_id": "alice"}, headers=AUTH_HEADER)
     assert resp.status_code == 200
     # system (index 0) + hot pair (index 1+2) + vault pair (index 3+4) + user message (index 5) = 6
     assert len(captured_messages) == 6
@@ -884,7 +884,7 @@ async def test_warm_tier_skipped_when_all_results_below_threshold(mock_ai_provid
         app.state.ai_provider = mock_ai_provider
         resp = await client.post(
             "/message",
-            json={"content": "Finished the sing better course", "user_id": "trekkie"},
+            json={"content": "Finished the sing better course", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -945,7 +945,7 @@ async def test_warm_tier_injected_when_score_meets_threshold(mock_ai_provider):
         app.state.ai_provider = mock_ai_provider
         resp = await client.post(
             "/message",
-            json={"content": "Finished the sing better course", "user_id": "trekkie"},
+            json={"content": "Finished the sing better course", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -988,7 +988,7 @@ async def test_warm_tier_result_missing_score_defaults_to_negative_infinity(mock
         app.state.ai_provider = mock_ai_provider
         resp = await client.post(
             "/message",
-            json={"content": "test query", "user_id": "trekkie"},
+            json={"content": "test query", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -1055,7 +1055,7 @@ async def test_warm_tier_excludes_ops_session_and_sweep_paths(mock_ai_provider):
         app.state.ai_provider = mock_ai_provider
         resp = await client.post(
             "/message",
-            json={"content": "show me the lyrics", "user_id": "trekkie"},
+            json={"content": "show me the lyrics", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -1122,7 +1122,7 @@ async def test_warm_tier_injects_full_note_content_not_snippet(mock_ai_provider)
         app.state.ai_provider = mock_ai_provider
         resp = await client.post(
             "/message",
-            json={"content": "show me the lyrics we came up with", "user_id": "trekkie"},
+            json={"content": "show me the lyrics we came up with", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -1161,7 +1161,7 @@ async def test_session_write_uses_ops_sessions_path():
 
         resp = await client.post(
             "/message",
-            json={"content": "hello", "user_id": "trekkie"},
+            json={"content": "hello", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -1274,7 +1274,7 @@ async def test_substantive_chat_content_filed_as_vault_note(mock_ai_provider):
 
         resp = await client.post(
             "/message",
-            json={"content": "Today I finished the new song I have been working on.", "user_id": "trekkie"},
+            json={"content": "Today I finished the new song I have been working on.", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -1319,7 +1319,7 @@ async def test_trivial_content_not_filed(mock_ai_provider):
 
             resp = await client.post(
                 "/message",
-                json={"content": trivial, "user_id": "trekkie"},
+                json={"content": trivial, "user_id": "alice"},
                 headers=AUTH_HEADER,
             )
 
@@ -1353,7 +1353,7 @@ async def test_note_intake_exception_does_not_fail_response(mock_ai_provider):
 
         resp = await client.post(
             "/message",
-            json={"content": "I just finished writing my first full song from scratch.", "user_id": "trekkie"},
+            json={"content": "I just finished writing my first full song from scratch.", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -1379,7 +1379,7 @@ async def test_chat_note_path_passes_warm_tier_exclusion_filter(mock_ai_provider
 
         resp = await client.post(
             "/message",
-            json={"content": "I completed the advanced mixing course today and learned compression.", "user_id": "trekkie"},
+            json={"content": "I completed the advanced mixing course today and learned compression.", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -1416,7 +1416,7 @@ async def test_observation_topic_chat_note_redirected_to_searchable_path(mock_ai
 
         resp = await client.post(
             "/message",
-            json={"content": user_content, "user_id": "trekkie"},
+            json={"content": user_content, "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -1459,7 +1459,7 @@ async def test_first_message_self_heals_missing_self_files(mock_ai_provider):
 
         resp = await client.post(
             "/message",
-            json={"content": "hello there, first message", "user_id": "trekkie"},
+            json={"content": "hello there, first message", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
 
@@ -1490,7 +1490,7 @@ async def test_second_message_does_not_rewrite_existing_self_files(mock_ai_provi
 
         resp1 = await client.post(
             "/message",
-            json={"content": "hello there, first message", "user_id": "trekkie"},
+            json={"content": "hello there, first message", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
         assert resp1.status_code == 200
@@ -1503,7 +1503,7 @@ async def test_second_message_does_not_rewrite_existing_self_files(mock_ai_provi
 
         resp2 = await client.post(
             "/message",
-            json={"content": "hello again, second message", "user_id": "trekkie"},
+            json={"content": "hello again, second message", "user_id": "alice"},
             headers=AUTH_HEADER,
         )
         assert resp2.status_code == 200

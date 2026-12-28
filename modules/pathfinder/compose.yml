@@ -44,7 +44,7 @@ services:
     volumes:
       # Mount vault into container at /vault for filesystem-backed import flows.
       # Must be read-write for Foundry LevelDB lock creation + import marker renames.
-      - ${OBSIDIAN_VAULT_PATH:-/Users/trekkie/projects/2ndbrain}:/vault:rw
+      - ${OBSIDIAN_VAULT_PATH:-./vault}:/vault:rw
     depends_on:
       sentinel-core:
         condition: service_healthy

@@ -46,8 +46,8 @@ files_modified:
 autonomous: true
 requirements: [ADR-0007-S4, ADR-0007-D4, ADR-0007-D7, ADR-0007-CONSEQ-DELETIONS]
 verification:
-  core: "cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q"
-  pathfinder: "cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/modules/pathfinder && /Users/trekkie/projects/sentinel-of-mnemosyne/modules/pathfinder/.venv/bin/python -m pytest tests/ -q"
+  core: "cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q"
+  pathfinder: "cd <repo-root>/.claude/worktrees/active-model-seam/modules/pathfinder && <repo-root>/modules/pathfinder/.venv/bin/python -m pytest tests/ -q"
   baseline_in: "whatever 02-SUMMARY.md recorded"
   expected_out: |
     PATHFINDER — one formula, no flat number. An earlier draft asserted "386 passed"
@@ -327,7 +327,7 @@ outside `composition.py` and the ADR itself.
   </action>
 
   <verify>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
   </verify>
 
   <acceptance_criteria>
@@ -464,8 +464,8 @@ outside `composition.py` and the ADR itself.
          sentinel-core-side. Note the two DIFFERENT interpreters — the core venv
          cannot import rapidfuzz and collects zero pathfinder tests, which reports as
          a pass. Do not run one, see green, and call the task done. -->
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/modules/pathfinder && /Users/trekkie/projects/sentinel-of-mnemosyne/modules/pathfinder/.venv/bin/python -m pytest tests/ -q</automated>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/modules/pathfinder && <repo-root>/modules/pathfinder/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
   </verify>
 
   <acceptance_criteria>
@@ -572,7 +572,7 @@ outside `composition.py` and the ADR itself.
   </action>
 
   <verify>
-    <automated>cd /Users/trekkie/projects/sentinel-of-mnemosyne/.claude/worktrees/active-model-seam/sentinel-core && /Users/trekkie/projects/sentinel-of-mnemosyne/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
+    <automated>cd <repo-root>/.claude/worktrees/active-model-seam/sentinel-core && <repo-root>/sentinel-core/.venv/bin/python -m pytest tests/ -q</automated>
   </verify>
 
   <acceptance_criteria>

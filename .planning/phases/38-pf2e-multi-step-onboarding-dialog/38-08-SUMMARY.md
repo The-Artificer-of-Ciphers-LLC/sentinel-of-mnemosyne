@@ -87,7 +87,7 @@ None. All 15 new test cases passed on the first run after creation.
 
 ## Self-Check: PASSED
 
-- File `/Users/trekkie/projects/sentinel-of-mnemosyne/interfaces/discord/tests/test_phase38_integration.py` — FOUND
+- File `<repo-root>/interfaces/discord/tests/test_phase38_integration.py` — FOUND
 - Commit `90cadbc` — FOUND in `git log`
 - Combined run of `tests/test_pathfinder_player_dialog.py tests/test_dialog_router.py tests/test_pathfinder_player_adapter.py tests/test_phase38_integration.py` — 84 passed (69 prior + 15 new), no regressions.
 - Pre-existing failures in `tests/test_subcommands.py` are unchanged baseline (18 failures present before this plan), out of scope per Rule 4 SCOPE BOUNDARY.

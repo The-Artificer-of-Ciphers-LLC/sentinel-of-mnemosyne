@@ -37,7 +37,7 @@ do not read a pre-cutover per-model row as a fact about that model. Use
 Usage (inside the container / venv):
     python scripts/anomaly_rate.py
     python scripts/anomaly_rate.py --since 2026-08-20 --until 2026-08-28
-    python scripts/anomaly_rate.py --user trekkie --json
+    python scripts/anomaly_rate.py --user alice --json
 """
 from __future__ import annotations
 

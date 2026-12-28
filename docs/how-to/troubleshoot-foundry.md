@@ -45,7 +45,7 @@ If your IP changed, update the manifest URL with the new one.
 
 ## Tailscale certificate errors
 
-Run `tailscale cert mac-mini.YOUR-TAILNET.ts.net` again — certificates expire every 90 days. Then copy the new files to `~/sentinel/certs/` and restart the stack.
+Run `tailscale cert <your-host>.YOUR-TAILNET.ts.net` again — certificates expire every 90 days. Then copy the new files to `~/sentinel/certs/` and restart the stack.
 
 ---
 

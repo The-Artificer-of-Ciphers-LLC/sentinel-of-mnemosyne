@@ -53,9 +53,9 @@ If you want imported chat lines attributed to party characters under `mnemosyne/
    ```json
    {
      "discord_id_to_slug": {
-       "Allenski": "allenski",
-       "Robert Baker (Bob)": "robert-baker-bob",
-       "Bob": "robert-baker-bob"
+       "Alice": "alice",
+       "Kael Stormblade (Kael)": "kael-stormblade",
+       "Kael": "kael-stormblade"
      },
      "foundry_actor_to_discord_id": {}
    }
