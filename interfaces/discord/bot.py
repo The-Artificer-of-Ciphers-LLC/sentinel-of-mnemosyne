@@ -59,6 +59,7 @@ import discord_internal_notify
 import discord_renderer
 import discord_router_bridge
 import embed_builders
+from reaction_status import MessageReactionLifecycle
 import music_dispatch
 import pathfinder_bridge
 import pathfinder_cli
@@ -949,22 +950,25 @@ class SentinelBot(discord.Client):
             channel_id=effective_channel_id,
             thread_id=thread_id,
         )
-        async with message.channel.typing():
-            response = await self.surface_app.invoke_async(ctx, "sen.chat", {"prompt": prompt})
-            if hasattr(response, "work"):
-                final = await response.work()
-                if isinstance(final, discord_renderer.FilePayload):
-                    import io
-                    await message.channel.send(file=discord.File(io.BytesIO(final.data), filename=final.filename))
-                else:
-                    view, files = discord_renderer.compile_layout_view(final, signing_secret=_ACTION_SIGNING_SECRET)
-                    await self._delivery_adapter.send_card(
-                        message.channel,
-                        view,
-                        files,
-                        persona_name=final.persona_name,
-                        persona_avatar_url=final.persona_avatar_url,
-                    )
+        async with MessageReactionLifecycle(message, bot_user=self.user) as reaction_status:
+            async with message.channel.typing():
+                await reaction_status.mark_thinking()
+                response = await self.surface_app.invoke_async(ctx, "sen.chat", {"prompt": prompt})
+                if hasattr(response, "work"):
+                    final = await response.work()
+                    await reaction_status.mark_typing()
+                    if isinstance(final, discord_renderer.FilePayload):
+                        import io
+                        await message.channel.send(file=discord.File(io.BytesIO(final.data), filename=final.filename))
+                    else:
+                        view, files = discord_renderer.compile_layout_view(final, signing_secret=_ACTION_SIGNING_SECRET)
+                        await self._delivery_adapter.send_card(
+                            message.channel,
+                            view,
+                            files,
+                            persona_name=final.persona_name,
+                            persona_avatar_url=final.persona_avatar_url,
+                        )
 
     async def on_message(self, message: discord.Message) -> None:
         """Handle Bot DMs, @mentions (zero MESSAGE_CONTENT), and optional Sentinel thread replies."""
@@ -1015,16 +1019,19 @@ class SentinelBot(discord.Client):
         logger.info("Thread reply from %s in thread %s: %s", user_id, message.channel.id, message.content[:60])
 
         # typing() auto-renews the typing indicator every 10s while the event loop is responsive.
-        async with message.channel.typing():
-            ai_response = await _route_message(
-                user_id,
-                message.content,
-                attachments=list(message.attachments),
-                channel=message.channel,
-                author_display_name=getattr(message.author, "display_name", None),
-            )
+        async with MessageReactionLifecycle(message, bot_user=self.user) as reaction_status:
+            async with message.channel.typing():
+                await reaction_status.mark_thinking()
+                ai_response = await _route_message(
+                    user_id,
+                    message.content,
+                    attachments=list(message.attachments),
+                    channel=message.channel,
+                    author_display_name=getattr(message.author, "display_name", None),
+                )
 
-        await response_renderer.send_rendered_response(message.channel.send, ai_response)
+            await reaction_status.mark_typing()
+            await response_renderer.send_rendered_response(message.channel.send, ai_response)
 
     async def close(self) -> None:
         """Clean up aiohttp internal server and Core HTTP client before closing discord client."""

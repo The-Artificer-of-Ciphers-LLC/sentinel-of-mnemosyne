@@ -646,6 +646,12 @@ class SentinelApp:
                 return self._admin_denied()
             return self._deferred(lambda: self._exec_pf_admin_foundry_import(p))
 
+        if action == "pf.foundry_search":
+            return self._deferred(lambda: self._exec_pf_foundry_search(p))
+
+        if action == "pf.foundry_summarize":
+            return self._deferred(lambda: self._exec_pf_foundry_summarize(p))
+
         return Card(
             title="Unknown Action",
             accent="warning",
@@ -1297,6 +1303,73 @@ class SentinelApp:
         )
         data = await self._core.post(call.route, call.payload)
         return Card(title="Foundry Message Import", accent="info", blocks=(TextSection(str(data)),))
+
+    async def _exec_pf_foundry_search(self, p: Mapping[str, Any]) -> Card:
+        query = str(p.get("query") or "").strip()
+        call = pathfinder_foundry_contract.search_foundry_call(
+            query=query,
+            date_from=p.get("date_from") or None,
+            date_to=p.get("date_to") or None,
+            limit=int(p.get("limit") or 10),
+        )
+        data = await self._core.post(call.route, call.payload)
+        results = data.get("results") or []
+        total = int(data.get("total_matches") or len(results))
+        if not results:
+            return Card(
+                title=f"Foundry Search: {query or '(all)'}",
+                accent="info",
+                blocks=(TextSection("No matching Foundry chat messages found."),),
+            )
+        lines: list[str] = [f"Found **{total}** matching note(s):"]
+        for hit in results[:5]:
+            date_label = hit.get("date") or "?"
+            snippet = str(hit.get("snippet") or "").strip()
+            if len(snippet) > 220:
+                snippet = snippet[:217] + "..."
+            lines.append(f"- **[{date_label}]** ({hit.get('match_count', 1)} matches): {snippet}")
+        return Card(
+            title=f"Foundry Search: {query or '(all)'}",
+            accent="info",
+            blocks=(TextSection("\n".join(lines)),),
+        )
+
+    async def _exec_pf_foundry_summarize(self, p: Mapping[str, Any]) -> Card:
+        query = str(p.get("query") or "").strip()
+        call = pathfinder_foundry_contract.summarize_foundry_call(
+            query=query,
+            date_from=p.get("date_from") or None,
+            date_to=p.get("date_to") or None,
+            limit=int(p.get("limit") or 20),
+        )
+        data = await self._core.post(call.route, call.payload)
+        summary_text = str(data.get("summary_text") or "").strip()
+        speakers = data.get("speakers") or []
+        highlights = data.get("highlights") or []
+        total_rows = int(data.get("total_rows") or 0)
+        if not total_rows and not summary_text and not highlights:
+            return Card(
+                title="Foundry Chat Summary",
+                accent="info",
+                blocks=(TextSection("No matching Foundry chat messages found to summarize."),),
+            )
+        parts: list[str] = []
+        if summary_text:
+            parts.append(summary_text)
+        if speakers:
+            top_speakers = ", ".join(f"{s.get('speaker', '?')} ({s.get('count', 0)})" for s in speakers[:8])
+            parts.append(f"**Top speakers:** {top_speakers}")
+        if highlights:
+            hl_lines = [
+                f"- **{h.get('speaker', '?')}**: {str(h.get('content') or '')[:160]}"
+                for h in highlights[:5]
+            ]
+            parts.append("**Highlights:**\n" + "\n".join(hl_lines))
+        return Card(
+            title=f"Foundry Chat Summary{f': {query}' if query else ''}",
+            accent="info",
+            blocks=(TextSection("\n\n".join(parts)),),
+        )
 
     # --- Push notifications & startup nudge ---
 

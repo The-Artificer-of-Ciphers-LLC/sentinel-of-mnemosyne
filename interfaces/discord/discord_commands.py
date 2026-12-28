@@ -447,6 +447,54 @@ def register_commands(
             (),
         )
 
+    pf_foundry = app_commands.Group(
+        name="foundry",
+        description="Search and summarize imported Foundry chat logs",
+        parent=pf_group,
+    )
+
+    @pf_foundry.command(name="search", description="Search imported Foundry chat logs")
+    @app_commands.describe(
+        query="Search text",
+        date_from="Start date (YYYY-MM-DD)",
+        date_to="End date (YYYY-MM-DD)",
+        limit="Maximum number of matched notes (default 10)",
+    )
+    async def pf_foundry_search(
+        interaction: discord.Interaction,
+        query: str,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        limit: int = 10,
+    ) -> None:
+        await dispatch(
+            interaction,
+            "pf.foundry_search",
+            {"query": query, "date_from": date_from, "date_to": date_to, "limit": limit},
+            (),
+        )
+
+    @pf_foundry.command(name="summarize", description="Summarize imported Foundry chat logs")
+    @app_commands.describe(
+        query="Optional search filter",
+        date_from="Start date (YYYY-MM-DD)",
+        date_to="End date (YYYY-MM-DD)",
+        limit="Maximum number of highlights (default 20)",
+    )
+    async def pf_foundry_summarize(
+        interaction: discord.Interaction,
+        query: str = "",
+        date_from: str | None = None,
+        date_to: str | None = None,
+        limit: int = 20,
+    ) -> None:
+        await dispatch(
+            interaction,
+            "pf.foundry_summarize",
+            {"query": query, "date_from": date_from, "date_to": date_to, "limit": limit},
+            (),
+        )
+
     tree.add_command(pf_group)
     registered.append("pf")
 
