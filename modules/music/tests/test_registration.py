@@ -151,10 +151,13 @@ def test_registration_payload_routes_present_and_unique():
 
 
 def test_app_version_and_mounted_routes():
-    """Verify FastAPI app version is 0.6.0 and all Wave 1 routers are mounted."""
+    """Verify FastAPI app version matches pyproject.toml and all Wave 1 routers are mounted."""
+    import tomllib
+    from pathlib import Path
     from app.main import REGISTRATION_PAYLOAD, app
 
-    assert app.version == "0.6.0"
+    pyproject = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
+    assert app.version == pyproject["project"]["version"]
     mounted_paths = {path.lstrip("/") for path in app.openapi()["paths"].keys()}
     for entry in REGISTRATION_PAYLOAD["routes"]:
         assert entry["path"] in mounted_paths, (

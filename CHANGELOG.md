@@ -9,6 +9,11 @@ Tag format: `sentinel-v<version>` (individual component tags remain `<component>
 
 ## [Unreleased]
 
+## [0.59.3] - 2026-12-28
+
+### Added & Fixed
+- Unified release bundling `interfaces/discord` `0.7.2` (message reaction progress lifecycle `👀`/`🧠`/`✍️`/`❌`, `/pf foundry search|summarize` slash commands, direct `/music listens|enrich|discogs|want|recs` slash commands, and discovery formatter fixes for `paired_releases`, `similar_releases`, and MBID recommendations; #165, #166, #167) and `modules/music` `0.6.1` (`ListenBrainzClient` 15s default timeout and exception class fallback on empty error messages; #166).
+
 ## [0.59.2] - 2026-12-27
 
 ### Fixed

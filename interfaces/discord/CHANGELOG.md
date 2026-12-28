@@ -9,6 +9,13 @@ Tag format: `discord-v<version>`.
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-28
+
+### Added & Fixed
+- Added `MessageReactionLifecycle` (`👀` seen → `🧠` thinking → `✍️` typing → clear, `❌` on error) for DMs, `@Sentinel` mentions, and Sentinel thread replies, plus `/pf foundry search` and `/pf foundry summarize` slash commands (#165).
+- Added direct `/music listens`, `/music enrich`, `/music discogs`, `/music want`, and `/music recs` slash commands (#166).
+- Fixed Discord discovery formatters to read `paired_releases` and `similar_releases` and format MBID-only ListenBrainz recommendations with MusicBrainz links (#167).
+
 ## [0.7.1] - 2026-12-27
 
 ### Fixed
